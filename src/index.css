@@ -1,0 +1,97 @@
+@import 'tailwindcss';
+
+/*
+ * The office's colours and type, in one place. The look is the plan's own: a ledger. The page is the
+ * pale green of ledger paper, a card is a sheet laid on it, and text is ink. Working drafts are pencil
+ * (the muted tone); what is stamped Final is ink, and the stamp itself is the one purple on the page.
+ * A colour never says a thing alone: the words beside it say draft, final, superseded or withdrawn.
+ *
+ * No font is fetched from another site: this app holds the office's papers, and tells nobody outside
+ * who opened it. The faces are the ones already on the PC.
+ */
+@theme {
+  --color-paper: #e6efe0;
+  --color-card: #fafcf6;
+  --color-ink: #17223d;
+  --color-muted: #4f564c;
+  --color-line: #cfdcc7;
+  --color-night: #17223d;
+  --color-dusk: #c9d6c2;
+  --color-green: #1b5e36;
+  --color-green-tint: #dcefe0;
+  --color-amber: #854a0e;
+  --color-amber-tint: #fbeed3;
+  --color-red: #a8322a;
+  --color-red-tint: #f9e3df;
+  --color-blue: #1e4b8f;
+  --color-blue-tint: #e3ebf7;
+  /* The stamp. It marks what is Final, and the button that makes it so. Nothing else is purple. */
+  --color-accent: #5a2b88;
+  --color-accent-tint: #efe6f7;
+  --font-sans: system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif;
+  --font-display: 'Iowan Old Style', 'Palatino Linotype', Palatino, 'Book Antiqua', Georgia, serif;
+  --font-mono: ui-monospace, 'Cascadia Mono', 'Segoe UI Mono', Consolas, monospace;
+  --radius-xl: 10px;
+  --radius-2xl: 14px;
+}
+
+@layer base {
+  body {
+    background-color: var(--color-paper);
+    color: var(--color-ink);
+    font-family: var(--font-sans);
+  }
+
+  h1,
+  h2 {
+    font-family: var(--font-display);
+    font-weight: 700;
+    letter-spacing: -0.01em;
+  }
+
+  /*
+   * Where the keyboard is, in two tones, so it shows on paper and on ink alike: a light ring against
+   * the thing, and a dark line around that.
+   */
+  :focus-visible {
+    outline: 3px solid var(--color-ink);
+    outline-offset: 3px;
+    box-shadow: 0 0 0 3px var(--color-card);
+  }
+}
+
+@layer components {
+  /* The mark of a stamp: pressed a little off the square, as a real one lands. */
+  .stamp {
+    display: inline-flex;
+    align-items: baseline;
+    gap: 0.4em;
+    border: 3px double var(--color-accent);
+    border-radius: 6px;
+    padding: 0.15em 0.6em;
+    color: var(--color-accent);
+    font-family: var(--font-display);
+    font-weight: 700;
+    letter-spacing: 0.04em;
+    transform: rotate(-2deg);
+    white-space: nowrap;
+  }
+  .stamp--old {
+    border-color: var(--color-muted);
+    color: var(--color-muted);
+  }
+  .stamp--withdrawn {
+    border-color: var(--color-red);
+    color: var(--color-red);
+    text-decoration: line-through;
+  }
+  /* Pencil: a draft that is still being written. */
+  .pencil {
+    border: 2px dashed var(--color-muted);
+    border-radius: 6px;
+    padding: 0.1em 0.55em;
+    color: var(--color-muted);
+    font-weight: 600;
+    white-space: nowrap;
+  }
+}

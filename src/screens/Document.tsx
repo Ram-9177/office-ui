@@ -1,0 +1,570 @@
+import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import { Download, FileUp, Stamp } from 'lucide-react';
+import { useState } from 'react';
+import { Link, useNavigate, useParams } from 'react-router';
+import {
+  changeTags,
+  codeOf,
+  fetchCard,
+  makeOutwardCopy,
+  noSignal,
+  pressStamp,
+  removeDraft,
+  savePaper,
+  saveStampedCopy,
+  saveVersion,
+  withdrawRevision,
+  type Me,
+  type PaperCard,
+  type Revision,
+} from '../api';
+import { officeDay, officeTime } from '../time';
+import { RevisionMark, revisionWords, roomWords, StateMark } from '../ui/marks';
+import { useCan, useLists } from '../ui/role';
+import { Failed, Loading, NoSignal } from '../ui/states';
+import { Card, field, plain, Said, sizeWords, stampButton, strong } from '../ui/words';
+
+/**
+ * One paper: its file card (the plan, "The six screens": Document). The working file is pencil; every
+ * stamp freezes a copy in ink. Whoever did the work marks it Final, with a line on what changed.
+ */
+export function DocumentScreen({ me }: { me: Me }) {
+  const { id = '' } = useParams();
+  const can = useCan(me);
+  const client = useQueryClient();
+  const card = useQuery({ queryKey: ['paper', id], queryFn: () => fetchCard(id) });
+  const again = () => void client.invalidateQueries({ queryKey: ['paper', id] });
+
+  if (card.isPending) return <Loading page what="the paper" />;
+  if (card.isError) {
+    return noSignal(card.error) ? (
+      <NoSignal page onRetry={() => void card.refetch()} />
+    ) : (
+      <Failed
+        page
+        title="This paper could not be opened."
+        hint="It may have been deleted, or it is not open to you."
+      />
+    );
+  }
+  const paper = card.data;
+  const working = paper.room === 'working';
+  const current = paper.revisions.find((each) => each.current);
+
+  return (
+    <>
+      <p className="text-lg">
+        <Link to={`/businesses/${paper.business.id}`} className="font-semibold underline">
+          {paper.business.name}
+        </Link>{' '}
+        ›{' '}
+        <Link to={`/matters/${paper.matter.id}`} className="font-semibold underline">
+          {paper.matter.title}
+        </Link>
+      </p>
+      <div className="mt-2 flex flex-wrap items-center gap-x-5 gap-y-3">
+        <h1 className="font-display text-4xl">{paper.title}</h1>
+        <StateMark paper={paper} />
+      </div>
+      <p className="mt-2 text-lg text-muted">
+        {paper.docTypeLabel} · a .{paper.ext} file · {sizeWords(paper.size)} · in{' '}
+        {roomWords(paper.room)}
+      </p>
+      {paper.changedSinceStamp && current !== undefined && (
+        <p className="mt-3 rounded-xl bg-amber-tint px-4 py-3 text-lg font-semibold text-amber">
+          The working file has changed since Rev {current.label}. What went out is still Rev{' '}
+          {current.label}, until it is marked Final again.
+        </p>
+      )}
+
+      <div className="mt-6 grid gap-5 xl:grid-cols-2">
+        <Card title={working ? 'The working file' : 'The file'}>
+          <p className="text-base text-muted">
+            {working
+              ? 'One living file. Every save is a new version of it: never save a copy beside it.'
+              : 'Kept as it came. It is not changed.'}
+          </p>
+          <button
+            type="button"
+            className={`${plain} flex items-center justify-center gap-3`}
+            onClick={() => void savePaper(paper.id, paper.fileName)}
+          >
+            <Download className="size-6" aria-hidden="true" />
+            Save a copy to this computer
+          </button>
+          {working && can('office.document.edit') && <NewVersion paper={paper} onDone={again} />}
+        </Card>
+
+        {working && can('office.document.stamp') && (
+          <MarkFinal paper={paper} hasFinal={current !== undefined} onDone={again} />
+        )}
+        <Tags paper={paper} editable={can('office.document.edit')} onDone={again} />
+      </div>
+
+      {working && (
+        <section aria-label="Stamped copies" className="mt-10">
+          <h2 className="text-2xl">Stamped copies</h2>
+          <p className="text-base text-muted">
+            Each stamp is a frozen copy in Records, newest first. Only the current one goes outside.
+          </p>
+          {paper.revisions.length === 0 && (
+            <p className="mt-3 text-lg">This paper has not been marked Final yet.</p>
+          )}
+          <ul className="mt-3 flex flex-col gap-3">
+            {paper.revisions.map((revision) => (
+              <RevisionLine
+                key={revision.id}
+                me={me}
+                revision={revision}
+                title={paper.title}
+                onDone={again}
+              />
+            ))}
+          </ul>
+        </section>
+      )}
+
+      <section aria-label="Versions" className="mt-10">
+        <h2 className="text-2xl">Versions</h2>
+        <p className="text-base text-muted">Every saved state of this file, newest first.</p>
+        <ul className="mt-3 flex flex-col gap-2">
+          {paper.versions.map((version) => (
+            <li
+              key={version.n}
+              className="flex flex-wrap items-center gap-x-4 gap-y-2 rounded-xl border-2 border-line bg-card px-4 py-3"
+            >
+              <span className="font-mono text-lg font-bold">v{version.n}</span>
+              <span className="min-w-0 flex-1 basis-56 text-lg">
+                {officeTime(version.savedAt)} ·{' '}
+                {version.savedBy === null
+                  ? 'saved in Word on the shared account'
+                  : (version.savedBy.name ?? 'someone')}
+                {version.note !== null && <span className="text-muted"> · {version.note}</span>}
+                <span className="text-muted"> · {sizeWords(version.size)}</span>
+              </span>
+              <button
+                type="button"
+                className={plain}
+                onClick={() => void savePaper(paper.id, paper.fileName, version.n)}
+              >
+                Save v{version.n}
+              </button>
+            </li>
+          ))}
+        </ul>
+      </section>
+
+      {working && paper.revisions.length === 0 && can('office.draft.delete') && (
+        <DeleteDraft paper={paper} />
+      )}
+    </>
+  );
+}
+
+function NewVersion({ paper, onDone }: { paper: PaperCard; onDone: () => void }) {
+  const [note, setNote] = useState('');
+  const save = useMutation({
+    mutationFn: (file: File) => saveVersion(paper.id, file, note),
+    onSuccess: () => {
+      setNote('');
+      onDone();
+    },
+  });
+  return (
+    <>
+      <label className="flex flex-col gap-1 text-lg font-semibold">
+        What did you change? (a short note, if you like)
+        <input className={field} value={note} onChange={(event) => setNote(event.target.value)} />
+      </label>
+      <label
+        className={`${strong} flex cursor-pointer items-center justify-center gap-3 ${save.isPending ? 'opacity-60' : ''}`}
+      >
+        <FileUp className="size-6" aria-hidden="true" />
+        {save.isPending ? 'Saving the version…' : 'Save my work as the next version'}
+        <input
+          type="file"
+          className="sr-only"
+          disabled={save.isPending}
+          onChange={(event) => {
+            const file = event.target.files?.[0];
+            event.target.value = '';
+            if (file !== undefined) save.mutate(file);
+          }}
+        />
+      </label>
+      {save.isSuccess && (
+        <p role="status" className="text-lg font-semibold text-green">
+          Saved as the next version.
+        </p>
+      )}
+      <Said error={save.error} />
+    </>
+  );
+}
+
+/** The stamp. Two sizes of change, one press each, and a line on what changed every time. */
+function MarkFinal(props: { paper: PaperCard; hasFinal: boolean; onDone: () => void }) {
+  const { paper, hasFinal } = props;
+  const [size, setSize] = useState<'revision' | 'correction'>('revision');
+  const [changeNote, setChangeNote] = useState('');
+  const [onWhoseWord, setOnWhoseWord] = useState('');
+  const press = useMutation({
+    mutationFn: () =>
+      pressStamp(paper.id, {
+        size: hasFinal ? size : 'revision',
+        changeNote,
+        onWhoseWord: onWhoseWord.trim() === '' ? null : onWhoseWord,
+      }),
+    onSuccess: () => {
+      setChangeNote('');
+      setOnWhoseWord('');
+      props.onDone();
+    },
+  });
+
+  return (
+    <Card title="Mark Final">
+      <p className="text-base text-muted">
+        Whoever did the work marks it Final. A copy is frozen in Records; the working file stays,
+        and the work goes on in it.
+      </p>
+      <form
+        className="flex flex-col gap-3"
+        onSubmit={(event) => {
+          event.preventDefault();
+          press.mutate();
+        }}
+      >
+        {hasFinal && (
+          <fieldset>
+            <legend className="text-lg font-semibold">How big is the change?</legend>
+            <div className="mt-2 grid gap-2">
+              {(
+                [
+                  ['revision', 'A new revision', 'The content changed.'],
+                  [
+                    'correction',
+                    'A small correction',
+                    'A typo, a date, a name. The content is the same.',
+                  ],
+                ] as const
+              ).map(([key, label, says]) => (
+                <label
+                  key={key}
+                  className={`flex min-h-14 cursor-pointer items-start gap-3 rounded-xl border-2 px-4 py-3 ${size === key ? 'border-ink bg-paper' : 'border-line'}`}
+                >
+                  <input
+                    type="radio"
+                    name="size"
+                    className="mt-1 size-5 shrink-0"
+                    checked={size === key}
+                    onChange={() => setSize(key)}
+                  />
+                  <span>
+                    <span className="block text-lg font-semibold">{label}</span>
+                    <span className="text-base text-muted">{says}</span>
+                  </span>
+                </label>
+              ))}
+            </div>
+          </fieldset>
+        )}
+        <label className="flex flex-col gap-1 text-lg font-semibold">
+          What changed, in one line
+          <input
+            className={field}
+            value={changeNote}
+            onChange={(event) => setChangeNote(event.target.value)}
+            maxLength={300}
+          />
+        </label>
+        <label className="flex flex-col gap-1 text-lg font-semibold">
+          On whose word (if someone asked for it)
+          <input
+            className={field}
+            value={onWhoseWord}
+            onChange={(event) => setOnWhoseWord(event.target.value)}
+            maxLength={120}
+          />
+        </label>
+        <Said error={press.error} />
+        {codeOf(press.error) === 'NOTHING_CHANGED' && (
+          <p className="text-base text-muted">
+            If you changed the file in Word, press “Look in the shared account” in the Inbox first.
+          </p>
+        )}
+        <button
+          type="submit"
+          className={`${stampButton} flex items-center justify-center gap-3`}
+          disabled={press.isPending || changeNote.trim().length < 3}
+        >
+          <Stamp className="size-6" aria-hidden="true" />
+          {press.isPending ? 'Stamping…' : 'Mark Final'}
+        </button>
+      </form>
+    </Card>
+  );
+}
+
+function RevisionLine(props: { me: Me; revision: Revision; title: string; onDone: () => void }) {
+  const { me, revision } = props;
+  const can = useCan(me);
+  const [reason, setReason] = useState('');
+  const [made, setMade] = useState<string | null>(null);
+  const withdraw = useMutation({
+    mutationFn: () => withdrawRevision(revision.id, reason),
+    onSuccess: props.onDone,
+  });
+  const copy = useMutation({
+    mutationFn: () => makeOutwardCopy(revision.id, props.title),
+    onSuccess: (name) => setMade(name),
+  });
+  const mine = revision.stampedBy.id === me.person.id;
+  const mayWithdraw =
+    revision.withdrawn === null &&
+    ((mine && can('office.revision.withdraw')) || can('office.revision.withdrawany'));
+
+  return (
+    <li className="rounded-2xl border-2 border-line bg-card p-5">
+      <div className="flex flex-wrap items-start gap-x-5 gap-y-3">
+        <RevisionMark revision={revision} />
+        <div className="min-w-0 flex-1 basis-64">
+          <p className="text-lg font-semibold">{revisionWords(revision)}</p>
+          <p className="text-lg">{revision.changeNote}</p>
+          <p className="text-base text-muted">
+            Stamped by {revision.stampedBy.name ?? 'someone'} · {officeTime(revision.stampedAt)}
+            {revision.onWhoseWord !== null && ` · on the word of ${revision.onWhoseWord}`}
+            {revision.fromVersion !== null && ` · from v${revision.fromVersion}`}
+          </p>
+          {revision.withdrawn !== null && (
+            <p className="mt-1 text-base font-semibold text-red">
+              Withdrawn {officeTime(revision.withdrawn.at)}: {revision.withdrawn.reason}
+            </p>
+          )}
+        </div>
+      </div>
+      <div className="mt-4 flex flex-wrap gap-2">
+        <button
+          type="button"
+          className={plain}
+          onClick={() => void saveStampedCopy(revision.id, revision.fileName)}
+        >
+          Save the office copy
+        </button>
+        {revision.current && can('office.copy.make') && (
+          <button
+            type="button"
+            className={strong}
+            disabled={copy.isPending}
+            onClick={() => copy.mutate()}
+          >
+            Make a clean copy for outside
+          </button>
+        )}
+      </div>
+      {made !== null && (
+        <p role="status" className="mt-3 text-lg font-semibold text-green">
+          Saved as “{made}”. Its name shows no revision, and the copy is written in the history.
+        </p>
+      )}
+      <Said error={copy.error} />
+      {mayWithdraw && (
+        <details className="mt-2">
+          <summary className="min-h-14 cursor-pointer py-3 text-lg font-semibold">
+            Withdraw this stamped copy
+          </summary>
+          <div className="flex flex-col gap-3">
+            <p className="text-base text-muted">
+              It stays in Records, marked withdrawn. Its number is never used again.
+            </p>
+            <label className="flex flex-col gap-1 text-lg font-semibold">
+              Why is it being withdrawn?
+              <input
+                className={field}
+                value={reason}
+                onChange={(event) => setReason(event.target.value)}
+              />
+            </label>
+            <Said error={withdraw.error} />
+            <button
+              type="button"
+              className={plain}
+              disabled={withdraw.isPending || reason.trim().length < 3}
+              onClick={() => withdraw.mutate()}
+            >
+              Withdraw Rev {revision.label}
+            </button>
+          </div>
+        </details>
+      )}
+    </li>
+  );
+}
+
+/** The tags of a paper: what it is called, what it is, who it is from or to, its date and its number. */
+function Tags(props: { paper: PaperCard; editable: boolean; onDone: () => void }) {
+  const { paper } = props;
+  const lists = useLists();
+  const [editing, setEditing] = useState(false);
+  const [title, setTitle] = useState(paper.title);
+  const [docType, setDocType] = useState(paper.docType);
+  const [party, setParty] = useState(paper.party ?? '');
+  const [docDate, setDocDate] = useState(paper.docDate ?? '');
+  const [refNo, setRefNo] = useState(paper.refNo ?? '');
+  const [summary, setSummary] = useState(paper.summary ?? '');
+  const save = useMutation({
+    mutationFn: () =>
+      changeTags(paper.id, {
+        title,
+        docType,
+        party: party === '' ? null : party,
+        docDate: docDate === '' ? null : docDate,
+        refNo: refNo === '' ? null : refNo,
+        summary: summary === '' ? null : summary,
+      }),
+    onSuccess: () => {
+      setEditing(false);
+      props.onDone();
+    },
+  });
+  const line = (name: string, value: string | null) => (
+    <div className="flex flex-wrap gap-x-3">
+      <dt className="w-40 shrink-0 text-base text-muted">{name}</dt>
+      <dd className="text-lg">{value ?? <span className="text-muted">Not given</span>}</dd>
+    </div>
+  );
+
+  if (!editing) {
+    return (
+      <Card title="Tags">
+        <dl className="flex flex-col gap-2">
+          {line('Kind of paper', paper.docTypeLabel)}
+          {line('From or to', paper.party)}
+          {line('Date of the paper', paper.docDate === null ? null : officeDay(paper.docDate))}
+          {line('Reference number', paper.refNo)}
+          {line('Summary', paper.summary)}
+        </dl>
+        {props.editable && (
+          <button type="button" className={plain} onClick={() => setEditing(true)}>
+            Change the title or the tags
+          </button>
+        )}
+      </Card>
+    );
+  }
+  return (
+    <Card title="Tags">
+      <form
+        className="flex flex-col gap-3"
+        onSubmit={(event) => {
+          event.preventDefault();
+          save.mutate();
+        }}
+      >
+        <label className="flex flex-col gap-1 text-lg font-semibold">
+          Title of the paper
+          <input
+            className={field}
+            value={title}
+            onChange={(event) => setTitle(event.target.value)}
+          />
+        </label>
+        <label className="flex flex-col gap-1 text-lg font-semibold">
+          Kind of paper
+          <select
+            className={field}
+            value={docType}
+            onChange={(event) => setDocType(event.target.value)}
+          >
+            {(lists.data?.docTypes ?? []).map((each) => (
+              <option key={each.key} value={each.key}>
+                {each.label}
+              </option>
+            ))}
+          </select>
+        </label>
+        <label className="flex flex-col gap-1 text-lg font-semibold">
+          From or to (the party)
+          <input
+            className={field}
+            value={party}
+            onChange={(event) => setParty(event.target.value)}
+          />
+        </label>
+        <label className="flex flex-col gap-1 text-lg font-semibold">
+          Date of the paper
+          <input
+            type="date"
+            className={field}
+            value={docDate}
+            onChange={(event) => setDocDate(event.target.value)}
+          />
+        </label>
+        <label className="flex flex-col gap-1 text-lg font-semibold">
+          Reference number
+          <input
+            className={field}
+            value={refNo}
+            onChange={(event) => setRefNo(event.target.value)}
+          />
+        </label>
+        <label className="flex flex-col gap-1 text-lg font-semibold">
+          Summary, in a line
+          <input
+            className={field}
+            value={summary}
+            onChange={(event) => setSummary(event.target.value)}
+          />
+        </label>
+        <Said error={save.error} />
+        <div className="flex flex-wrap gap-2">
+          <button type="submit" className={strong} disabled={save.isPending || title.trim() === ''}>
+            Save the tags
+          </button>
+          <button type="button" className={plain} onClick={() => setEditing(false)}>
+            Leave them as they are
+          </button>
+        </div>
+      </form>
+    </Card>
+  );
+}
+
+function DeleteDraft({ paper }: { paper: PaperCard }) {
+  const navigate = useNavigate();
+  const [reason, setReason] = useState('');
+  const remove = useMutation({
+    mutationFn: () => removeDraft(paper.id, reason),
+    onSuccess: () => void navigate(`/matters/${paper.matter.id}`),
+  });
+  return (
+    <details className="mt-10 max-w-2xl">
+      <summary className="min-h-14 cursor-pointer py-3 text-lg font-semibold">
+        Delete this draft
+      </summary>
+      <div className="flex flex-col gap-3">
+        <p className="text-base text-muted">
+          Only a draft that was never marked Final can be deleted, by whoever filed it or by the
+          records owner.
+        </p>
+        <label className="flex flex-col gap-1 text-lg font-semibold">
+          Why is it being deleted?
+          <input
+            className={field}
+            value={reason}
+            onChange={(event) => setReason(event.target.value)}
+          />
+        </label>
+        <Said error={remove.error} />
+        <button
+          type="button"
+          className={plain}
+          disabled={remove.isPending || reason.trim().length < 3}
+          onClick={() => remove.mutate()}
+        >
+          Delete the draft
+        </button>
+      </div>
+    </details>
+  );
+}
