@@ -65,7 +65,7 @@ describe('what ships', { timeout: 120_000 }, () => {
     const built = build({ VITE_API_URL: API });
 
     expect(built.status, built.said).toBe(0);
-    expect(built.has('Signing in is not built yet')).toBe(true);
+    expect(built.has('Forgot your password, or changed your phone?')).toBe(true);
     expect(built.has(API)).toBe(true);
     expect(built.devOnlyFound).toEqual([]);
   });

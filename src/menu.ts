@@ -2,6 +2,7 @@ import {
   BookOpenText,
   Building2,
   History,
+  KeyRound,
   Inbox,
   LibraryBig,
   Search,
@@ -39,6 +40,7 @@ export const MENU: readonly MenuItem[] = [
     permission: 'office.role.view',
     icon: UsersRound,
   },
+  { label: 'Logins', to: '/admin/logins', permission: 'office.login.manage', icon: KeyRound },
   { label: 'History', to: '/history', permission: 'office.history.view', icon: History },
 ];
 

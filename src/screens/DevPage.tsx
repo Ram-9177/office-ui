@@ -34,7 +34,12 @@ export default function DevPage() {
       <h1 className="mt-4 font-display text-4xl tracking-tight">Pick a made-up person</h1>
       <p className="mt-3 text-lg text-muted">
         This page stands in for signing in. Nobody here is real. Reloading the page brings you back
-        here: the pass is kept in memory only.
+        here: the pass is kept in memory only. To try the real sign-in, give a person a login as the
+        admin, then use{' '}
+        <a href="/signin" className="font-semibold underline">
+          Sign in with a login
+        </a>
+        .
       </p>
 
       {people.isPending && <Loading what="the made-up people" />}

@@ -20,12 +20,15 @@ It is built in the UOS framework and stack (the same as `kitchen-ui`). The rules
 | Inbox | Drop a file, look in the shared account, file a paper with its title, Business, Matter and kind |
 | A paper's file card | Its versions, Mark Final (a revision or a correction), withdraw, a clean copy for outside, where each final went, the tags |
 | Register | The inward and outward registers: write a line, add their number, strike a wrong line |
+| Sign in | Login name and password, the first password changed at once, an authenticator app's code |
+| Your sign-in | Change your password; set up the authenticator app |
+| Logins | The admin gives, resets and switches off logins |
 | Keep the list | Add and rename a Business (admin and records owner) |
 | People and roles | Give and end a role |
 | History | Who did what, and when |
 | Test bench | Development only: plays Word saving on the shared account |
 
-Not built yet: the office's own sign-in, print and QR, mail, the Microsoft side.
+Not built yet: print and QR, mail, the Microsoft side.
 
 ## Checks
 

@@ -1,6 +1,6 @@
 import { CloudOff, Ellipsis, X } from 'lucide-react';
 import { useEffect, useState, type ReactNode } from 'react';
-import { NavLink } from 'react-router';
+import { Link, NavLink } from 'react-router';
 import type { Me } from '../api';
 import { menuFor, scopeOf, type MenuItem } from '../menu';
 import { session, useSession } from '../session';
@@ -24,6 +24,8 @@ export function Shell(props: {
   menu: readonly MenuItem[];
   /** Development only: lets the person go back and pick someone else. */
   onChangePerson?: () => void;
+  /** What the button that ends the visit says: "Sign out", or on a laptop "Pick another person". */
+  changeWords?: string;
   children: ReactNode;
 }) {
   const { roleId } = useSession();
@@ -97,9 +99,15 @@ export function Shell(props: {
               onClick={props.onChangePerson}
               className="mt-3 min-h-14 w-full rounded-xl border-2 border-dusk px-4 text-base font-semibold hover:bg-white/10"
             >
-              Pick another person
+              {props.changeWords ?? 'Sign out'}
             </button>
           )}
+          <Link
+            to="/me/signin"
+            className="mt-2 flex min-h-12 items-center justify-center text-base font-semibold underline"
+          >
+            Your sign-in
+          </Link>
         </section>
 
         <nav

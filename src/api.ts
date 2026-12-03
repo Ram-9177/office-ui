@@ -385,6 +385,52 @@ export const withdrawRevision = async (id: string, reason: string) =>
 export const refilePaper = async (id: string, body: { matterId: string; room?: string }) =>
   (await api.post<Paper>(`/documents/${id}/refile`, body)).data;
 
+// Batch 6: the office's own sign-in.
+export interface SignedIn {
+  pass: string;
+  expiresAt: string;
+}
+export const signInWith = async (body: { login: string; password: string; code?: string }) =>
+  (await api.post<SignedIn>('/signin', body)).data;
+export const signInFirst = async (body: {
+  login: string;
+  password: string;
+  newPassword: string;
+  code?: string;
+}) => (await api.post<SignedIn>('/signin/first', body)).data;
+export interface LoginState {
+  id: string;
+  person: { id: string; name: string | null };
+  login: string;
+  mustChange: boolean;
+  authenticator: 'on' | 'pending' | 'off';
+  locked: boolean;
+  lockedUntil: string | null;
+  off: boolean;
+  passwordSetAt: string;
+  lastSignInAt: string | null;
+}
+export const fetchMyLogin = async () =>
+  (await api.get<LoginState | { login: null }>('/me/login')).data;
+export const changeMyPassword = async (current: string, next: string) =>
+  (await api.post<{ changed: true }>('/me/password', { current, next })).data;
+export const startAuthenticator = async () =>
+  (await api.post<{ key: string; uri: string }>('/me/authenticator')).data;
+export const confirmAuthenticator = async (code: string) =>
+  (await api.post<{ authenticator: 'on' }>('/me/authenticator/confirm', { code })).data;
+export const fetchLogins = async () =>
+  (await api.get<Page<LoginState>>('/logins', { params: ALL })).data;
+export const giveLogin = async (userId: string, login: string) =>
+  (await api.post<LoginState & { temporaryPassword: string }>('/logins', { userId, login })).data;
+export const resetLogin = async (id: string, authenticator: boolean) =>
+  (
+    await api.post<LoginState & { temporaryPassword: string }>(`/logins/${id}/reset`, {
+      authenticator,
+    })
+  ).data;
+export const switchLogin = async (id: string, on: boolean) =>
+  (await api.post<LoginState>(`/logins/${id}/switch`, { on })).data;
+
 // Batch 5: search.
 export interface SearchHit {
   id: string;

@@ -136,6 +136,7 @@ export const FARAH = who(8, 'Ms Farah', [
     'office.role.view',
     'office.role.give',
     'office.history.view',
+    'office.login.manage',
   ]),
 ]);
 export const IYER = who(7, 'Dr Iyer', [

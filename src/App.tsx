@@ -13,7 +13,9 @@ import { InboxScreen } from './screens/Inbox';
 import { MatterScreen } from './screens/Matter';
 import { RegisterScreen } from './screens/Register';
 import { SearchScreen } from './screens/Search';
-import { SignIn, SsoCallback } from './screens/screens';
+import { SsoCallback } from './screens/screens';
+import { SignIn, SignInForm } from './screens/SignIn';
+import { Logins, MySignIn } from './screens/Logins';
 import { session, useSession } from './session';
 import { Shell } from './shell/Shell';
 import { useRole } from './ui/role';
@@ -86,7 +88,8 @@ function Signed({ dev, menu }: { dev: boolean; menu: readonly MenuItem[] }) {
     <Shell
       me={me.data}
       menu={Bench === null ? menu : [...menu, ...BENCH_LINE]}
-      onChangePerson={dev ? () => session.signOut() : undefined}
+      onChangePerson={() => session.signOut()}
+      changeWords={dev ? 'Pick another person' : 'Sign out'}
     >
       <Routes>
         <Route index element={<Home me={me.data} menu={menu} />} />
@@ -99,6 +102,8 @@ function Signed({ dev, menu }: { dev: boolean; menu: readonly MenuItem[] }) {
         <Route path="/admin/businesses" element={<KeepBusinesses />} />
         <Route path="/admin/roles" element={<PeopleAndRoles me={me.data} />} />
         <Route path="/history" element={<HistoryScreen />} />
+        <Route path="/admin/logins" element={<Logins me={me.data} />} />
+        <Route path="/me/signin" element={<MySignIn />} />
         {__OFFICE_DEV_SERVER__ && Bench !== null && (
           <Route
             path="/bench"
@@ -185,6 +190,7 @@ export function App({
             />
           )}
           <Route path="/sso-callback" element={<SsoCallback />} />
+          <Route path="/signin" element={<SignInForm dev={dev} />} />
           <Route path="*" element={<Signed dev={dev} menu={menu} />} />
         </Routes>
       </BrowserRouter>
