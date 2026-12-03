@@ -35,6 +35,8 @@ function lookedWords(seen: Looked): string {
       `${seen.versions} new version${seen.versions === 1 ? '' : 's'} of working papers`,
     seen.strays > 0 &&
       `${seen.strays} file${seen.strays === 1 ? '' : 's'} saved by hand in Working, not known to the app`,
+    seen.read > 0 &&
+      `the words of ${seen.read} paper${seen.read === 1 ? '' : 's'} read again for search`,
     seen.missing > 0 &&
       `${seen.missing} working file${seen.missing === 1 ? '' : 's'} missing from the vault`,
   ].filter((each): each is string => typeof each === 'string');

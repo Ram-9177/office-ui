@@ -10,6 +10,8 @@ import type {
   PaperCard,
   Revision,
   RegisterLine,
+  SearchHit,
+  SearchResults,
 } from '../../src/api';
 
 /** One call the web app made, as the API would see it. */
@@ -91,6 +93,7 @@ const STAFF = [
   'office.register.view',
   'office.register.add',
   'office.submission.record',
+  'office.search.use',
 ];
 const role = (n: number, key: string, label: string, permissions: string[]): MyRole => ({
   assignmentId: `0a500000-0000-4000-8000-00000000000${n}`,
@@ -144,6 +147,7 @@ export const IYER = who(7, 'Dr Iyer', [
     'office.document.view',
     'office.confidential.open',
     'office.register.view',
+    'office.search.use',
   ]),
 ]);
 const PEOPLE: Record<string, Me> = { anand: ANAND, babu: BABU, farah: FARAH, iyer: IYER };
@@ -271,6 +275,7 @@ export const DRAFT_CARD: PaperCard = {
   revisions: [],
   versions: [VERSION],
   holders: [],
+  text: { state: 'read', chars: 1200, says: 'The words inside this file are searched.' },
 };
 const revision = (label: string, more: Partial<Revision>): Revision => ({
   id: `rev-${label}`,
@@ -328,6 +333,47 @@ export const WENT: RegisterLine = {
   documentId: PAPER.id,
   revision: '1',
   enteredBy: { id: 'person-5', name: 'Suresh' },
+};
+export const HIT: SearchHit = {
+  id: PAPER.id,
+  title: 'Hostel Block DPR',
+  ext: 'docx',
+  docTypeLabel: 'DPR',
+  room: 'working',
+  status: 'final',
+  currentRevision: '2',
+  party: 'State Bank',
+  refNo: null,
+  business: { id: SRU.id, code: 'SRU', name: SRU.name },
+  matter: { id: DPR_MATTER.id, title: DPR_MATTER.title },
+  snippet: 'The ⟦moratorium⟧ we seek is eighteen months <b>not bold</b>',
+  updatedAt: '2026-11-11T03:20:00.000Z',
+};
+export const FOUND: SearchResults = {
+  q: 'moratorium',
+  page: 1,
+  pageSize: 20,
+  total: 2,
+  rows: [
+    HIT,
+    {
+      ...HIT,
+      id: 'paper-2',
+      title: 'Moratorium note',
+      status: 'draft',
+      currentRevision: null,
+      snippet: null,
+    },
+  ],
+  register: { total: 7, rows: [WENT] },
+};
+export const NOTHING_FOUND: SearchResults = {
+  q: 'zebra',
+  page: 1,
+  pageSize: 20,
+  total: 0,
+  rows: [],
+  register: { total: 0, rows: [] },
 };
 /** A paper that went final three times: Rev 2 is current, Rev 1.1 was withdrawn, Rev 1 is superseded. */
 export const FINAL_CARD: PaperCard = {
@@ -405,6 +451,12 @@ export function usual(call: Call): Answer {
   if (method === 'GET') {
     if (url === '/me') return { status: 200, data: person };
     if (url === '/lists') return { status: 200, data: LISTS };
+    if (url === '/search') {
+      if (!person.roles.some((each) => each.permissions.includes('office.search.use'))) {
+        return no(403, 'NOT_ALLOWED', 'You are not allowed to do this.');
+      }
+      return { status: 200, data: call.params?.q === 'zebra' ? NOTHING_FOUND : FOUND };
+    }
     if (url === '/register') {
       if (!person.roles.some((each) => each.permissions.includes('office.register.view'))) {
         return no(403, 'NOT_ALLOWED', 'You are not allowed to do this.');

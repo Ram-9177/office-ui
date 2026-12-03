@@ -72,6 +72,7 @@ export function DocumentScreen({ me }: { me: Me }) {
         {paper.docTypeLabel} · a .{paper.ext} file · {sizeWords(paper.size)} · in{' '}
         {roomWords(paper.room)}
       </p>
+      <p className="mt-1 text-base text-muted">{paper.text.says}</p>
       {paper.changedSinceStamp && current !== undefined && (
         <p className="mt-3 rounded-xl bg-amber-tint px-4 py-3 text-lg font-semibold text-amber">
           The working file has changed since Rev {current.label}. What went out is still Rev{' '}

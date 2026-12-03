@@ -284,6 +284,8 @@ export interface PaperCard extends Paper {
   versions: Version[];
   /** Who holds which final. `behind` marks a receiver who still holds an old one. */
   holders: Holder[];
+  /** Whether the words inside the file are searched, in words a person reads. */
+  text: { state: string; chars: number; says: string };
 }
 export interface Holder {
   receiver: string;
@@ -347,6 +349,8 @@ export interface Looked {
   versions: number;
   strays: number;
   missing: number;
+  /** How many papers had their words read again for search. */
+  read: number;
 }
 export const lookInVault = async () => (await api.post<Looked>('/inbox/look')).data;
 export const fileArrival = async (id: string, form: FilingForm) =>
@@ -380,6 +384,30 @@ export const withdrawRevision = async (id: string, reason: string) =>
   (await api.post<Paper>(`/revisions/${id}/withdraw`, { reason })).data;
 export const refilePaper = async (id: string, body: { matterId: string; room?: string }) =>
   (await api.post<Paper>(`/documents/${id}/refile`, body)).data;
+
+// Batch 5: search.
+export interface SearchHit {
+  id: string;
+  title: string;
+  ext: string;
+  docTypeLabel: string;
+  room: string;
+  status: Paper['status'];
+  currentRevision: string | null;
+  party: string | null;
+  refNo: string | null;
+  business: { id: string; code: string; name: string };
+  matter: { id: string; title: string };
+  /** Where the words were found inside the file. The matching words stand between ⟦ and ⟧. */
+  snippet: string | null;
+  updatedAt: string;
+}
+export interface SearchResults extends Page<SearchHit> {
+  q: string;
+  register: { total: number; rows: RegisterLine[] };
+}
+export const fetchSearch = async (q: string, page: number) =>
+  (await api.get<SearchResults>('/search', { params: { q, page, pageSize: 20 } })).data;
 
 // Batch 4: the registers, and where each final went.
 export interface RegisterFilter {

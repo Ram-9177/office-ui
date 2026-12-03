@@ -4,6 +4,7 @@ import {
   History,
   Inbox,
   LibraryBig,
+  Search,
   UsersRound,
   type LucideIcon,
 } from 'lucide-react';
@@ -23,6 +24,7 @@ export interface MenuItem {
  */
 export const MENU: readonly MenuItem[] = [
   { label: 'Businesses', to: '/', permission: 'office.business.view', icon: LibraryBig },
+  { label: 'Search', to: '/search', permission: 'office.search.use', icon: Search },
   { label: 'Inbox', to: '/inbox', permission: 'office.inbox.view', icon: Inbox },
   { label: 'Register', to: '/register', permission: 'office.register.view', icon: BookOpenText },
   {
