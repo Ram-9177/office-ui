@@ -19,6 +19,8 @@ const ACTS: Record<string, string> = {
   'office.draft.delete': 'Deleted a draft',
   'office.revision.withdraw': 'Withdrew a stamped copy',
   'office.copy.make': 'Made a clean copy for outside',
+  'office.register.add': 'Wrote, added to or struck a line of the register',
+  'office.submission.record': 'Recorded where a final went',
 };
 
 /** One value of a change, short enough to read on a line. */

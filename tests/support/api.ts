@@ -9,6 +9,7 @@ import type {
   Paper,
   PaperCard,
   Revision,
+  RegisterLine,
 } from '../../src/api';
 
 /** One call the web app made, as the API would see it. */
@@ -87,6 +88,9 @@ const STAFF = [
   'office.draft.delete',
   'office.revision.withdraw',
   'office.copy.make',
+  'office.register.view',
+  'office.register.add',
+  'office.submission.record',
 ];
 const role = (n: number, key: string, label: string, permissions: string[]): MyRole => ({
   assignmentId: `0a500000-0000-4000-8000-00000000000${n}`,
@@ -114,6 +118,7 @@ export const ANAND = who(1, 'Anand', [
     'office.document.refile',
     'office.draft.deleteany',
     'office.revision.withdrawany',
+    'office.register.strike',
   ]),
 ]);
 export const BABU = who(2, 'Babu', [
@@ -138,11 +143,17 @@ export const IYER = who(7, 'Dr Iyer', [
     'office.limited.reach',
     'office.document.view',
     'office.confidential.open',
+    'office.register.view',
   ]),
 ]);
 const PEOPLE: Record<string, Me> = { anand: ANAND, babu: BABU, farah: FARAH, iyer: IYER };
 
 export const LISTS: Lists = {
+  modes: [
+    { key: 'hand', label: 'By hand' },
+    { key: 'post', label: 'By post' },
+    { key: 'email', label: 'By email' },
+  ],
   docTypes: [
     { key: 'letter', label: 'Letter' },
     { key: 'dpr', label: 'DPR' },
@@ -259,6 +270,7 @@ export const DRAFT_CARD: PaperCard = {
   changedSinceStamp: false,
   revisions: [],
   versions: [VERSION],
+  holders: [],
 };
 const revision = (label: string, more: Partial<Revision>): Revision => ({
   id: `rev-${label}`,
@@ -273,8 +285,50 @@ const revision = (label: string, more: Partial<Revision>): Revision => ({
   current: false,
   superseded: false,
   withdrawn: null,
+  went: [],
   ...more,
 });
+export const LINE: RegisterLine = {
+  id: 'line-1',
+  number: 'IN/2026-27/0007',
+  direction: 'inward',
+  businessId: SRU.id,
+  business: { code: 'SRU', name: SRU.name },
+  entryDate: '2026-11-10',
+  party: 'The Registrar',
+  subject: 'Hostel fee circular',
+  mode: 'post',
+  modeLabel: 'By post',
+  theirRef: null,
+  takenBy: null,
+  proof: null,
+  dueDate: null,
+  keptAt: 'Almirah 2',
+  documentId: null,
+  documentTitle: null,
+  revision: null,
+  confidential: false,
+  enteredBy: { id: 'person-2', name: 'Babu' },
+  enteredAt: '2026-11-11T03:20:00.000Z',
+  struck: null,
+};
+/** Rev 1 went to the bank by hand: the outward line that the act wrote. */
+export const WENT: RegisterLine = {
+  ...LINE,
+  id: 'line-2',
+  number: 'OUT/2026-27/0002',
+  direction: 'outward',
+  entryDate: '2026-11-11',
+  party: 'The bank, loans desk',
+  subject: 'Hostel Block DPR',
+  mode: 'hand',
+  modeLabel: 'By hand',
+  takenBy: 'Babu',
+  keptAt: null,
+  documentId: PAPER.id,
+  revision: '1',
+  enteredBy: { id: 'person-5', name: 'Suresh' },
+};
 /** A paper that went final three times: Rev 2 is current, Rev 1.1 was withdrawn, Rev 1 is superseded. */
 export const FINAL_CARD: PaperCard = {
   ...DRAFT_CARD,
@@ -287,7 +341,16 @@ export const FINAL_CARD: PaperCard = {
       withdrawn: { at: '2026-11-11T03:19:00.000Z', reason: 'Wrong annexure attached' },
       stampedBy: { id: 'person-5', name: 'Suresh' },
     }),
-    revision('1', { superseded: true, changeNote: 'First final, for the board' }),
+    revision('1', { superseded: true, changeNote: 'First final, for the board', went: [WENT] }),
+  ],
+  holders: [
+    {
+      receiver: 'The bank, loans desk',
+      holds: '1',
+      since: '2026-11-11',
+      number: 'OUT/2026-27/0002',
+      behind: true,
+    },
   ],
   versions: [
     { ...VERSION, n: 2, savedBy: null, note: null, savedAt: '2026-11-11T03:17:00.000Z' },
@@ -342,6 +405,13 @@ export function usual(call: Call): Answer {
   if (method === 'GET') {
     if (url === '/me') return { status: 200, data: person };
     if (url === '/lists') return { status: 200, data: LISTS };
+    if (url === '/register') {
+      if (!person.roles.some((each) => each.permissions.includes('office.register.view'))) {
+        return no(403, 'NOT_ALLOWED', 'You are not allowed to do this.');
+      }
+      const rows = call.params?.direction === 'outward' ? [WENT] : [LINE];
+      return { status: 200, data: { page: 1, pageSize: 25, total: rows.length, rows } };
+    }
     if (url === '/businesses') {
       // A keeper of the list sees the limited one by name; whoever is not named for it does not see it.
       const rows = keeper ? [{ ...FH, mayEnter: false }, SET, SRU] : [SET, SRU];

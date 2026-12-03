@@ -102,6 +102,7 @@ export interface Lists {
   rooms: (Pick & { says: string })[];
   businessKinds: Pick[];
   matterKinds: Pick[];
+  modes: Pick[];
 }
 export const fetchLists = async (): Promise<Lists> => (await api.get<Lists>('/lists')).data;
 
@@ -272,6 +273,8 @@ export interface Revision {
   current: boolean;
   superseded: boolean;
   withdrawn: { at: string; reason: string } | null;
+  /** Where this stamped copy went, oldest first. */
+  went: RegisterLine[];
 }
 export interface PaperCard extends Paper {
   business: { id: string; code: string; name: string };
@@ -279,6 +282,40 @@ export interface PaperCard extends Paper {
   changedSinceStamp: boolean;
   revisions: Revision[];
   versions: Version[];
+  /** Who holds which final. `behind` marks a receiver who still holds an old one. */
+  holders: Holder[];
+}
+export interface Holder {
+  receiver: string;
+  holds: string;
+  since: string;
+  number: string;
+  behind: boolean;
+}
+/** One line of the inward or the outward register. */
+export interface RegisterLine {
+  id: string;
+  number: string;
+  direction: 'inward' | 'outward';
+  businessId: string;
+  business: { code: string; name: string } | null;
+  entryDate: string;
+  party: string;
+  subject: string;
+  mode: string;
+  modeLabel: string;
+  theirRef: string | null;
+  takenBy: string | null;
+  proof: string | null;
+  dueDate: string | null;
+  keptAt: string | null;
+  documentId: string | null;
+  documentTitle: string | null;
+  revision: string | null;
+  confidential: boolean;
+  enteredBy: { id: string; name: string | null };
+  enteredAt: string;
+  struck: { at: string; reason: string } | null;
 }
 export interface FilingForm {
   matterId: string;
@@ -343,6 +380,56 @@ export const withdrawRevision = async (id: string, reason: string) =>
   (await api.post<Paper>(`/revisions/${id}/withdraw`, { reason })).data;
 export const refilePaper = async (id: string, body: { matterId: string; room?: string }) =>
   (await api.post<Paper>(`/documents/${id}/refile`, body)).data;
+
+// Batch 4: the registers, and where each final went.
+export interface RegisterFilter {
+  page: number;
+  direction?: 'inward' | 'outward';
+  businessId?: string;
+  q?: string;
+}
+export const fetchRegister = async (filter: RegisterFilter) =>
+  (
+    await api.get<Page<RegisterLine>>('/register', {
+      params: {
+        page: filter.page,
+        pageSize: 25,
+        ...(filter.direction === undefined ? {} : { direction: filter.direction }),
+        ...(filter.businessId === undefined ? {} : { businessId: filter.businessId }),
+        ...(filter.q === undefined || filter.q === '' ? {} : { q: filter.q }),
+      },
+    })
+  ).data;
+export interface NewLine {
+  direction: 'inward' | 'outward';
+  businessId?: string;
+  documentId?: string;
+  entryDate: string;
+  party: string;
+  subject: string;
+  mode: string;
+  theirRef: string | null;
+  dueDate: string | null;
+  keptAt: string | null;
+}
+export const addRegisterLine = async (body: NewLine) =>
+  (await api.post<RegisterLine>('/register', body)).data;
+export const addToLine = async (
+  id: string,
+  body: Partial<Pick_<RegisterLine, 'theirRef' | 'proof' | 'dueDate' | 'keptAt'>>,
+) => (await api.patch<RegisterLine>(`/register/${id}`, body)).data;
+export const strikeLine = async (id: string, reason: string) =>
+  (await api.post<RegisterLine>(`/register/${id}/strike`, { reason })).data;
+export interface Went {
+  receiver: string;
+  sentOn: string;
+  mode: string;
+  takenBy: string | null;
+  theirRef: string | null;
+  proof: string | null;
+}
+export const recordWent = async (revisionId: string, body: Went) =>
+  (await api.post<RegisterLine>(`/revisions/${revisionId}/went`, body)).data;
 
 /** The name the server gave a file it handed over, read from its answer. */
 export function nameOf(response: AxiosResponse, fallback: string): string {

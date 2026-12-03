@@ -17,13 +17,14 @@ It is built in the UOS framework and stack (the same as `kitchen-ui`). The rules
 | Businesses, and a Business | The Businesses open to you, and the Matters of one |
 | A Matter | Its papers, room by room |
 | Inbox | Drop a file, look in the shared account, file a paper with its title, Business, Matter and kind |
-| A paper's file card | Its versions, Mark Final (a revision or a correction), withdraw, a clean copy for outside, the tags |
+| A paper's file card | Its versions, Mark Final (a revision or a correction), withdraw, a clean copy for outside, where each final went, the tags |
+| Register | The inward and outward registers: write a line, add their number, strike a wrong line |
 | Keep the list | Add and rename a Business (admin and records owner) |
 | People and roles | Give and end a role |
 | History | Who did what, and when |
 | Test bench | Development only: plays Word saving on the shared account |
 
-Not built yet: the office's own sign-in, search, registers, print and QR, mail, the Microsoft side.
+Not built yet: the office's own sign-in, search, print and QR, mail, the Microsoft side.
 
 ## Checks
 

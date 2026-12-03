@@ -1,4 +1,12 @@
-import { Building2, History, Inbox, LibraryBig, UsersRound, type LucideIcon } from 'lucide-react';
+import {
+  BookOpenText,
+  Building2,
+  History,
+  Inbox,
+  LibraryBig,
+  UsersRound,
+  type LucideIcon,
+} from 'lucide-react';
 import type { MyRole } from './api';
 
 /** One line of the menu: where it goes, and the permission a person needs to see it. */
@@ -16,6 +24,7 @@ export interface MenuItem {
 export const MENU: readonly MenuItem[] = [
   { label: 'Businesses', to: '/', permission: 'office.business.view', icon: LibraryBig },
   { label: 'Inbox', to: '/inbox', permission: 'office.inbox.view', icon: Inbox },
+  { label: 'Register', to: '/register', permission: 'office.register.view', icon: BookOpenText },
   {
     label: 'Keep the list',
     to: '/admin/businesses',

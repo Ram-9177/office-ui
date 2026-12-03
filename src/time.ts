@@ -62,3 +62,7 @@ export function officeDay(day: string): string {
   ];
   return `${date ?? ''} ${names[(month ?? 1) - 1] ?? ''} ${year ?? ''}`;
 }
+
+/** Today in India as the server told it, as year-month-day: what a date box starts at. */
+export const officeToday = (time: { now: string }): string =>
+  new Intl.DateTimeFormat('en-CA', { timeZone: 'Asia/Kolkata' }).format(new Date(time.now));

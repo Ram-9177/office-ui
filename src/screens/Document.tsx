@@ -13,15 +13,17 @@ import {
   savePaper,
   saveStampedCopy,
   saveVersion,
+  recordWent,
   withdrawRevision,
   type Me,
   type PaperCard,
   type Revision,
 } from '../api';
-import { officeDay, officeTime } from '../time';
+import { officeDay, officeTime, officeToday } from '../time';
 import { RevisionMark, revisionWords, roomWords, StateMark } from '../ui/marks';
 import { useCan, useLists } from '../ui/role';
 import { Failed, Loading, NoSignal } from '../ui/states';
+import { Line } from './Register';
 import { Card, field, plain, Said, sizeWords, stampButton, strong } from '../ui/words';
 
 /**
@@ -76,6 +78,18 @@ export function DocumentScreen({ me }: { me: Me }) {
           {current.label}, until it is marked Final again.
         </p>
       )}
+
+      {paper.holders
+        .filter((each) => each.behind)
+        .map((each) => (
+          <p
+            key={each.receiver}
+            className="mt-3 rounded-xl bg-red-tint px-4 py-3 text-lg font-semibold text-red"
+          >
+            {each.receiver} still holds Rev {each.holds}, sent on {officeDay(each.since)}. The
+            current final has not gone to them.
+          </p>
+        ))}
 
       <div className="mt-6 grid gap-5 xl:grid-cols-2">
         <Card title={working ? 'The working file' : 'The file'}>
@@ -368,7 +382,23 @@ function RevisionLine(props: { me: Me; revision: Revision; title: string; onDone
         </p>
       )}
       <Said error={copy.error} />
-      {mayWithdraw && (
+      {revision.withdrawn === null && (
+        <div className="mt-4">
+          <h3 className="text-lg font-bold">Where Rev {revision.label} went</h3>
+          {revision.went.length === 0 && (
+            <p className="text-base text-muted">Nothing is recorded yet.</p>
+          )}
+          <ul className="mt-2 flex flex-col gap-2" aria-label={`Where Rev ${revision.label} went`}>
+            {revision.went.map((line) => (
+              <Line key={line.id} me={me} line={line} onDone={props.onDone} short />
+            ))}
+          </ul>
+          {can('office.submission.record') && (
+            <RecordWent me={me} revision={revision} onDone={props.onDone} />
+          )}
+        </div>
+      )}
+      {mayWithdraw && revision.went.length === 0 && (
         <details className="mt-2">
           <summary className="min-h-14 cursor-pointer py-3 text-lg font-semibold">
             Withdraw this stamped copy
@@ -402,6 +432,123 @@ function RevisionLine(props: { me: Me; revision: Revision; title: string; onDone
 }
 
 /** The tags of a paper: what it is called, what it is, who it is from or to, its date and its number. */
+/** Record where a stamped copy went. The outward line of the register is written by the same act. */
+function RecordWent(props: { me: Me; revision: Revision; onDone: () => void }) {
+  const { revision } = props;
+  const lists = useLists();
+  const today = officeToday(props.me.time);
+  const [receiver, setReceiver] = useState('');
+  const [sentOn, setSentOn] = useState(today);
+  const [mode, setMode] = useState('hand');
+  const [takenBy, setTakenBy] = useState('');
+  const [theirRef, setTheirRef] = useState('');
+  const [proof, setProof] = useState('');
+  const [written, setWritten] = useState<string | null>(null);
+  const none = (typed: string) => (typed.trim() === '' ? null : typed);
+  const record = useMutation({
+    mutationFn: () =>
+      recordWent(revision.id, {
+        receiver,
+        sentOn,
+        mode,
+        takenBy: none(takenBy),
+        theirRef: none(theirRef),
+        proof: none(proof),
+      }),
+    onSuccess: (line) => {
+      setWritten(line.number);
+      setReceiver('');
+      setTakenBy('');
+      setTheirRef('');
+      setProof('');
+      props.onDone();
+    },
+  });
+
+  return (
+    <details className="mt-1">
+      <summary className="min-h-14 cursor-pointer py-3 text-lg font-semibold">
+        Record where Rev {revision.label} went
+      </summary>
+      <form
+        className="grid gap-3 md:grid-cols-2"
+        onSubmit={(event) => {
+          event.preventDefault();
+          record.mutate();
+        }}
+      >
+        <label className="flex flex-col gap-1 text-lg font-semibold">
+          Who received it
+          <input
+            className={field}
+            value={receiver}
+            onChange={(event) => setReceiver(event.target.value)}
+          />
+        </label>
+        <label className="flex flex-col gap-1 text-lg font-semibold">
+          The day it went
+          <input
+            type="date"
+            className={field}
+            max={today}
+            value={sentOn}
+            onChange={(event) => setSentOn(event.target.value)}
+          />
+        </label>
+        <label className="flex flex-col gap-1 text-lg font-semibold">
+          How it went
+          <select className={field} value={mode} onChange={(event) => setMode(event.target.value)}>
+            {(lists.data?.modes ?? []).map((each) => (
+              <option key={each.key} value={each.key}>
+                {each.label}
+              </option>
+            ))}
+          </select>
+        </label>
+        <label className="flex flex-col gap-1 text-lg font-semibold">
+          Who took it, if by hand
+          <input
+            className={field}
+            value={takenBy}
+            onChange={(event) => setTakenBy(event.target.value)}
+          />
+        </label>
+        <label className="flex flex-col gap-1 text-lg font-semibold">
+          Their inward or tracking number, if known
+          <input
+            className={field}
+            value={theirRef}
+            onChange={(event) => setTheirRef(event.target.value)}
+          />
+        </label>
+        <label className="flex flex-col gap-1 text-lg font-semibold">
+          The proof, if any
+          <input
+            className={field}
+            value={proof}
+            onChange={(event) => setProof(event.target.value)}
+          />
+        </label>
+        <div className="flex flex-col gap-3 md:col-span-2">
+          <Said error={record.error} />
+          {written !== null && (
+            <p role="status" className="text-lg font-semibold text-green">
+              Written in the outward register as {written}.
+            </p>
+          )}
+          <button
+            type="submit"
+            className={strong}
+            disabled={record.isPending || receiver.trim().length < 2}
+          >
+            Record it in the outward register
+          </button>
+        </div>
+      </form>
+    </details>
+  );
+}
+
 function Tags(props: { paper: PaperCard; editable: boolean; onDone: () => void }) {
   const { paper } = props;
   const lists = useLists();
