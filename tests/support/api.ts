@@ -616,6 +616,16 @@ export function usual(call: Call): Answer {
       return { status: 200, data: { page: 1, pageSize: 100, total: 0, rows: [] } };
     if (url === '/mail/notices')
       return { status: 200, data: { page: 1, pageSize: 100, total: 0, rows: [] } };
+    if (url === '/sync/status')
+      return {
+        status: 200,
+        data: {
+          rooms: [
+            { room: 'inbox', checkedAt: TIME.now, hasCursor: true },
+            { room: 'working', checkedAt: TIME.now, hasCursor: true },
+          ],
+        },
+      };
   }
   return no(404, 'NOT_FOUND', 'There is nothing at this address.');
 }

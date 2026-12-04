@@ -9,11 +9,13 @@ import {
   fetchBusinesses,
   fetchInbox,
   fetchMatters,
+  fetchSyncStatus,
   fileArrival,
   lookInVault,
   lookupPrint,
   noSignal,
   removeArrival,
+  runSyncTick,
   saveArrival,
   sentenceOf,
   type Arrival,
@@ -59,7 +61,15 @@ export function InboxScreen({ me }: { me: Me }) {
   // What was filed in this sitting stays in view, with the way to its paper, after it leaves the list.
   const [filed, setFiled] = useState<Paper[]>([]);
   const waiting = useQuery({ queryKey: ['inbox'], queryFn: () => fetchInbox('waiting') });
-  const again = () => void client.invalidateQueries({ queryKey: ['inbox'] });
+  const syncStatus = useQuery({
+    queryKey: ['sync-status'],
+    queryFn: fetchSyncStatus,
+    enabled: can('office.inbox.view'),
+  });
+  const again = () => {
+    void client.invalidateQueries({ queryKey: ['inbox'] });
+    void client.invalidateQueries({ queryKey: ['sync-status'] });
+  };
 
   const drop = useMutation({
     mutationFn: async (files: File[]) => {
@@ -87,6 +97,7 @@ export function InboxScreen({ me }: { me: Me }) {
     },
   });
   const look = useMutation({ mutationFn: lookInVault, onSuccess: again });
+  const sync = useMutation({ mutationFn: runSyncTick, onSuccess: again });
 
   return (
     <>
@@ -138,23 +149,42 @@ export function InboxScreen({ me }: { me: Me }) {
           </Card>
           <Card title="Saved from Word or Excel?">
             <p className="text-base text-muted">
-              A file saved straight into the shared Microsoft account shows here after a look.
+              A file saved straight into the shared Microsoft account shows here after a look or
+              background sync tick.
             </p>
-            <button
-              type="button"
-              className={`${plain} flex items-center justify-center gap-3`}
-              disabled={look.isPending}
-              onClick={() => look.mutate()}
-            >
-              <RefreshCw className="size-6" aria-hidden="true" />
-              Look in the shared account
-            </button>
-            {look.data !== undefined && (
-              <p role="status" className="text-lg font-semibold">
-                {lookedWords(look.data)}
+            <div className="flex flex-wrap gap-3">
+              <button
+                type="button"
+                className={`${plain} flex items-center justify-center gap-3`}
+                disabled={look.isPending || sync.isPending}
+                onClick={() => look.mutate()}
+              >
+                <RefreshCw className="size-6" aria-hidden="true" />
+                Look in the shared account
+              </button>
+              <button
+                type="button"
+                className={`${plain} flex items-center justify-center gap-2`}
+                disabled={sync.isPending || look.isPending}
+                onClick={() => sync.mutate()}
+              >
+                Run sync tick
+              </button>
+            </div>
+            {syncStatus.data !== undefined && syncStatus.data.rooms.length > 0 && (
+              <p className="text-sm font-semibold text-muted">
+                Synced:{' '}
+                {syncStatus.data.rooms
+                  .map((r) => `${r.room} (${officeTime(r.checkedAt)})`)
+                  .join(' · ')}
               </p>
             )}
-            <Said error={look.error} />
+            {(sync.data ?? look.data) !== undefined && (
+              <p role="status" className="text-lg font-semibold">
+                {lookedWords((sync.data ?? look.data)!)}
+              </p>
+            )}
+            <Said error={look.error ?? sync.error} />
           </Card>
         </div>
       )}

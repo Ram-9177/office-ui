@@ -572,6 +572,21 @@ export const hideMail = async (id: string) =>
 export const fileMail = async (id: string, body: FilingForm) =>
   (await api.post<Paper>(`/mail/${id}/file`, body)).data;
 
+// Batch 10: Microsoft Graph vault sync tick & status.
+export interface RoomSyncState {
+  room: string;
+  checkedAt: string;
+  hasCursor: boolean;
+}
+export interface SyncStatus {
+  rooms: RoomSyncState[];
+}
+export interface SyncTickResult extends Looked {
+  checkedAt: string;
+}
+export const fetchSyncStatus = async () => (await api.get<SyncStatus>('/sync/status')).data;
+export const runSyncTick = async () => (await api.post<SyncTickResult>('/sync/tick', {})).data;
+
 // Batch 4: the registers, and where each final went.
 export interface RegisterFilter {
   page: number;
