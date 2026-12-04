@@ -173,7 +173,7 @@ export function DocumentScreen({ me }: { me: Me }) {
         </section>
       )}
 
-      <WhoChangedWhat paper={paper} />
+      <WhoChangedWhat key={paper.versions[0]?.n ?? 0} paper={paper} />
 
       <section aria-label="Versions" className="mt-10">
         <h2 className="text-2xl">Versions</h2>
@@ -245,8 +245,10 @@ function OpenToEdit({ paper, onDone }: { paper: PaperCard; onDone: () => void })
 /** Shows Word tracked changes, editing sessions, and side-by-side / stacked version comparisons. */
 function WhoChangedWhat({ paper }: { paper: PaperCard }) {
   const [authorFilter, setAuthorFilter] = useState<string>('all');
+  const latest = paper.versions[0]?.n ?? 0;
   const changes = useQuery({
-    queryKey: ['paper-changes', paper.id],
+    // The newest version is part of the key: a new save must never show the comparison of before.
+    queryKey: ['paper-changes', paper.id, latest],
     queryFn: () => fetchDocumentChanges(paper.id),
   });
   const options: { ref: string; label: string }[] = [
@@ -256,12 +258,14 @@ function WhoChangedWhat({ paper }: { paper: PaperCard }) {
       .map((r) => ({ ref: `rev:${r.id}`, label: `Rev ${r.label}` })),
     ...(paper.room === 'working' ? [{ ref: 'working', label: 'Working file' }] : []),
   ];
-  const oldestRef = options[options.length - 1]?.ref ?? 'working';
-  const newestRef = options[0]?.ref ?? 'working';
+  // By default: the version before the newest, against the working file (or the newest version).
+  const newestRef = paper.room === 'working' ? 'working' : `v${latest}`;
+  const oldestRef =
+    latest >= 2 ? `v${latest - 1}` : (options.find((o) => o.ref !== newestRef)?.ref ?? newestRef);
   const [fromRef, setFromRef] = useState(oldestRef);
   const [toRef, setToRef] = useState(newestRef);
   const compare = useQuery({
-    queryKey: ['paper-compare', paper.id, fromRef, toRef],
+    queryKey: ['paper-compare', paper.id, latest, fromRef, toRef],
     queryFn: () => compareDocumentVersions(paper.id, fromRef, toRef),
     enabled: paper.versions.length >= 2 || paper.revisions.length >= 1,
   });
