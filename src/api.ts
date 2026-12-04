@@ -485,9 +485,92 @@ export interface SearchHit {
 export interface SearchResults extends Page<SearchHit> {
   q: string;
   register: { total: number; rows: RegisterLine[] };
+  mail?: { total: number; rows: MailMessageRecord[] };
 }
 export const fetchSearch = async (q: string, page: number) =>
   (await api.get<SearchResults>('/search', { params: { q, page, pageSize: 20 } })).data;
+
+// Batch 9: mail integration.
+export interface MailboxRecord {
+  id: string;
+  address: string;
+  provider: 'standin' | 'microsoft' | 'gmail' | 'imap';
+  visibility: 'office' | 'chairman' | 'owner';
+  startDate: string;
+  active: boolean;
+  owner: { id: string; name: string | null };
+  lastSyncedAt: string | null;
+}
+export interface MailAttachmentRecord {
+  name: string;
+  ext: string;
+  size: number;
+  fingerprint: string;
+}
+export interface MailMessageRecord {
+  id: string;
+  internetMessageId: string;
+  subject: string;
+  sender: string;
+  recipients: string;
+  folder: string;
+  sentAt: string;
+  bodyPreview: string;
+  bodyText: string;
+  attachments: MailAttachmentRecord[];
+  mailboxCount: number;
+  visibility: 'office' | 'chairman' | 'owner';
+  hidden: boolean;
+  filedDocumentId: string | null;
+}
+export interface MailNoticeRecord {
+  id: string;
+  mailId: string;
+  documentId: string;
+  kind: 'draft_sent_outside';
+  details: string;
+  createdAt: string;
+}
+export const fetchMailboxes = async () =>
+  (await api.get<Page<MailboxRecord>>('/mailboxes', { params: ALL })).data;
+export const connectMailbox = async (body: {
+  address: string;
+  provider: MailboxRecord['provider'];
+  visibility: MailboxRecord['visibility'];
+  startDate: string;
+}) => (await api.post<MailboxRecord>('/mailboxes', body)).data;
+export const disconnectMailbox = async (id: string) =>
+  (await api.post<MailboxRecord>(`/mailboxes/${id}/disconnect`, {})).data;
+export const syncMailbox = async (
+  id: string,
+  messages: {
+    internetMessageId: string;
+    subject: string;
+    sender: string;
+    recipients: string;
+    folder: string;
+    sentAt: string;
+    bodyText: string;
+  }[] = [],
+) =>
+  (
+    await api.post<{
+      mailboxId: string;
+      imported: number;
+      deduplicated: number;
+      outwardAdded: number;
+      draftNotices: number;
+    }>(`/mailboxes/${id}/sync`, { messages })
+  ).data;
+export const fetchMail = async (q = '') =>
+  (await api.get<Page<MailMessageRecord>>('/mail', { params: q === '' ? ALL : { ...ALL, q } }))
+    .data;
+export const fetchMailNotices = async () =>
+  (await api.get<Page<MailNoticeRecord>>('/mail/notices', { params: ALL })).data;
+export const hideMail = async (id: string) =>
+  (await api.post<{ id: string; hidden: boolean }>(`/mail/${id}/hide`, {})).data;
+export const fileMail = async (id: string, body: FilingForm) =>
+  (await api.post<Paper>(`/mail/${id}/file`, body)).data;
 
 // Batch 4: the registers, and where each final went.
 export interface RegisterFilter {

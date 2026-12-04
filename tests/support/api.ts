@@ -99,6 +99,9 @@ const STAFF = [
   'office.register.add',
   'office.submission.record',
   'office.search.use',
+  'office.mail.connect',
+  'office.mail.view',
+  'office.mail.hide',
 ];
 const role = (n: number, key: string, label: string, permissions: string[]): MyRole => ({
   assignmentId: `0a500000-0000-4000-8000-00000000000${n}`,
@@ -154,6 +157,10 @@ export const IYER = who(7, 'Dr Iyer', [
     'office.confidential.open',
     'office.register.view',
     'office.search.use',
+    'office.mail.connect',
+    'office.mail.view',
+    'office.mail.hide',
+    'office.mail.chairman',
   ]),
 ]);
 const PEOPLE: Record<string, Me> = { anand: ANAND, babu: BABU, farah: FARAH, iyer: IYER };
@@ -603,6 +610,12 @@ export function usual(call: Call): Answer {
     if (url === '/people') return { status: 200, data: page([{ id: 'person-4', name: 'Anil' }]) };
     if (url === '/history')
       return { status: 200, data: { page: 1, pageSize: 25, total: 0, rows: [] } };
+    if (url === '/mailboxes')
+      return { status: 200, data: { page: 1, pageSize: 100, total: 0, rows: [] } };
+    if (url === '/mail')
+      return { status: 200, data: { page: 1, pageSize: 100, total: 0, rows: [] } };
+    if (url === '/mail/notices')
+      return { status: 200, data: { page: 1, pageSize: 100, total: 0, rows: [] } };
   }
   return no(404, 'NOT_FOUND', 'There is nothing at this address.');
 }

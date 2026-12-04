@@ -10,6 +10,7 @@ import { BusinessesScreen, BusinessScreen } from './screens/Businesses';
 import { DocumentScreen } from './screens/Document';
 import { HistoryScreen } from './screens/History';
 import { InboxScreen } from './screens/Inbox';
+import { MailScreen } from './screens/Mail';
 import { MatterScreen } from './screens/Matter';
 import { PrintLookupScreen } from './screens/PrintLookup';
 import { RegisterScreen } from './screens/Register';
@@ -99,6 +100,7 @@ function Signed({ dev, menu }: { dev: boolean; menu: readonly MenuItem[] }) {
         <Route path="/documents/:id" element={<DocumentScreen me={me.data} />} />
         <Route path="/p/:code" element={<PrintLookupScreen />} />
         <Route path="/inbox" element={<InboxScreen me={me.data} />} />
+        <Route path="/mail" element={<MailScreen me={me.data} />} />
         <Route path="/register" element={<RegisterScreen me={me.data} />} />
         <Route path="/search" element={<SearchScreen me={me.data} />} />
         <Route path="/admin/businesses" element={<KeepBusinesses />} />

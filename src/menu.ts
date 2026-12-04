@@ -5,6 +5,7 @@ import {
   KeyRound,
   Inbox,
   LibraryBig,
+  Mail,
   Search,
   UsersRound,
   type LucideIcon,
@@ -27,6 +28,7 @@ export const MENU: readonly MenuItem[] = [
   { label: 'Businesses', to: '/', permission: 'office.business.view', icon: LibraryBig },
   { label: 'Search', to: '/search', permission: 'office.search.use', icon: Search },
   { label: 'Inbox', to: '/inbox', permission: 'office.inbox.view', icon: Inbox },
+  { label: 'Mail', to: '/mail', permission: 'office.mail.view', icon: Mail },
   { label: 'Register', to: '/register', permission: 'office.register.view', icon: BookOpenText },
   {
     label: 'Keep the list',

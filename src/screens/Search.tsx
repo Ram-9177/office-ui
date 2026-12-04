@@ -87,12 +87,14 @@ export function SearchScreen({ me }: { me: Me }) {
               ? 'No paper matches'
               : `${found.data.total} paper${found.data.total === 1 ? '' : 's'}`}
           </h2>
-          {found.data.total === 0 && found.data.register.total === 0 && (
-            <Empty
-              title={`Nothing found for “${q}”.`}
-              hint="Try fewer words, or another spelling. The words inside PDFs and scans are not read yet: look for those by title."
-            />
-          )}
+          {found.data.total === 0 &&
+            found.data.register.total === 0 &&
+            (found.data.mail?.total ?? 0) === 0 && (
+              <Empty
+                title={`Nothing found for “${q}”.`}
+                hint="Try fewer words, or another spelling. The words inside PDFs and scans are not read yet: look for those by title."
+              />
+            )}
           <ul className="mt-3 flex flex-col gap-3" aria-label="Papers found">
             {found.data.rows.map((hit) => (
               <li key={hit.id} className="rounded-2xl border-2 border-line bg-card px-5 py-4">
@@ -180,6 +182,33 @@ export function SearchScreen({ me }: { me: Me }) {
                     for the rest.
                   </p>
                 )}
+            </section>
+          )}
+          {found.data.mail !== undefined && found.data.mail.total > 0 && (
+            <section aria-label="Emails found" className="mt-8">
+              <h2 className="text-2xl font-bold">
+                {found.data.mail.total} email{found.data.mail.total === 1 ? '' : 's'}
+              </h2>
+              <ul className="mt-3 flex flex-col gap-3">
+                {found.data.mail.rows.map((mail) => (
+                  <li key={mail.id} className="rounded-2xl border-2 border-line bg-card px-5 py-3">
+                    <p className="text-xl font-bold text-ink">{mail.subject}</p>
+                    <p className="mt-1 text-base text-muted">
+                      From <span className="font-semibold text-ink">{mail.sender}</span> ·{' '}
+                      {officeDay(mail.sentAt.slice(0, 10))} · {mail.folder}
+                    </p>
+                    <p className="mt-1 text-lg">{mail.bodyPreview}</p>
+                    {can('office.mail.view') && (
+                      <Link
+                        to="/mail"
+                        className="mt-1 inline-block text-lg font-semibold underline"
+                      >
+                        Open in Mail
+                      </Link>
+                    )}
+                  </li>
+                ))}
+              </ul>
             </section>
           )}
         </>
