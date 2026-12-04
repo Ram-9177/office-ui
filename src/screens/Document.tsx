@@ -5,9 +5,12 @@ import { Link, useNavigate, useParams } from 'react-router';
 import {
   changeTags,
   codeOf,
+  compareDocumentVersions,
   fetchCard,
+  fetchDocumentChanges,
   makeOutwardCopy,
   noSignal,
+  openForEdit,
   pressStamp,
   printRevision,
   removeDraft,
@@ -111,7 +114,12 @@ export function DocumentScreen({ me }: { me: Me }) {
             <Download className="size-6" aria-hidden="true" />
             Save a copy to this computer
           </button>
-          {working && can('office.document.edit') && <NewVersion paper={paper} onDone={again} />}
+          {working && can('office.document.edit') && (
+            <>
+              <OpenToEdit paper={paper} onDone={again} />
+              <NewVersion paper={paper} onDone={again} />
+            </>
+          )}
         </Card>
 
         {working && can('office.document.stamp') && (
@@ -142,6 +150,8 @@ export function DocumentScreen({ me }: { me: Me }) {
           </ul>
         </section>
       )}
+
+      <WhoChangedWhat paper={paper} />
 
       <section aria-label="Versions" className="mt-10">
         <h2 className="text-2xl">Versions</h2>
@@ -177,6 +187,243 @@ export function DocumentScreen({ me }: { me: Me }) {
         <DeleteDraft paper={paper} />
       )}
     </>
+  );
+}
+
+function OpenToEdit({ paper, onDone }: { paper: PaperCard; onDone: () => void }) {
+  const [opened, setOpened] = useState<string | null>(null);
+  const open = useMutation({
+    mutationFn: () => openForEdit(paper.id),
+    onSuccess: (res) => {
+      setOpened(res.openedAt);
+      if (res.editLink !== null) window.open(res.editLink, '_blank', 'noopener,noreferrer');
+      onDone();
+    },
+  });
+  return (
+    <div className="flex flex-col gap-2">
+      <button
+        type="button"
+        className={plain}
+        disabled={open.isPending}
+        onClick={() => open.mutate()}
+      >
+        {open.isPending ? 'Recording edit session…' : 'Open to edit'}
+      </button>
+      {opened !== null && (
+        <p role="status" className="text-base font-semibold text-green">
+          Edit session recorded at {officeTime(opened)}.
+        </p>
+      )}
+      <Said error={open.error} />
+    </div>
+  );
+}
+
+/** Shows Word tracked changes, editing sessions, and side-by-side / stacked version comparisons. */
+function WhoChangedWhat({ paper }: { paper: PaperCard }) {
+  const [authorFilter, setAuthorFilter] = useState<string>('all');
+  const changes = useQuery({
+    queryKey: ['paper-changes', paper.id],
+    queryFn: () => fetchDocumentChanges(paper.id),
+  });
+  const options: { ref: string; label: string }[] = [
+    ...paper.versions.map((v) => ({ ref: `v${v.n}`, label: `v${v.n}` })),
+    ...paper.revisions
+      .filter((r) => r.withdrawn === null)
+      .map((r) => ({ ref: `rev:${r.id}`, label: `Rev ${r.label}` })),
+    ...(paper.room === 'working' ? [{ ref: 'working', label: 'Working file' }] : []),
+  ];
+  const oldestRef = options[options.length - 1]?.ref ?? 'working';
+  const newestRef = options[0]?.ref ?? 'working';
+  const [fromRef, setFromRef] = useState(oldestRef);
+  const [toRef, setToRef] = useState(newestRef);
+  const compare = useQuery({
+    queryKey: ['paper-compare', paper.id, fromRef, toRef],
+    queryFn: () => compareDocumentVersions(paper.id, fromRef, toRef),
+    enabled: paper.versions.length >= 2 || paper.revisions.length >= 1,
+  });
+
+  const tracked = changes.data?.tracked;
+  const sessions = changes.data?.sessions.rows ?? [];
+
+  return (
+    <section aria-label="Who changed what" className="mt-10 flex flex-col gap-5">
+      <div>
+        <h2 className="font-display text-2xl">Who changed what</h2>
+        <p className="text-base text-muted">
+          Paragraph-level changes from Word and editing sessions recorded by the app.
+        </p>
+      </div>
+
+      {tracked !== undefined && tracked.supported && (
+        <Card title={`Word tracked changes (${tracked.totalChanges})`}>
+          {tracked.totalChanges === 0 ? (
+            <p className="text-base text-muted">
+              No tracked insertions or deletions inside this file.
+            </p>
+          ) : (
+            <>
+              <div className="flex flex-wrap gap-2" role="group" aria-label="Filter by person">
+                <button
+                  type="button"
+                  className={authorFilter === 'all' ? strong : plain}
+                  onClick={() => setAuthorFilter('all')}
+                >
+                  Everyone’s changes
+                </button>
+                {tracked.authors.map((a) => (
+                  <button
+                    key={a.author}
+                    type="button"
+                    className={authorFilter === a.author ? strong : plain}
+                    onClick={() => setAuthorFilter(a.author)}
+                  >
+                    {a.author} ({a.count})
+                  </button>
+                ))}
+                <button
+                  type="button"
+                  className={authorFilter === 'clean' ? strong : plain}
+                  onClick={() => setAuthorFilter('clean')}
+                >
+                  As it will go out
+                </button>
+              </div>
+              <ul className="mt-3 flex flex-col gap-3">
+                {tracked.paragraphs
+                  .filter(
+                    (p) =>
+                      authorFilter === 'all' ||
+                      authorFilter === 'clean' ||
+                      p.changes.some((c) => c.author === authorFilter),
+                  )
+                  .map((p) => (
+                    <li
+                      key={p.index}
+                      className="rounded-xl border-2 border-line bg-paper p-4 text-base"
+                    >
+                      {authorFilter === 'clean' ? (
+                        <p>{p.acceptedText}</p>
+                      ) : (
+                        <>
+                          <p>{p.acceptedText}</p>
+                          {p.changes
+                            .filter((c) => authorFilter === 'all' || c.author === authorFilter)
+                            .map((c, idx) => (
+                              <p key={idx} className="mt-1 text-sm">
+                                <span
+                                  className={`mr-2 inline-block whitespace-nowrap rounded-md px-2 py-0.5 font-semibold ${c.kind === 'ins' ? 'bg-green-tint text-green' : 'bg-red-tint text-red'}`}
+                                >
+                                  {c.kind === 'ins' ? 'Added' : 'Deleted'} · {c.author}
+                                </span>
+                                {c.date !== null && (
+                                  <span className="mr-2 text-muted">{officeTime(c.date)}</span>
+                                )}
+                                <span
+                                  className={c.kind === 'del' ? 'line-through' : 'font-semibold'}
+                                >
+                                  {c.text}
+                                </span>
+                              </p>
+                            ))}
+                        </>
+                      )}
+                    </li>
+                  ))}
+              </ul>
+            </>
+          )}
+        </Card>
+      )}
+
+      {options.length >= 2 && (
+        <Card title="Compare two versions">
+          <div className="grid gap-3 md:grid-cols-2">
+            <label className="flex flex-col gap-1 text-lg font-semibold">
+              From
+              <select
+                className={field}
+                value={fromRef}
+                onChange={(event) => setFromRef(event.target.value)}
+              >
+                {options.map((opt) => (
+                  <option key={opt.ref} value={opt.ref}>
+                    {opt.label}
+                  </option>
+                ))}
+              </select>
+            </label>
+            <label className="flex flex-col gap-1 text-lg font-semibold">
+              To
+              <select
+                className={field}
+                value={toRef}
+                onChange={(event) => setToRef(event.target.value)}
+              >
+                {options.map((opt) => (
+                  <option key={opt.ref} value={opt.ref}>
+                    {opt.label}
+                  </option>
+                ))}
+              </select>
+            </label>
+          </div>
+          {compare.data !== undefined && (
+            <div className="mt-3 flex flex-col gap-3">
+              <p className="text-base text-muted">
+                {compare.data.summary.changed} changed · {compare.data.summary.added} added ·{' '}
+                {compare.data.summary.removed} removed · Editors:{' '}
+                <span className="font-semibold text-ink">
+                  {compare.data.sessionEditors.join(', ')}
+                </span>
+              </p>
+              <ul className="flex flex-col gap-2">
+                {compare.data.paragraphs.map((d) => (
+                  <li
+                    key={d.index}
+                    className="rounded-xl border-2 border-line bg-paper p-4 text-base"
+                  >
+                    <p className="mb-1 text-sm font-bold uppercase tracking-wide text-muted">
+                      Paragraph {d.index} · {d.kind}
+                    </p>
+                    {d.before !== null && d.kind !== 'same' && (
+                      <p className="rounded-lg bg-red-tint px-3 py-2 text-red line-through">
+                        {d.before}
+                      </p>
+                    )}
+                    {d.after !== null && (
+                      <p
+                        className={
+                          d.kind === 'same'
+                            ? ''
+                            : 'mt-1 rounded-lg bg-green-tint px-3 py-2 font-semibold text-green'
+                        }
+                      >
+                        {d.after}
+                      </p>
+                    )}
+                  </li>
+                ))}
+              </ul>
+            </div>
+          )}
+        </Card>
+      )}
+
+      {sessions.length > 0 && (
+        <Card title="Recent editing sessions">
+          <ul className="flex flex-col gap-2">
+            {sessions.map((s) => (
+              <li key={s.id} className="text-base">
+                <span className="font-semibold">{s.user.name ?? 'Someone'}</span> ·{' '}
+                {officeTime(s.openedAt)}
+              </li>
+            ))}
+          </ul>
+        </Card>
+      )}
+    </section>
   );
 }
 

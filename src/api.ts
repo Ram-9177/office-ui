@@ -622,6 +622,53 @@ export const attachScan = async (
 export const saveSignedScan = async (scanId: string, fallback: string) =>
   save(await api.get<Blob>(`/print-scans/${scanId}/content`, asFile), fallback);
 
+// Batch 8: who changed what & comparing versions.
+export interface WordRunChange {
+  kind: 'ins' | 'del';
+  author: string;
+  date: string | null;
+  text: string;
+}
+export interface WordParagraph {
+  index: number;
+  acceptedText: string;
+  originalText: string;
+  changes: WordRunChange[];
+}
+export interface DocumentChanges {
+  tracked: {
+    supported: boolean;
+    paragraphs: WordParagraph[];
+    authors: { author: string; count: number }[];
+    totalChanges: number;
+  };
+  sessions: Page<{ id: string; user: { id: string; name: string | null }; openedAt: string }>;
+}
+export interface ParagraphDiff {
+  kind: 'same' | 'added' | 'removed' | 'changed';
+  index: number;
+  before: string | null;
+  after: string | null;
+}
+export interface VersionCompare {
+  from: { ref: string; label: string; at: string };
+  to: { ref: string; label: string; at: string };
+  summary: { same: number; added: number; removed: number; changed: number };
+  paragraphs: ParagraphDiff[];
+  trackedAuthors: { author: string; count: number }[];
+  sessionEditors: string[];
+}
+export const openForEdit = async (id: string) =>
+  (
+    await api.post<{ sessionId: string; openedAt: string; editLink: string | null }>(
+      `/documents/${id}/open-edit`,
+    )
+  ).data;
+export const fetchDocumentChanges = async (id: string) =>
+  (await api.get<DocumentChanges>(`/documents/${id}/changes`, { params: ALL })).data;
+export const compareDocumentVersions = async (id: string, from: string, to: string) =>
+  (await api.get<VersionCompare>(`/documents/${id}/compare`, { params: { from, to } })).data;
+
 // Development only: the test bench.
 export interface BenchClock {
   now: string;
