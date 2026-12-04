@@ -1,0 +1,28 @@
+# The same checks as on the laptop, run by GitHub (the team's branch rule, 21 November 2026):
+# on every pull request, and again on main, development and a release branch after every merge.
+name: Check
+
+on:
+  pull_request:
+  push:
+    branches:
+      - main
+      - development
+      - 'release/**'
+
+permissions:
+  contents: read
+
+jobs:
+  check:
+    name: Format, lint, type check, tests
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v6
+      - uses: actions/setup-node@v6
+        with:
+          node-version-file: .nvmrc
+          cache: npm
+      - run: npm ci
+      - run: npm run check

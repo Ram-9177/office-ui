@@ -1,0 +1,883 @@
+import axios, { isAxiosError, type AxiosResponse } from 'axios';
+import { apiBase } from './env';
+import { session } from './session';
+
+/** What the API sends when the answer is no: a sentence a person can read, and a short code. */
+export interface ApiNo {
+  error: string;
+  code: string;
+}
+
+/** Called when the API says a role is no longer what the screen thinks: the roles are read again. */
+let onRolesChanged: () => void = () => {};
+export const whenRolesChange = (listener: () => void) => {
+  onRolesChanged = listener;
+};
+
+/**
+ * The one way the web app calls the API.
+ * It adds the pass to every call, and the role the person is working in. A 401 means the pass is
+ * missing, wrong or over: the person is signed out here, and the app sends them to sign in again.
+ */
+export const api = axios.create({
+  baseURL: apiBase(import.meta.env, __OFFICE_DEV_SERVER__),
+  timeout: 15000,
+});
+
+api.interceptors.request.use((config) => {
+  const { pass, roleId } = session.get();
+  if (pass !== null) config.headers.set('Authorization', `Bearer ${pass}`);
+  if (roleId !== null) config.headers.set('X-Office-Role', roleId);
+  return config;
+});
+
+api.interceptors.response.use(undefined, (error: unknown) => {
+  if (isAxiosError(error)) {
+    const code = (error.response?.data as Partial<ApiNo> | undefined)?.code;
+    if (error.response?.status === 401) session.signOut();
+    if (code === 'ROLE_ENDED' || code === 'ROLE_NOT_YOURS' || code === 'WRONG_ROLE') {
+      onRolesChanged();
+    }
+  }
+  return Promise.reject(error instanceof Error ? error : new Error(String(error)));
+});
+
+/** The sentence to show for a failed call: the API's own words when it gave any. */
+export function sentenceOf(error: unknown): string | undefined {
+  if (!isAxiosError(error)) return undefined;
+  return (error.response?.data as Partial<ApiNo> | undefined)?.error;
+}
+export const codeOf = (error: unknown): string | undefined =>
+  isAxiosError(error) ? (error.response?.data as Partial<ApiNo> | undefined)?.code : undefined;
+
+/** Did the call fail because the API could not be reached at all? */
+export function noSignal(error: unknown): boolean {
+  return isAxiosError(error) && error.response === undefined;
+}
+
+/** A page of a list, as the API pages every list. */
+export interface Page<T> {
+  page: number;
+  pageSize: number;
+  total: number;
+  rows: T[];
+}
+
+export interface MyRole {
+  assignmentId: string;
+  role: string;
+  label: string;
+  campusId: string;
+  campusName: string | null;
+  businessId: string | null;
+  business: { code: string; name: string } | null;
+  permissions: string[];
+}
+export interface Me {
+  person: { id: string; name: string | null };
+  /** The office's own time. `stands` is true only on the test bench, while its clock is set to a moment. */
+  time: { now: string; stands: boolean };
+  roles: MyRole[];
+}
+export interface DevPerson {
+  key: string;
+  name: string;
+  campus: string;
+  organisation: string;
+}
+
+export const fetchMe = async (): Promise<Me> => (await api.get<Me>('/me')).data;
+export const fetchDevPeople = async (): Promise<DevPerson[]> =>
+  (await api.get<{ people: DevPerson[] }>('/dev/people')).data.people;
+export const fetchDevPass = async (person: string): Promise<string> =>
+  (await api.post<{ pass: string }>('/dev/pass', { person })).data.pass;
+
+// The pick lists every screen shares.
+export interface Pick {
+  key: string;
+  label: string;
+}
+export interface Lists {
+  docTypes: Pick[];
+  rooms: (Pick & { says: string })[];
+  businessKinds: Pick[];
+  matterKinds: Pick[];
+  modes: Pick[];
+}
+export const fetchLists = async (): Promise<Lists> => (await api.get<Lists>('/lists')).data;
+
+// Batch 1: Businesses and Matters.
+export interface Business {
+  id: string;
+  code: string;
+  name: string;
+  kind: string;
+  limited: boolean;
+  state: 'open' | 'closed';
+  closedAt: string | null;
+  closedReason: string | null;
+  /** May the person open what is filed under it? A keeper of the list sees a limited one by name only. */
+  mayEnter: boolean;
+}
+export interface Matter {
+  id: string;
+  businessId: string;
+  title: string;
+  kind: 'standing' | 'project';
+  state: 'open' | 'closed' | 'merged';
+  closedAt: string | null;
+  closedReason: string | null;
+  mergedInto: string | null;
+}
+export type BusinessRef = Pick_<Business, 'id' | 'code' | 'name' | 'state'>;
+type Pick_<T, K extends keyof T> = { [P in K]: T[P] };
+
+const ALL = { pageSize: 100 };
+export const fetchBusinesses = async (state: 'open' | 'closed' | 'all' = 'open') =>
+  (await api.get<Page<Business>>('/businesses', { params: { ...ALL, state } })).data;
+export const createBusiness = async (body: {
+  code: string;
+  name: string;
+  kind: string;
+  limited: boolean;
+}) => (await api.post<Business>('/businesses', body)).data;
+export const changeBusiness = async (
+  id: string,
+  body: { name?: string; kind?: string; limited?: boolean },
+) => (await api.patch<Business>(`/businesses/${id}`, body)).data;
+export const closeBusiness = async (id: string, reason: string) =>
+  (await api.post<Business>(`/businesses/${id}/close`, { reason })).data;
+export const reopenBusiness = async (id: string) =>
+  (await api.post<Business>(`/businesses/${id}/reopen`)).data;
+
+export const fetchMatters = async (businessId: string, state: 'open' | 'closed' | 'all' = 'open') =>
+  (
+    await api.get<Page<Matter> & { business: BusinessRef }>(`/businesses/${businessId}/matters`, {
+      params: { ...ALL, state },
+    })
+  ).data;
+export const fetchMatter = async (id: string) =>
+  (await api.get<Matter & { business: BusinessRef }>(`/matters/${id}`)).data;
+export const createMatter = async (businessId: string, body: { title: string; kind: string }) =>
+  (await api.post<Matter>(`/businesses/${businessId}/matters`, body)).data;
+export const changeMatter = async (id: string, body: { title?: string; kind?: string }) =>
+  (await api.patch<Matter>(`/matters/${id}`, body)).data;
+export const closeMatter = async (id: string, reason: string) =>
+  (await api.post<Matter>(`/matters/${id}/close`, { reason })).data;
+export const reopenMatter = async (id: string) =>
+  (await api.post<Matter>(`/matters/${id}/reopen`)).data;
+export const mergeMatter = async (id: string, intoId: string) =>
+  (await api.post<Matter>(`/matters/${id}/merge`, { intoId })).data;
+
+// Batch 1: who holds which role, and the record of every act.
+export interface RoleRow {
+  assignmentId: string;
+  userId: string;
+  name: string | null;
+  role: string;
+  label: string;
+  business: { id: string; code: string; name: string } | null;
+  startsAt: string | null;
+  endsAt: string | null;
+  live: boolean;
+}
+export interface Person {
+  id: string;
+  name: string;
+}
+export const fetchRoles = async (show: 'live' | 'all' = 'live') =>
+  (
+    await api.get<Page<RoleRow> & { roles: { role: string; label: string }[] }>('/roles', {
+      params: { ...ALL, show },
+    })
+  ).data;
+export const fetchPeople = async (q: string) =>
+  (await api.get<Page<Person>>('/people', { params: { ...ALL, ...(q === '' ? {} : { q }) } })).data;
+export const giveRole = async (body: { userId: string; role: string; businessId: string | null }) =>
+  (await api.post<RoleRow>('/roles', body)).data;
+export const endRole = async (assignmentId: string) =>
+  (await api.post<{ assignmentId: string }>(`/roles/${assignmentId}/end`)).data;
+
+export interface HistoryRow {
+  id: string;
+  at: string;
+  actor: { id: string; name: string | null };
+  role: string;
+  act: string;
+  recordType: string;
+  recordId: string;
+  business: { id: string; code: string } | null;
+  change: Record<string, unknown>;
+}
+export const fetchHistory = async (page: number, recordId?: string) =>
+  (
+    await api.get<Page<HistoryRow>>('/history', {
+      params: { page, pageSize: 25, ...(recordId === undefined ? {} : { recordId }) },
+    })
+  ).data;
+
+// Batch 2: the Inbox and the papers.
+export interface Arrival {
+  id: string;
+  name: string;
+  ext: string;
+  size: number;
+  source: 'upload' | 'sync' | 'scan' | 'mail' | 'ai';
+  arrivedAt: string;
+  arrivedBy: { id: string; name: string | null } | null;
+  private: boolean;
+  state: 'waiting' | 'filed' | 'removed';
+  suggested: {
+    title?: string;
+    businessId?: string;
+    docDate?: string;
+    sameAs?: string;
+    printCode?: string;
+  };
+  documentId: string | null;
+}
+export interface Paper {
+  id: string;
+  businessId: string;
+  matterId: string;
+  room: 'working' | 'records' | 'library' | 'confidential' | 'legacy';
+  title: string;
+  ext: string;
+  fileName: string;
+  docType: string;
+  docTypeLabel: string;
+  status: 'draft' | 'final' | 'record' | 'reference' | 'legacy';
+  currentRevision: string | null;
+  party: string | null;
+  docDate: string | null;
+  refNo: string | null;
+  summary: string | null;
+  origin: string;
+  checked: boolean;
+  size: number;
+  fingerprint: string;
+  updatedAt: string;
+}
+export interface Version {
+  n: number;
+  size: number;
+  fingerprint: string;
+  savedAt: string;
+  savedBy: { id: string; name: string | null } | null;
+  note: string | null;
+}
+export interface PrintRecord {
+  id: string;
+  revisionId: string;
+  documentId: string;
+  code: string;
+  pageCount: number;
+  refNo: string | null;
+  fileName: string;
+  size: number;
+  fingerprint: string;
+  printedBy: { id: string; name: string | null };
+  printedAt: string;
+}
+export interface PrintScanRecord {
+  id: string;
+  printId: string;
+  revisionId: string;
+  documentId: string;
+  handChanges: boolean;
+  note: string | null;
+  fileName: string;
+  size: number;
+  fingerprint: string;
+  scannedBy: { id: string; name: string | null };
+  scannedAt: string;
+}
+export interface Revision {
+  id: string;
+  label: string;
+  changeNote: string;
+  onWhoseWord: string | null;
+  stampedBy: { id: string; name: string | null };
+  stampedAt: string;
+  fromVersion: number | null;
+  fileName: string;
+  size: number;
+  current: boolean;
+  superseded: boolean;
+  withdrawn: { at: string; reason: string } | null;
+  /** Where this stamped copy went, oldest first. */
+  went: RegisterLine[];
+  prints?: PrintRecord[];
+  scans?: PrintScanRecord[];
+}
+export interface PaperCard extends Paper {
+  business: { id: string; code: string; name: string };
+  matter: { id: string; title: string | null };
+  changedSinceStamp: boolean;
+  revisions: Revision[];
+  versions: Version[];
+  /** Who holds which final. `behind` marks a receiver who still holds an old one. */
+  holders: Holder[];
+  /** Whether the words inside the file are searched, in words a person reads. */
+  text: { state: string; chars: number; says: string };
+}
+export interface Holder {
+  receiver: string;
+  holds: string;
+  since: string;
+  number: string;
+  behind: boolean;
+}
+/** One line of the inward or the outward register. */
+export interface RegisterLine {
+  id: string;
+  number: string;
+  direction: 'inward' | 'outward';
+  businessId: string;
+  business: { code: string; name: string } | null;
+  entryDate: string;
+  party: string;
+  subject: string;
+  mode: string;
+  modeLabel: string;
+  theirRef: string | null;
+  takenBy: string | null;
+  proof: string | null;
+  dueDate: string | null;
+  keptAt: string | null;
+  documentId: string | null;
+  documentTitle: string | null;
+  revision: string | null;
+  confidential: boolean;
+  enteredBy: { id: string; name: string | null };
+  enteredAt: string;
+  struck: { at: string; reason: string } | null;
+}
+export interface FilingForm {
+  matterId: string;
+  room: string;
+  title: string;
+  docType: string;
+  party?: string | null;
+  docDate?: string | null;
+  refNo?: string | null;
+  summary?: string | null;
+}
+
+/** A file is sent as its bytes, and may take a while: it gets more time than an ordinary call. */
+const FILE = { headers: { 'Content-Type': 'application/octet-stream' }, timeout: 120_000 };
+
+export const fetchInbox = async (state: 'waiting' | 'filed' | 'removed' = 'waiting') =>
+  (await api.get<Page<Arrival>>('/inbox', { params: { ...ALL, state } })).data;
+export const dropFile = async (file: File, keepPrivate: boolean) =>
+  (
+    await api.post<Arrival>('/inbox/files', file, {
+      ...FILE,
+      params: { name: file.name, private: keepPrivate ? 'true' : 'false' },
+    })
+  ).data;
+export interface Looked {
+  arrived: number;
+  changed: number;
+  left: number;
+  versions: number;
+  strays: number;
+  missing: number;
+  /** How many papers had their words read again for search. */
+  read: number;
+}
+export const lookInVault = async () => (await api.post<Looked>('/inbox/look')).data;
+export const fileArrival = async (id: string, form: FilingForm) =>
+  (await api.post<Paper>(`/inbox/${id}/file`, form)).data;
+export const removeArrival = async (id: string, reason: string) =>
+  (await api.post<{ id: string }>(`/inbox/${id}/remove`, { reason })).data;
+
+export const fetchPapers = async (matterId: string) =>
+  (await api.get<Page<Paper>>(`/matters/${matterId}/documents`, { params: ALL })).data;
+export const fetchCard = async (id: string) => (await api.get<PaperCard>(`/documents/${id}`)).data;
+
+// Batch 3: versions, the stamp, withdrawing, clean copies.
+export const saveVersion = async (id: string, file: File, note: string) =>
+  (
+    await api.post<Paper>(`/documents/${id}/versions`, file, {
+      ...FILE,
+      params: { name: file.name, ...(note === '' ? {} : { note }) },
+    })
+  ).data;
+export const changeTags = async (
+  id: string,
+  tags: Partial<Omit<FilingForm, 'matterId' | 'room'>>,
+) => (await api.patch<Paper>(`/documents/${id}`, tags)).data;
+export const removeDraft = async (id: string, reason: string) =>
+  (await api.post<{ id: string }>(`/documents/${id}/remove`, { reason })).data;
+export const pressStamp = async (
+  id: string,
+  body: { size: 'revision' | 'correction'; changeNote: string; onWhoseWord: string | null },
+) => (await api.post<Paper>(`/documents/${id}/stamp`, body)).data;
+export const withdrawRevision = async (id: string, reason: string) =>
+  (await api.post<Paper>(`/revisions/${id}/withdraw`, { reason })).data;
+export const refilePaper = async (id: string, body: { matterId: string; room?: string }) =>
+  (await api.post<Paper>(`/documents/${id}/refile`, body)).data;
+
+// Batch 6: the office's own sign-in.
+export interface SignedIn {
+  pass: string;
+  expiresAt: string;
+}
+export const signInWith = async (body: { login: string; password: string; code?: string }) =>
+  (await api.post<SignedIn>('/signin', body)).data;
+export const signInFirst = async (body: {
+  login: string;
+  password: string;
+  newPassword: string;
+  code?: string;
+}) => (await api.post<SignedIn>('/signin/first', body)).data;
+export interface LoginState {
+  id: string;
+  person: { id: string; name: string | null };
+  login: string;
+  mustChange: boolean;
+  authenticator: 'on' | 'pending' | 'off';
+  locked: boolean;
+  lockedUntil: string | null;
+  off: boolean;
+  passwordSetAt: string;
+  lastSignInAt: string | null;
+}
+export const fetchMyLogin = async () =>
+  (await api.get<LoginState | { login: null }>('/me/login')).data;
+export const changeMyPassword = async (current: string, next: string) =>
+  (await api.post<{ changed: true }>('/me/password', { current, next })).data;
+export const startAuthenticator = async () =>
+  (await api.post<{ key: string; uri: string; qrSvg?: string }>('/me/authenticator')).data;
+export const confirmAuthenticator = async (code: string) =>
+  (await api.post<{ authenticator: 'on' }>('/me/authenticator/confirm', { code })).data;
+export const fetchLogins = async () =>
+  (await api.get<Page<LoginState>>('/logins', { params: ALL })).data;
+export const giveLogin = async (userId: string, login: string) =>
+  (await api.post<LoginState & { temporaryPassword: string }>('/logins', { userId, login })).data;
+export const resetLogin = async (id: string, authenticator: boolean) =>
+  (
+    await api.post<LoginState & { temporaryPassword: string }>(`/logins/${id}/reset`, {
+      authenticator,
+    })
+  ).data;
+export const switchLogin = async (id: string, on: boolean) =>
+  (await api.post<LoginState>(`/logins/${id}/switch`, { on })).data;
+
+// Batch 5: search.
+export interface SearchHit {
+  id: string;
+  title: string;
+  ext: string;
+  docTypeLabel: string;
+  room: string;
+  status: Paper['status'];
+  currentRevision: string | null;
+  party: string | null;
+  refNo: string | null;
+  business: { id: string; code: string; name: string };
+  matter: { id: string; title: string };
+  /** Where the words were found inside the file. The matching words stand between ⟦ and ⟧. */
+  snippet: string | null;
+  updatedAt: string;
+}
+export interface SearchResults extends Page<SearchHit> {
+  q: string;
+  register: { total: number; rows: RegisterLine[] };
+  mail?: { total: number; rows: MailMessageRecord[] };
+}
+export const fetchSearch = async (q: string, page: number) =>
+  (await api.get<SearchResults>('/search', { params: { q, page, pageSize: 20 } })).data;
+
+// Batch 9: mail integration.
+export interface MailboxRecord {
+  id: string;
+  address: string;
+  provider: 'standin' | 'microsoft' | 'gmail' | 'imap';
+  visibility: 'office' | 'chairman' | 'owner';
+  startDate: string;
+  active: boolean;
+  owner: { id: string; name: string | null };
+  lastSyncedAt: string | null;
+}
+export interface MailAttachmentRecord {
+  name: string;
+  ext: string;
+  size: number;
+  fingerprint: string;
+}
+export interface MailMessageRecord {
+  id: string;
+  internetMessageId: string;
+  subject: string;
+  sender: string;
+  recipients: string;
+  folder: string;
+  sentAt: string;
+  bodyPreview: string;
+  bodyText: string;
+  attachments: MailAttachmentRecord[];
+  mailboxCount: number;
+  visibility: 'office' | 'chairman' | 'owner';
+  hidden: boolean;
+  filedDocumentId: string | null;
+}
+export interface MailNoticeRecord {
+  id: string;
+  mailId: string;
+  documentId: string;
+  kind: 'draft_sent_outside';
+  details: string;
+  createdAt: string;
+}
+export const fetchMailboxes = async () =>
+  (await api.get<Page<MailboxRecord>>('/mailboxes', { params: ALL })).data;
+export const connectMailbox = async (body: {
+  address: string;
+  provider: MailboxRecord['provider'];
+  visibility: MailboxRecord['visibility'];
+  startDate: string;
+}) => (await api.post<MailboxRecord>('/mailboxes', body)).data;
+export const disconnectMailbox = async (id: string) =>
+  (await api.post<MailboxRecord>(`/mailboxes/${id}/disconnect`, {})).data;
+export const syncMailbox = async (
+  id: string,
+  messages: {
+    internetMessageId: string;
+    subject: string;
+    sender: string;
+    recipients: string;
+    folder: string;
+    sentAt: string;
+    bodyText: string;
+  }[] = [],
+) =>
+  (
+    await api.post<{
+      mailboxId: string;
+      imported: number;
+      deduplicated: number;
+      outwardAdded: number;
+      draftNotices: number;
+    }>(`/mailboxes/${id}/sync`, { messages })
+  ).data;
+export const fetchMail = async (q = '') =>
+  (await api.get<Page<MailMessageRecord>>('/mail', { params: q === '' ? ALL : { ...ALL, q } }))
+    .data;
+export const fetchMailNotices = async () =>
+  (await api.get<Page<MailNoticeRecord>>('/mail/notices', { params: ALL })).data;
+export const hideMail = async (id: string) =>
+  (await api.post<{ id: string; hidden: boolean }>(`/mail/${id}/hide`, {})).data;
+export const fileMail = async (id: string, body: FilingForm) =>
+  (await api.post<Paper>(`/mail/${id}/file`, body)).data;
+
+// Batch 10: Microsoft Graph vault sync tick & status.
+export interface RoomSyncState {
+  room: string;
+  checkedAt: string;
+  hasCursor: boolean;
+}
+export interface SyncStatus {
+  rooms: RoomSyncState[];
+}
+export interface SyncTickResult extends Looked {
+  checkedAt: string;
+}
+export const fetchSyncStatus = async () => (await api.get<SyncStatus>('/sync/status')).data;
+export const runSyncTick = async () => (await api.post<SyncTickResult>('/sync/tick', {})).data;
+
+// Batch 11: MCP AI connections & research verification.
+export interface AiAppRecord {
+  id: string;
+  clientKey: string;
+  name: string;
+  enabled: boolean;
+  createdAt: string;
+}
+export interface AiConnectionRecord {
+  id: string;
+  appId: string;
+  user: { id: string; name: string | null };
+  active: boolean;
+  revokedAt: string | null;
+}
+export interface AiCallRecord {
+  id: string;
+  user: { id: string; name: string | null };
+  appId: string | null;
+  toolName: string;
+  summary: string;
+  allowed: boolean;
+  createdAt: string;
+}
+export const fetchAiApps = async () =>
+  (await api.get<{ apps: AiAppRecord[]; connections: AiConnectionRecord[] }>('/ai/apps')).data;
+export const fetchAiCalls = async () =>
+  (await api.get<Page<AiCallRecord>>('/ai/calls', { params: ALL })).data;
+export const saveAiApp = async (body: { clientKey: string; name: string; enabled: boolean }) =>
+  (await api.post<AiAppRecord>('/ai/apps', body)).data;
+export const setMyAiConnection = async (appId: string, active: boolean) =>
+  (
+    await api.post<{ id: string; appId: string; active: boolean }>('/ai/connections', {
+      appId,
+      active,
+    })
+  ).data;
+export const switchAiConnection = async (id: string, active: boolean) =>
+  (await api.post<{ id: string; active: boolean }>(`/ai/connections/${id}/switch`, { active }))
+    .data;
+export const checkResearch = async (id: string) =>
+  (await api.post<Paper>(`/documents/${id}/check`, {})).data;
+
+// Batch 12: in-app AI helpers.
+export interface SuggestedAiTags {
+  title: string;
+  docType: string;
+  businessId: string | null;
+  matterId: string | null;
+  party: string | null;
+  docDate: string | null;
+  refNo: string | null;
+  summary: string | null;
+  source: 'standin' | 'openai' | 'gemini' | 'cache';
+}
+export interface AskCitation {
+  kind: 'paper' | 'mail' | 'register';
+  id: string;
+  label: string;
+  excerpt: string;
+}
+export interface AskAiResponse {
+  question: string;
+  answer: string;
+  citations: AskCitation[];
+  confidentialExcluded: true;
+}
+export interface ChangeNoteDraft {
+  documentId: string;
+  draftNote: string;
+  authors: string[];
+}
+export const suggestAiTags = async (arrivalId: string) =>
+  (await api.post<SuggestedAiTags>('/ai/suggest-tags', { arrivalId })).data;
+export const askOffice = async (question: string) =>
+  (await api.post<AskAiResponse>('/ai/ask', { question })).data;
+export const summariseChanges = async (documentId: string) =>
+  (await api.post<ChangeNoteDraft>('/ai/summarise-changes', { documentId })).data;
+
+// Batch 4: the registers, and where each final went.
+export interface RegisterFilter {
+  page: number;
+  direction?: 'inward' | 'outward';
+  businessId?: string;
+  q?: string;
+}
+export const fetchRegister = async (filter: RegisterFilter) =>
+  (
+    await api.get<Page<RegisterLine>>('/register', {
+      params: {
+        page: filter.page,
+        pageSize: 25,
+        ...(filter.direction === undefined ? {} : { direction: filter.direction }),
+        ...(filter.businessId === undefined ? {} : { businessId: filter.businessId }),
+        ...(filter.q === undefined || filter.q === '' ? {} : { q: filter.q }),
+      },
+    })
+  ).data;
+export interface NewLine {
+  direction: 'inward' | 'outward';
+  businessId?: string;
+  documentId?: string;
+  entryDate: string;
+  party: string;
+  subject: string;
+  mode: string;
+  theirRef: string | null;
+  dueDate: string | null;
+  keptAt: string | null;
+}
+export const addRegisterLine = async (body: NewLine) =>
+  (await api.post<RegisterLine>('/register', body)).data;
+export const addToLine = async (
+  id: string,
+  body: Partial<Pick_<RegisterLine, 'theirRef' | 'proof' | 'dueDate' | 'keptAt'>>,
+) => (await api.patch<RegisterLine>(`/register/${id}`, body)).data;
+export const strikeLine = async (id: string, reason: string) =>
+  (await api.post<RegisterLine>(`/register/${id}/strike`, { reason })).data;
+export interface Went {
+  receiver: string;
+  sentOn: string;
+  mode: string;
+  takenBy: string | null;
+  theirRef: string | null;
+  proof: string | null;
+}
+export const recordWent = async (revisionId: string, body: Went) =>
+  (await api.post<RegisterLine>(`/revisions/${revisionId}/went`, body)).data;
+
+/** The name the server gave a file it handed over, read from its answer. */
+export function nameOf(response: AxiosResponse, fallback: string): string {
+  const header = (response.headers as Record<string, unknown>)['content-disposition'];
+  const said = typeof header === 'string' ? header : '';
+  const real = /filename\*=UTF-8''([^;]+)/i.exec(said)?.[1];
+  if (real !== undefined) {
+    try {
+      return decodeURIComponent(real);
+    } catch {
+      return fallback;
+    }
+  }
+  return /filename="([^"]+)"/i.exec(said)?.[1] ?? fallback;
+}
+
+/**
+ * Fetches a file and hands it to the browser to save. The pass travels in a header, so a plain link
+ * cannot fetch it: the bytes are read here, and saved under the name the server gave.
+ */
+function save(response: AxiosResponse<Blob>, fallback: string): string {
+  const name = nameOf(response, fallback);
+  const address = URL.createObjectURL(response.data);
+  const link = document.createElement('a');
+  link.href = address;
+  link.download = name;
+  document.body.append(link);
+  link.click();
+  link.remove();
+  // Let go of the bytes once the browser has taken them.
+  setTimeout(() => URL.revokeObjectURL(address), 30_000);
+  return name;
+}
+const asFile = { responseType: 'blob' as const, timeout: 120_000 };
+export const savePaper = async (id: string, fallback: string, version?: number) =>
+  save(
+    await api.get<Blob>(`/documents/${id}/content`, {
+      ...asFile,
+      params: version === undefined ? {} : { version },
+    }),
+    fallback,
+  );
+export const saveArrival = async (id: string, fallback: string) =>
+  save(await api.get<Blob>(`/inbox/${id}/content`, asFile), fallback);
+export const saveStampedCopy = async (id: string, fallback: string) =>
+  save(await api.get<Blob>(`/revisions/${id}/content`, asFile), fallback);
+/** The clean copy for outside the office: the server writes down that it was made. */
+export const makeOutwardCopy = async (id: string, fallback: string) =>
+  save(await api.post<Blob>(`/revisions/${id}/copy`, undefined, asFile), fallback);
+
+// Batch 7: paper — print with a code, look up a code, attach a signed scan.
+export interface PrintLookup {
+  print: PrintRecord;
+  document: Paper;
+  business: { id: string; code: string; name: string };
+  matter: { id: string; title: string | null };
+  revision: Revision;
+  currentRevision: Revision | null;
+  newerFinalExists: boolean;
+  scans: PrintScanRecord[];
+}
+export const printRevision = async (id: string, refNo?: string | null) =>
+  (await api.post<PrintRecord>(`/revisions/${id}/print`, refNo === undefined ? {} : { refNo }))
+    .data;
+export const savePrintPdf = async (printId: string, fallback: string) =>
+  save(await api.get<Blob>(`/prints/${printId}/content`, asFile), fallback);
+export const lookupPrint = async (code: string) =>
+  (await api.get<PrintLookup>('/prints/lookup', { params: { code } })).data;
+export const attachScan = async (
+  arrivalId: string,
+  body: { code?: string; handChanges: boolean; note?: string | null },
+) =>
+  (
+    await api.post<{
+      scan: PrintScanRecord;
+      print: PrintRecord;
+      document: Paper;
+      revision: Revision;
+      newerFinalExists: boolean;
+    }>(`/inbox/${arrivalId}/attach-scan`, body)
+  ).data;
+export const saveSignedScan = async (scanId: string, fallback: string) =>
+  save(await api.get<Blob>(`/print-scans/${scanId}/content`, asFile), fallback);
+
+// Batch 8: who changed what & comparing versions.
+export interface WordRunChange {
+  kind: 'ins' | 'del';
+  author: string;
+  date: string | null;
+  text: string;
+}
+export interface WordParagraph {
+  index: number;
+  acceptedText: string;
+  originalText: string;
+  changes: WordRunChange[];
+}
+export interface DocumentChanges {
+  tracked: {
+    supported: boolean;
+    paragraphs: WordParagraph[];
+    authors: { author: string; count: number }[];
+    totalChanges: number;
+  };
+  sessions: Page<{ id: string; user: { id: string; name: string | null }; openedAt: string }>;
+}
+export interface ParagraphDiff {
+  kind: 'same' | 'added' | 'removed' | 'changed';
+  index: number;
+  before: string | null;
+  after: string | null;
+}
+export interface VersionCompare {
+  from: { ref: string; label: string; at: string };
+  to: { ref: string; label: string; at: string };
+  summary: { same: number; added: number; removed: number; changed: number };
+  paragraphs: ParagraphDiff[];
+  trackedAuthors: { author: string; count: number }[];
+  sessionEditors: string[];
+}
+export const openForEdit = async (id: string) =>
+  (
+    await api.post<{ sessionId: string; openedAt: string; editLink: string | null }>(
+      `/documents/${id}/open-edit`,
+    )
+  ).data;
+export const fetchDocumentChanges = async (id: string) =>
+  (await api.get<DocumentChanges>(`/documents/${id}/changes`, { params: ALL })).data;
+export const compareDocumentVersions = async (id: string, from: string, to: string) =>
+  (await api.get<VersionCompare>(`/documents/${id}/compare`, { params: { from, to } })).data;
+
+// Development only: the test bench.
+export interface BenchClock {
+  now: string;
+  standsAt: string | null;
+}
+export const fetchBench = async () => (await api.get<{ clock: BenchClock }>('/bench')).data;
+export const setBenchClock = async (at: string | null) =>
+  (await api.post<{ clock: BenchClock; pass: string }>('/bench/clock', { at })).data;
+export const benchSaveToInbox = async (name: string, text: string) =>
+  (await api.post<{ name: string }>('/bench/vault/inbox', { name, text })).data;
+export const benchSaveOverWorking = async (documentId: string, text: string) =>
+  (await api.post<{ size: number }>('/bench/vault/working', { documentId, text })).data;
+
+// Batch 13: old files and twins.
+export type OldFile = Paper & { businessCode: string };
+export const fetchOldFiles = async (page: number, q: string) =>
+  (
+    await api.get<Page<OldFile>>('/legacy', {
+      params: { page, pageSize: 50, ...(q === '' ? {} : { q }) },
+    })
+  ).data;
+export const lookForOldFiles = async (businessId: string) =>
+  (
+    await api.post<{ listed: number; skipped: number; read: number }>('/legacy/look', {
+      businessId,
+    })
+  ).data;
+export interface TwinGroup {
+  fingerprint: string;
+  papers: (OldFile & { matterTitle: string; mayPutAside: boolean })[];
+}
+export const fetchTwins = async () =>
+  (await api.get<Page<TwinGroup>>('/twins', { params: { page: 1, pageSize: 50 } })).data;
+export const mergeTwins = async (keepId: string, asideIds: string[]) =>
+  (await api.post<{ putAside: string[] }>('/twins/merge', { keepId, asideIds })).data;

@@ -1,0 +1,207 @@
+import { QueryClient, QueryClientProvider, useQuery } from '@tanstack/react-query';
+import { isAxiosError } from 'axios';
+import { FlaskConical } from 'lucide-react';
+import { lazy, Suspense, useEffect, useState, type ReactNode } from 'react';
+import { BrowserRouter, Navigate, Route, Routes } from 'react-router';
+import { fetchMe, noSignal, sentenceOf, whenRolesChange, type Me } from './api';
+import { MENU, menuFor, type MenuItem } from './menu';
+import { KeepBusinesses, PeopleAndRoles } from './screens/Admin';
+import { AiConnectionsScreen } from './screens/AiConnections';
+import { BusinessesScreen, BusinessScreen } from './screens/Businesses';
+import { DocumentScreen } from './screens/Document';
+import { HistoryScreen } from './screens/History';
+import { InboxScreen } from './screens/Inbox';
+import { MailScreen } from './screens/Mail';
+import { MatterScreen } from './screens/Matter';
+import { PrintLookupScreen } from './screens/PrintLookup';
+import { RegisterScreen } from './screens/Register';
+import { SearchScreen } from './screens/Search';
+import { SsoCallback } from './screens/screens';
+import { SignIn, SignInForm } from './screens/SignIn';
+import { OldFiles } from './screens/OldFiles';
+import { Logins, MySignIn } from './screens/Logins';
+import { session, useSession } from './session';
+import { Shell } from './shell/Shell';
+import { useRole } from './ui/role';
+import { Empty, Failed, Loading, NoSignal } from './ui/states';
+
+/** The permission every role holds. The dev-only bench hangs its menu line on it. */
+const ENTER = 'office.me.view';
+// Loaded only in development. A production build does not contain the dev page or the bench at all.
+const DevPage = __OFFICE_DEV_SERVER__ ? lazy(() => import('./screens/DevPage')) : null;
+const BenchPage = __OFFICE_DEV_SERVER__ ? lazy(() => import('./screens/BenchPage')) : null;
+// Written so that a build drops the line and its address altogether, not only the page behind them.
+const BENCH_LINE: MenuItem[] = __OFFICE_DEV_SERVER__
+  ? [{ label: 'Test bench', to: '/bench', permission: ENTER, icon: FlaskConical }]
+  : [];
+
+/** A screen that stands alone, outside the shell: while the roles are read, or when they cannot be. */
+const Alone = ({ children }: { children: ReactNode }) => (
+  <main className="min-h-dvh pb-10">{children}</main>
+);
+
+/** Everything behind the sign-in: the person's roles, then the shell with the screens inside. */
+function Signed({ dev, menu }: { dev: boolean; menu: readonly MenuItem[] }) {
+  const { pass, visit } = useSession();
+  const me = useQuery({ queryKey: ['me', visit], queryFn: fetchMe, enabled: pass !== null });
+  const Bench = dev ? BenchPage : null;
+
+  if (pass === null) return <SignIn dev={dev} />;
+  if (me.isPending) {
+    return (
+      <Alone>
+        <Loading page what="your roles" />
+      </Alone>
+    );
+  }
+  if (me.isError) {
+    const retry = () => void me.refetch();
+    const changePerson = dev ? (
+      <button
+        type="button"
+        onClick={() => session.signOut()}
+        className="mx-auto block min-h-14 rounded-xl border-2 border-muted px-6 text-lg font-semibold hover:bg-card"
+      >
+        Pick another person
+      </button>
+    ) : null;
+    if (noSignal(me.error)) {
+      return (
+        <Alone>
+          <NoSignal page onRetry={retry} />
+        </Alone>
+      );
+    }
+    if (isAxiosError(me.error) && me.error.response?.status === 403) {
+      return (
+        <Alone>
+          <Failed page title="You have no role in the office yet." hint={sentenceOf(me.error)} />
+          {changePerson}
+        </Alone>
+      );
+    }
+    return (
+      <Alone>
+        <Failed page title="Your roles could not be loaded." onRetry={retry} />
+        {changePerson}
+      </Alone>
+    );
+  }
+
+  return (
+    <Shell
+      me={me.data}
+      menu={Bench === null ? menu : [...menu, ...BENCH_LINE]}
+      onChangePerson={() => session.signOut()}
+      changeWords={dev ? 'Pick another person' : 'Sign out'}
+    >
+      <Routes>
+        <Route index element={<Home me={me.data} menu={menu} />} />
+        <Route path="/businesses/:id" element={<BusinessScreen me={me.data} />} />
+        <Route path="/matters/:id" element={<MatterScreen me={me.data} />} />
+        <Route path="/documents/:id" element={<DocumentScreen me={me.data} />} />
+        <Route path="/p/:code" element={<PrintLookupScreen />} />
+        <Route path="/inbox" element={<InboxScreen me={me.data} />} />
+        <Route path="/mail" element={<MailScreen me={me.data} />} />
+        <Route path="/register" element={<RegisterScreen me={me.data} />} />
+        <Route path="/search" element={<SearchScreen me={me.data} />} />
+        <Route path="/admin/businesses" element={<KeepBusinesses />} />
+        <Route path="/admin/roles" element={<PeopleAndRoles me={me.data} />} />
+        <Route path="/history" element={<HistoryScreen />} />
+        <Route path="/old-files" element={<OldFiles />} />
+        <Route path="/admin/logins" element={<Logins me={me.data} />} />
+        <Route path="/ai" element={<AiConnectionsScreen me={me.data} />} />
+        <Route path="/me/signin" element={<MySignIn />} />
+        {__OFFICE_DEV_SERVER__ && Bench !== null && (
+          <Route
+            path="/bench"
+            element={
+              <Suspense fallback={<Loading what="the test bench" />}>
+                <Bench />
+              </Suspense>
+            }
+          />
+        )}
+        <Route path="*" element={<Empty page title="There is nothing at this address." />} />
+      </Routes>
+    </Shell>
+  );
+}
+
+/**
+ * The first page after sign-in. The list of Businesses needs its own permission; a person whose role in
+ * use has not got it goes to the first page of their own menu instead, never to a page that would
+ * refuse them.
+ */
+function Home({ me, menu }: { me: Me; menu: readonly MenuItem[] }) {
+  const role = useRole(me);
+  const permissions = role?.permissions ?? [];
+  if (permissions.includes('office.business.view')) return <BusinessesScreen />;
+  const first = menuFor(menu, permissions).find((item) => item.to !== '/');
+  if (first === undefined) {
+    return (
+      <Empty
+        page
+        title="There is nothing to open in this role."
+        hint="This role is a trust given by name. Switch to your working role."
+      />
+    );
+  }
+  return <Navigate to={first.to} replace />;
+}
+
+/**
+ * The web app. `dev` and `menu` are given only by tests; a running app takes `dev` from how it is
+ * served (true only under Vite's dev server, never in a build) and the menu from `src/menu.ts`.
+ */
+export function App({
+  dev = __OFFICE_DEV_SERVER__,
+  menu = MENU,
+}: {
+  dev?: boolean;
+  menu?: readonly MenuItem[];
+}) {
+  const [client] = useState(
+    () =>
+      new QueryClient({
+        defaultOptions: { queries: { retry: false, refetchOnWindowFocus: false } },
+      }),
+  );
+
+  // When the API says a role is no longer what the screen thinks, the roles are read again.
+  useEffect(() => {
+    const readAgain = () => void client.invalidateQueries({ queryKey: ['me'] });
+    // Looked at again after a while: the roles and the office's time are read afresh.
+    const lookedAt = () => {
+      if (document.visibilityState === 'visible') readAgain();
+    };
+    whenRolesChange(readAgain);
+    document.addEventListener('visibilitychange', lookedAt);
+    return () => {
+      whenRolesChange(() => {});
+      document.removeEventListener('visibilitychange', lookedAt);
+    };
+  }, [client]);
+
+  return (
+    <QueryClientProvider client={client}>
+      <BrowserRouter>
+        <Routes>
+          {dev && DevPage !== null && (
+            <Route
+              path="/dev"
+              element={
+                <Suspense fallback={<Loading what="the dev page" />}>
+                  <DevPage />
+                </Suspense>
+              }
+            />
+          )}
+          <Route path="/sso-callback" element={<SsoCallback />} />
+          <Route path="/signin" element={<SignInForm dev={dev} />} />
+          <Route path="*" element={<Signed dev={dev} menu={menu} />} />
+        </Routes>
+      </BrowserRouter>
+    </QueryClientProvider>
+  );
+}
