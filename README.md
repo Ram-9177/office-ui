@@ -33,3 +33,8 @@ Not built yet: print and QR, mail, the Microsoft side.
 ## Checks
 
 `npm run check` runs the format check, the linter, the type check and the tests.
+
+## Going live
+
+Build with the API's address under the same site: `VITE_API_URL=/api npm run build`, and copy `dist/` to the web
+server. The full steps are in `office-server/deploy/GO_LIVE.md`.
