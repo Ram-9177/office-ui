@@ -858,3 +858,26 @@ export const benchSaveToInbox = async (name: string, text: string) =>
   (await api.post<{ name: string }>('/bench/vault/inbox', { name, text })).data;
 export const benchSaveOverWorking = async (documentId: string, text: string) =>
   (await api.post<{ size: number }>('/bench/vault/working', { documentId, text })).data;
+
+// Batch 13: old files and twins.
+export type OldFile = Paper & { businessCode: string };
+export const fetchOldFiles = async (page: number, q: string) =>
+  (
+    await api.get<Page<OldFile>>('/legacy', {
+      params: { page, pageSize: 50, ...(q === '' ? {} : { q }) },
+    })
+  ).data;
+export const lookForOldFiles = async (businessId: string) =>
+  (
+    await api.post<{ listed: number; skipped: number; read: number }>('/legacy/look', {
+      businessId,
+    })
+  ).data;
+export interface TwinGroup {
+  fingerprint: string;
+  papers: (OldFile & { matterTitle: string; mayPutAside: boolean })[];
+}
+export const fetchTwins = async () =>
+  (await api.get<Page<TwinGroup>>('/twins', { params: { page: 1, pageSize: 50 } })).data;
+export const mergeTwins = async (keepId: string, asideIds: string[]) =>
+  (await api.post<{ putAside: string[] }>('/twins/merge', { keepId, asideIds })).data;

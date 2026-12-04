@@ -133,6 +133,7 @@ export const ANAND = who(1, 'Anand', [
     'office.draft.deleteany',
     'office.revision.withdrawany',
     'office.register.strike',
+    'office.legacy.manage',
   ]),
 ]);
 export const BABU = who(2, 'Babu', [

@@ -1,4 +1,5 @@
 import {
+  Archive,
   BookOpenText,
   Bot,
   Building2,
@@ -43,6 +44,7 @@ export const MENU: readonly MenuItem[] = [
     permission: 'office.role.view',
     icon: UsersRound,
   },
+  { label: 'Old files', to: '/old-files', permission: 'office.legacy.manage', icon: Archive },
   { label: 'Logins', to: '/admin/logins', permission: 'office.login.manage', icon: KeyRound },
   { label: 'AI doors', to: '/ai', permission: 'office.ai.view', icon: Bot },
   { label: 'History', to: '/history', permission: 'office.history.view', icon: History },

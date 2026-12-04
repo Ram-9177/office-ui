@@ -18,6 +18,7 @@ import { RegisterScreen } from './screens/Register';
 import { SearchScreen } from './screens/Search';
 import { SsoCallback } from './screens/screens';
 import { SignIn, SignInForm } from './screens/SignIn';
+import { OldFiles } from './screens/OldFiles';
 import { Logins, MySignIn } from './screens/Logins';
 import { session, useSession } from './session';
 import { Shell } from './shell/Shell';
@@ -107,6 +108,7 @@ function Signed({ dev, menu }: { dev: boolean; menu: readonly MenuItem[] }) {
         <Route path="/admin/businesses" element={<KeepBusinesses />} />
         <Route path="/admin/roles" element={<PeopleAndRoles me={me.data} />} />
         <Route path="/history" element={<HistoryScreen />} />
+        <Route path="/old-files" element={<OldFiles />} />
         <Route path="/admin/logins" element={<Logins me={me.data} />} />
         <Route path="/ai" element={<AiConnectionsScreen me={me.data} />} />
         <Route path="/me/signin" element={<MySignIn />} />
