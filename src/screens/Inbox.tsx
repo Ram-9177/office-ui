@@ -18,6 +18,7 @@ import {
   runSyncTick,
   saveArrival,
   sentenceOf,
+  suggestAiTags,
   type Arrival,
   type Looked,
   type Me,
@@ -429,6 +430,19 @@ function FilingForm(props: {
   const [reason, setReason] = useState('');
   const NEW = 'new';
 
+  const suggest = useMutation({
+    mutationFn: () => suggestAiTags(arrival.id),
+    onSuccess: (tag) => {
+      if (tag.title !== '') setTitle(tag.title);
+      if (tag.docType !== '') setDocType(tag.docType);
+      if (tag.businessId !== null) setBusinessId(tag.businessId);
+      if (tag.matterId !== null) setMatterId(tag.matterId);
+      if (tag.party !== null) setParty(tag.party);
+      if (tag.docDate !== null) setDocDate(tag.docDate);
+      if (tag.refNo !== null) setRefNo(tag.refNo);
+    },
+  });
+
   const file = useMutation({
     mutationFn: async () => {
       // A Matter that is not there yet is created first, by the same person, in the same press.
@@ -469,6 +483,22 @@ function FilingForm(props: {
         file.mutate();
       }}
     >
+      <div className="flex flex-wrap items-center justify-between gap-3 lg:col-span-2">
+        <button
+          type="button"
+          className={plain}
+          disabled={suggest.isPending}
+          onClick={() => suggest.mutate()}
+        >
+          {suggest.isPending ? 'Reading file…' : 'Suggest tags'}
+        </button>
+        {suggest.data !== undefined && (
+          <span className="text-base font-semibold text-muted">
+            Suggested ({suggest.data.source}) — review below before saving.
+          </span>
+        )}
+      </div>
+      <Said error={suggest.error} />
       <label className="flex flex-col gap-1 text-lg font-semibold">
         Business
         <select

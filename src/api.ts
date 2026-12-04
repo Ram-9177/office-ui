@@ -630,6 +630,42 @@ export const switchAiConnection = async (id: string, active: boolean) =>
 export const checkResearch = async (id: string) =>
   (await api.post<Paper>(`/documents/${id}/check`, {})).data;
 
+// Batch 12: in-app AI helpers.
+export interface SuggestedAiTags {
+  title: string;
+  docType: string;
+  businessId: string | null;
+  matterId: string | null;
+  party: string | null;
+  docDate: string | null;
+  refNo: string | null;
+  summary: string | null;
+  source: 'standin' | 'openai' | 'gemini' | 'cache';
+}
+export interface AskCitation {
+  kind: 'paper' | 'mail' | 'register';
+  id: string;
+  label: string;
+  excerpt: string;
+}
+export interface AskAiResponse {
+  question: string;
+  answer: string;
+  citations: AskCitation[];
+  confidentialExcluded: true;
+}
+export interface ChangeNoteDraft {
+  documentId: string;
+  draftNote: string;
+  authors: string[];
+}
+export const suggestAiTags = async (arrivalId: string) =>
+  (await api.post<SuggestedAiTags>('/ai/suggest-tags', { arrivalId })).data;
+export const askOffice = async (question: string) =>
+  (await api.post<AskAiResponse>('/ai/ask', { question })).data;
+export const summariseChanges = async (documentId: string) =>
+  (await api.post<ChangeNoteDraft>('/ai/summarise-changes', { documentId })).data;
+
 // Batch 4: the registers, and where each final went.
 export interface RegisterFilter {
   page: number;

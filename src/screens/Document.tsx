@@ -21,6 +21,7 @@ import {
   saveStampedCopy,
   saveVersion,
   recordWent,
+  summariseChanges,
   withdrawRevision,
   type Me,
   type PaperCard,
@@ -495,6 +496,12 @@ function MarkFinal(props: { paper: PaperCard; hasFinal: boolean; onDone: () => v
   const [size, setSize] = useState<'revision' | 'correction'>('revision');
   const [changeNote, setChangeNote] = useState('');
   const [onWhoseWord, setOnWhoseWord] = useState('');
+  const draftNote = useMutation({
+    mutationFn: () => summariseChanges(paper.id),
+    onSuccess: (res) => {
+      if (res.draftNote !== '') setChangeNote(res.draftNote);
+    },
+  });
   const press = useMutation({
     mutationFn: () =>
       pressStamp(paper.id, {
@@ -558,13 +565,26 @@ function MarkFinal(props: { paper: PaperCard; hasFinal: boolean; onDone: () => v
         )}
         <label className="flex flex-col gap-1 text-lg font-semibold">
           What changed, in one line
-          <input
-            className={field}
-            value={changeNote}
-            onChange={(event) => setChangeNote(event.target.value)}
-            maxLength={300}
-          />
+          <div className="flex flex-wrap gap-2">
+            <input
+              className={`${field} flex-1`}
+              value={changeNote}
+              onChange={(event) => setChangeNote(event.target.value)}
+              maxLength={300}
+            />
+            {paper.room !== 'confidential' && (
+              <button
+                type="button"
+                className={plain}
+                disabled={draftNote.isPending}
+                onClick={() => draftNote.mutate()}
+              >
+                {draftNote.isPending ? 'Drafting…' : 'Draft change note'}
+              </button>
+            )}
+          </div>
         </label>
+        <Said error={draftNote.error} />
         <label className="flex flex-col gap-1 text-lg font-semibold">
           On whose word (if someone asked for it)
           <input

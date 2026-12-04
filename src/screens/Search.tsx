@@ -1,12 +1,13 @@
-import { useQuery } from '@tanstack/react-query';
+import { useMutation, useQuery } from '@tanstack/react-query';
+import { Sparkles } from 'lucide-react';
 import { useState, type ReactNode } from 'react';
 import { Link, useSearchParams } from 'react-router';
-import { fetchSearch, noSignal, sentenceOf, type Me } from '../api';
+import { askOffice, fetchSearch, noSignal, sentenceOf, type Me } from '../api';
 import { officeDay } from '../time';
 import { roomWords, StateMark } from '../ui/marks';
 import { useCan } from '../ui/role';
 import { Empty, Failed, Loading, NoSignal } from '../ui/states';
-import { field, plain, strong } from '../ui/words';
+import { Card, field, plain, Said, strong } from '../ui/words';
 
 /** A snippet as the server gave it, with the words that matched made strong. Never read as HTML. */
 export function marked(snippet: string): ReactNode[] {
@@ -31,6 +32,10 @@ export function SearchScreen({ me }: { me: Me }) {
   const q = (params.get('q') ?? '').trim();
   const page = Math.max(1, Number(params.get('page') ?? '1') || 1);
   const [typed, setTyped] = useState(q);
+  const [question, setQuestion] = useState('');
+  const ask = useMutation({
+    mutationFn: () => askOffice(question.trim()),
+  });
   const found = useQuery({
     queryKey: ['search', q, page],
     queryFn: () => fetchSearch(q, page),
@@ -67,6 +72,64 @@ export function SearchScreen({ me }: { me: Me }) {
           Search
         </button>
       </form>
+
+      {can('office.search.use') && (
+        <div className="mt-6 max-w-4xl">
+          <Card title="Ask the office">
+            <p className="text-base text-muted">
+              Ask a question across readable papers, mail, and registers. Confidential room papers
+              are never included.
+            </p>
+            <form
+              className="flex flex-wrap items-end gap-3"
+              onSubmit={(event) => {
+                event.preventDefault();
+                if (question.trim().length >= 3) ask.mutate();
+              }}
+            >
+              <label className="flex min-w-0 flex-1 basis-64 flex-col gap-1 text-lg font-semibold">
+                Ask a question
+                <input
+                  className={field}
+                  placeholder="e.g. What is the latest hostel moratorium estimate?"
+                  value={question}
+                  onChange={(event) => setQuestion(event.target.value)}
+                />
+              </label>
+              <button
+                type="submit"
+                className={`${plain} flex items-center gap-2`}
+                disabled={ask.isPending || question.trim().length < 3}
+              >
+                <Sparkles className="size-5" aria-hidden="true" />
+                {ask.isPending ? 'Thinking…' : 'Ask AI'}
+              </button>
+            </form>
+            <Said error={ask.error} />
+            {ask.data !== undefined && (
+              <div className="rounded-xl border-2 border-line bg-paper p-4">
+                <p className="text-lg font-semibold text-ink">{ask.data.answer}</p>
+                {ask.data.citations.length > 0 && (
+                  <ul className="mt-3 flex flex-col gap-1.5 text-base">
+                    {ask.data.citations.map((cite, idx) => (
+                      <li key={`${cite.kind}-${cite.id}`}>
+                        <span className="font-mono font-bold">[{idx + 1}]</span>{' '}
+                        {cite.kind === 'paper' ? (
+                          <Link to={`/documents/${cite.id}`} className="font-semibold underline">
+                            {cite.label}
+                          </Link>
+                        ) : (
+                          <span className="font-semibold">{cite.label}</span>
+                        )}
+                      </li>
+                    ))}
+                  </ul>
+                )}
+              </div>
+            )}
+          </Card>
+        </div>
+      )}
 
       {q.length >= 2 && found.isPending && <Loading what="the results" />}
       {found.isError &&
