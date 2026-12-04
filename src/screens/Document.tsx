@@ -1,5 +1,5 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { Download, FileUp, Stamp } from 'lucide-react';
+import { Download, FileUp, Printer, Stamp } from 'lucide-react';
 import { useState } from 'react';
 import { Link, useNavigate, useParams } from 'react-router';
 import {
@@ -9,14 +9,18 @@ import {
   makeOutwardCopy,
   noSignal,
   pressStamp,
+  printRevision,
   removeDraft,
   savePaper,
+  savePrintPdf,
+  saveSignedScan,
   saveStampedCopy,
   saveVersion,
   recordWent,
   withdrawRevision,
   type Me,
   type PaperCard,
+  type PrintRecord,
   type Revision,
 } from '../api';
 import { officeDay, officeTime, officeToday } from '../time';
@@ -326,6 +330,7 @@ function RevisionLine(props: { me: Me; revision: Revision; title: string; onDone
   const can = useCan(me);
   const [reason, setReason] = useState('');
   const [made, setMade] = useState<string | null>(null);
+  const [printed, setPrinted] = useState<PrintRecord | null>(null);
   const withdraw = useMutation({
     mutationFn: () => withdrawRevision(revision.id, reason),
     onSuccess: props.onDone,
@@ -334,6 +339,19 @@ function RevisionLine(props: { me: Me; revision: Revision; title: string; onDone
     mutationFn: () => makeOutwardCopy(revision.id, props.title),
     onSuccess: (name) => setMade(name),
   });
+  const print = useMutation({
+    mutationFn: async () => {
+      const created = await printRevision(revision.id);
+      await savePrintPdf(created.id, created.fileName);
+      return created;
+    },
+    onSuccess: (created) => {
+      setPrinted(created);
+      props.onDone();
+    },
+  });
+  const prints = revision.prints ?? [];
+  const scans = revision.scans ?? [];
   const mine = revision.stampedBy.id === me.person.id;
   const mayWithdraw =
     revision.withdrawn === null &&
@@ -366,6 +384,17 @@ function RevisionLine(props: { me: Me; revision: Revision; title: string; onDone
         >
           Save the office copy
         </button>
+        {revision.withdrawn === null && can('office.print.make') && (
+          <button
+            type="button"
+            className={`${plain} flex items-center justify-center gap-2`}
+            disabled={print.isPending}
+            onClick={() => print.mutate()}
+          >
+            <Printer className="size-5" aria-hidden="true" />
+            {print.isPending ? 'Preparing print…' : 'Print with a code'}
+          </button>
+        )}
         {revision.current && can('office.copy.make') && (
           <button
             type="button"
@@ -377,12 +406,77 @@ function RevisionLine(props: { me: Me; revision: Revision; title: string; onDone
           </button>
         )}
       </div>
+      {printed !== null && (
+        <p role="status" className="mt-3 text-lg font-semibold text-green">
+          Printed as “{printed.fileName}” ({printed.pageCount} page
+          {printed.pageCount === 1 ? '' : 's'}) with code{' '}
+          <span className="font-mono">{printed.code}</span>.
+        </p>
+      )}
+      <Said error={print.error} />
       {made !== null && (
         <p role="status" className="mt-3 text-lg font-semibold text-green">
           Saved as “{made}”. Its name shows no revision, and the copy is written in the history.
         </p>
       )}
       <Said error={copy.error} />
+      {(prints.length > 0 || scans.length > 0) && (
+        <div className="mt-4 flex flex-col gap-3 rounded-xl border-2 border-line bg-paper p-4">
+          {scans.length > 0 && (
+            <div>
+              <h3 className="text-lg font-bold">Signed and received scans</h3>
+              <ul className="mt-2 flex flex-col gap-2">
+                {scans.map((scan) => (
+                  <li key={scan.id} className="flex flex-wrap items-center justify-between gap-2">
+                    <span className="text-base">
+                      <span className="font-semibold text-green">Scan attached</span> ·{' '}
+                      {officeTime(scan.scannedAt)} · {scan.scannedBy.name ?? 'someone'}
+                      {scan.handChanges && (
+                        <span className="ml-2 inline-block whitespace-nowrap rounded-lg bg-amber-tint px-2 py-0.5 text-sm font-semibold text-amber">
+                          Changed by hand
+                        </span>
+                      )}
+                      {scan.note !== null && <span className="text-muted"> · {scan.note}</span>}
+                    </span>
+                    <button
+                      type="button"
+                      className={plain}
+                      onClick={() => void saveSignedScan(scan.id, scan.fileName)}
+                    >
+                      Open signed scan
+                    </button>
+                  </li>
+                ))}
+              </ul>
+            </div>
+          )}
+          {prints.length > 0 && (
+            <div>
+              <h3 className="text-lg font-bold">Printed copies</h3>
+              <ul className="mt-2 flex flex-col gap-2">
+                {prints.map((p) => (
+                  <li key={p.id} className="flex flex-wrap items-center justify-between gap-2">
+                    <span className="text-base">
+                      {officeTime(p.printedAt)} · {p.printedBy.name ?? 'someone'} · {p.pageCount}{' '}
+                      page{p.pageCount === 1 ? '' : 's'} · code{' '}
+                      <Link to={`/p/${p.code}`} className="font-mono font-semibold underline">
+                        {p.code}
+                      </Link>
+                    </span>
+                    <button
+                      type="button"
+                      className={plain}
+                      onClick={() => void savePrintPdf(p.id, p.fileName)}
+                    >
+                      Save print PDF
+                    </button>
+                  </li>
+                ))}
+              </ul>
+            </div>
+          )}
+        </div>
+      )}
       {revision.withdrawn === null && (
         <div className="mt-4">
           <h3 className="text-lg font-bold">Where Rev {revision.label} went</h3>

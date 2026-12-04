@@ -227,7 +227,13 @@ export interface Arrival {
   arrivedBy: { id: string; name: string | null } | null;
   private: boolean;
   state: 'waiting' | 'filed' | 'removed';
-  suggested: { title?: string; businessId?: string; docDate?: string; sameAs?: string };
+  suggested: {
+    title?: string;
+    businessId?: string;
+    docDate?: string;
+    sameAs?: string;
+    printCode?: string;
+  };
   documentId: string | null;
 }
 export interface Paper {
@@ -260,6 +266,32 @@ export interface Version {
   savedBy: { id: string; name: string | null } | null;
   note: string | null;
 }
+export interface PrintRecord {
+  id: string;
+  revisionId: string;
+  documentId: string;
+  code: string;
+  pageCount: number;
+  refNo: string | null;
+  fileName: string;
+  size: number;
+  fingerprint: string;
+  printedBy: { id: string; name: string | null };
+  printedAt: string;
+}
+export interface PrintScanRecord {
+  id: string;
+  printId: string;
+  revisionId: string;
+  documentId: string;
+  handChanges: boolean;
+  note: string | null;
+  fileName: string;
+  size: number;
+  fingerprint: string;
+  scannedBy: { id: string; name: string | null };
+  scannedAt: string;
+}
 export interface Revision {
   id: string;
   label: string;
@@ -275,6 +307,8 @@ export interface Revision {
   withdrawn: { at: string; reason: string } | null;
   /** Where this stamped copy went, oldest first. */
   went: RegisterLine[];
+  prints?: PrintRecord[];
+  scans?: PrintScanRecord[];
 }
 export interface PaperCard extends Paper {
   business: { id: string; code: string; name: string };
@@ -415,7 +449,7 @@ export const fetchMyLogin = async () =>
 export const changeMyPassword = async (current: string, next: string) =>
   (await api.post<{ changed: true }>('/me/password', { current, next })).data;
 export const startAuthenticator = async () =>
-  (await api.post<{ key: string; uri: string }>('/me/authenticator')).data;
+  (await api.post<{ key: string; uri: string; qrSvg?: string }>('/me/authenticator')).data;
 export const confirmAuthenticator = async (code: string) =>
   (await api.post<{ authenticator: 'on' }>('/me/authenticator/confirm', { code })).data;
 export const fetchLogins = async () =>
@@ -553,6 +587,40 @@ export const saveStampedCopy = async (id: string, fallback: string) =>
 /** The clean copy for outside the office: the server writes down that it was made. */
 export const makeOutwardCopy = async (id: string, fallback: string) =>
   save(await api.post<Blob>(`/revisions/${id}/copy`, undefined, asFile), fallback);
+
+// Batch 7: paper — print with a code, look up a code, attach a signed scan.
+export interface PrintLookup {
+  print: PrintRecord;
+  document: Paper;
+  business: { id: string; code: string; name: string };
+  matter: { id: string; title: string | null };
+  revision: Revision;
+  currentRevision: Revision | null;
+  newerFinalExists: boolean;
+  scans: PrintScanRecord[];
+}
+export const printRevision = async (id: string, refNo?: string | null) =>
+  (await api.post<PrintRecord>(`/revisions/${id}/print`, refNo === undefined ? {} : { refNo }))
+    .data;
+export const savePrintPdf = async (printId: string, fallback: string) =>
+  save(await api.get<Blob>(`/prints/${printId}/content`, asFile), fallback);
+export const lookupPrint = async (code: string) =>
+  (await api.get<PrintLookup>('/prints/lookup', { params: { code } })).data;
+export const attachScan = async (
+  arrivalId: string,
+  body: { code?: string; handChanges: boolean; note?: string | null },
+) =>
+  (
+    await api.post<{
+      scan: PrintScanRecord;
+      print: PrintRecord;
+      document: Paper;
+      revision: Revision;
+      newerFinalExists: boolean;
+    }>(`/inbox/${arrivalId}/attach-scan`, body)
+  ).data;
+export const saveSignedScan = async (scanId: string, fallback: string) =>
+  save(await api.get<Blob>(`/print-scans/${scanId}/content`, asFile), fallback);
 
 // Development only: the test bench.
 export interface BenchClock {

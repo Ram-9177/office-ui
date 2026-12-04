@@ -8,6 +8,9 @@ import type {
   MyRole,
   Paper,
   PaperCard,
+  PrintLookup,
+  PrintRecord,
+  PrintScanRecord,
   Revision,
   RegisterLine,
   SearchHit,
@@ -90,6 +93,8 @@ const STAFF = [
   'office.draft.delete',
   'office.revision.withdraw',
   'office.copy.make',
+  'office.print.make',
+  'office.scan.attach',
   'office.register.view',
   'office.register.add',
   'office.submission.record',
@@ -376,6 +381,77 @@ export const NOTHING_FOUND: SearchResults = {
   rows: [],
   register: { total: 0, rows: [] },
 };
+export const PRINT: PrintRecord = {
+  id: 'print-1',
+  revisionId: 'rev-1',
+  documentId: PAPER.id,
+  code: 'AbCdEfGh12345678',
+  pageCount: 2,
+  refNo: 'OUT/2026-27/0147',
+  fileName: 'Hostel Block DPR.pdf',
+  size: 4096,
+  fingerprint: 'b'.repeat(64),
+  printedBy: { id: 'person-2', name: 'Babu' },
+  printedAt: '2026-11-11T03:18:30.000Z',
+};
+export const SCAN: PrintScanRecord = {
+  id: 'scan-1',
+  printId: PRINT.id,
+  revisionId: 'rev-1',
+  documentId: PAPER.id,
+  handChanges: true,
+  note: 'Chairman signed with date note',
+  fileName: 'SRU_Hostel-Block-DPR_Rev01_Signed_2026-11-11_a1b2c3d4.pdf',
+  size: 8192,
+  fingerprint: 'c'.repeat(64),
+  scannedBy: { id: 'person-2', name: 'Babu' },
+  scannedAt: '2026-11-11T03:19:30.000Z',
+};
+export const SCAN_ARRIVAL: Arrival = {
+  ...ARRIVAL,
+  id: 'arrival-scan',
+  name: 'signed-hostel-dpr.pdf',
+  ext: 'pdf',
+  suggested: { printCode: PRINT.code },
+};
+export const PRINT_LOOKUP: PrintLookup = {
+  print: PRINT,
+  document: { ...PAPER, status: 'final', currentRevision: '2' },
+  business: { id: SRU.id, code: 'SRU', name: SRU.name },
+  matter: { id: DPR_MATTER.id, title: DPR_MATTER.title },
+  revision: {
+    id: 'rev-1',
+    label: '1',
+    changeNote: 'First final, for the board',
+    onWhoseWord: null,
+    stampedBy: { id: 'person-2', name: 'Babu' },
+    stampedAt: '2026-11-11T03:18:00.000Z',
+    fromVersion: 1,
+    fileName: 'SRU_Hostel-Block-DPR_Rev01_2026-11-11.docx',
+    size: 20480,
+    current: false,
+    superseded: true,
+    withdrawn: null,
+    went: [],
+  },
+  currentRevision: {
+    id: 'rev-2',
+    label: '2',
+    changeNote: 'Two floors added',
+    onWhoseWord: 'Chairman sir',
+    stampedBy: { id: 'person-2', name: 'Babu' },
+    stampedAt: '2026-11-11T03:19:00.000Z',
+    fromVersion: 2,
+    fileName: 'SRU_Hostel-Block-DPR_Rev02_2026-11-11.docx',
+    size: 20480,
+    current: true,
+    superseded: false,
+    withdrawn: null,
+    went: [],
+  },
+  newerFinalExists: true,
+  scans: [SCAN],
+};
 /** A paper that went final three times: Rev 2 is current, Rev 1.1 was withdrawn, Rev 1 is superseded. */
 export const FINAL_CARD: PaperCard = {
   ...DRAFT_CARD,
@@ -490,6 +566,11 @@ export function usual(call: Call): Answer {
     }
     if (url === `/matters/${DPR_MATTER.id}/documents`) return { status: 200, data: page([PAPER]) };
     if (url === '/inbox') return { status: 200, data: page([FROM_WORD, ARRIVAL]) };
+    if (url === '/prints/lookup') {
+      return reader
+        ? { status: 200, data: PRINT_LOOKUP }
+        : no(403, 'NOT_ALLOWED', 'You are not allowed to do this.');
+    }
     if (url === `/documents/${PAPER.id}`) {
       return reader
         ? { status: 200, data: DRAFT_CARD }

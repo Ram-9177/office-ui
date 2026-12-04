@@ -375,12 +375,20 @@ function Authenticator(props: { state: LoginState['authenticator']; onDone: () =
       ) : (
         <>
           <p className="text-lg">
-            In the app, choose “Enter a setup key” and type this key. On this phone you can also{' '}
+            In the app, scan this code, or choose “Enter a setup key” and type this key. On this
+            phone you can also{' '}
             <a href={start.data?.uri} className="font-semibold underline">
               open it in the app
             </a>
             .
           </p>
+          {start.data?.qrSvg !== undefined && (
+            <img
+              src={`data:image/svg+xml;utf8,${encodeURIComponent(start.data.qrSvg)}`}
+              alt="Authenticator QR code"
+              className="size-44 rounded-xl border-2 border-line bg-white p-2"
+            />
+          )}
           <p
             className="font-mono text-xl font-bold tracking-wider break-all"
             aria-label="Setup key"

@@ -3,6 +3,7 @@ import { FileUp, RefreshCw } from 'lucide-react';
 import { useState } from 'react';
 import { Link } from 'react-router';
 import {
+  attachScan,
   createMatter,
   dropFile,
   fetchBusinesses,
@@ -10,6 +11,7 @@ import {
   fetchMatters,
   fileArrival,
   lookInVault,
+  lookupPrint,
   noSignal,
   removeArrival,
   saveArrival,
@@ -53,6 +55,7 @@ export function InboxScreen({ me }: { me: Me }) {
   const [keepPrivate, setKeepPrivate] = useState(false);
   const [said, setSaid] = useState<{ name: string; ok: boolean; words: string }[]>([]);
   const [open, setOpen] = useState<string | null>(null);
+  const [scanOpen, setScanOpen] = useState<string | null>(null);
   // What was filed in this sitting stays in view, with the way to its paper, after it leaves the list.
   const [filed, setFiled] = useState<Paper[]>([]);
   const waiting = useQuery({ queryKey: ['inbox'], queryFn: () => fetchInbox('waiting') });
@@ -204,6 +207,13 @@ export function InboxScreen({ me }: { me: Me }) {
                     This same file is already filed. Remove it from the Inbox.
                   </p>
                 )}
+                {arrival.suggested.printCode !== undefined && (
+                  <p className="mt-2 rounded-xl bg-green-tint px-4 py-2 text-base font-semibold text-green">
+                    This scan carries print code{' '}
+                    <span className="font-mono">{arrival.suggested.printCode}</span>. Attach it onto
+                    the stamped copy it belongs to.
+                  </p>
+                )}
               </div>
               <div className="flex flex-wrap gap-2">
                 <button
@@ -213,18 +223,44 @@ export function InboxScreen({ me }: { me: Me }) {
                 >
                   Open it
                 </button>
+                {can('office.scan.attach') && (
+                  <button
+                    type="button"
+                    className={arrival.suggested.printCode !== undefined ? strong : plain}
+                    aria-expanded={scanOpen === arrival.id}
+                    onClick={() => {
+                      setScanOpen(scanOpen === arrival.id ? null : arrival.id);
+                      setOpen(null);
+                    }}
+                  >
+                    {scanOpen === arrival.id ? 'Not now' : 'Attach as signed scan'}
+                  </button>
+                )}
                 {can('office.inbox.file') && (
                   <button
                     type="button"
-                    className={strong}
+                    className={arrival.suggested.printCode !== undefined ? plain : strong}
                     aria-expanded={open === arrival.id}
-                    onClick={() => setOpen(open === arrival.id ? null : arrival.id)}
+                    onClick={() => {
+                      setOpen(open === arrival.id ? null : arrival.id);
+                      setScanOpen(null);
+                    }}
                   >
                     {open === arrival.id ? 'Not now' : 'File it'}
                   </button>
                 )}
               </div>
             </div>
+            {scanOpen === arrival.id && (
+              <AttachScanForm
+                arrival={arrival}
+                onAttached={(paper) => {
+                  setFiled((before) => [paper, ...before]);
+                  setScanOpen(null);
+                  again();
+                }}
+              />
+            )}
             {open === arrival.id && (
               <FilingForm
                 me={me}
@@ -241,6 +277,95 @@ export function InboxScreen({ me }: { me: Me }) {
         ))}
       </ul>
     </>
+  );
+}
+
+/** Attaches a scanned signed paper from the Inbox back onto the stamped copy it belongs to. */
+function AttachScanForm({
+  arrival,
+  onAttached,
+}: {
+  arrival: Arrival;
+  onAttached: (paper: Paper) => void;
+}) {
+  const detected = arrival.suggested.printCode ?? '';
+  const [code, setCode] = useState(detected);
+  const [handChanges, setHandChanges] = useState(false);
+  const [note, setNote] = useState('');
+  const match = useQuery({
+    queryKey: ['print-lookup', code.trim()],
+    queryFn: () => lookupPrint(code.trim()),
+    enabled: code.trim().length >= 12,
+    retry: false,
+  });
+  const attach = useMutation({
+    mutationFn: () =>
+      attachScan(arrival.id, {
+        ...(code.trim() === '' ? {} : { code: code.trim() }),
+        handChanges,
+        note: note.trim() === '' ? null : note.trim(),
+      }),
+    onSuccess: (done) => onAttached(done.document),
+  });
+
+  return (
+    <form
+      className="mt-5 flex flex-col gap-4 border-t-2 border-line pt-5"
+      onSubmit={(event) => {
+        event.preventDefault();
+        attach.mutate();
+      }}
+    >
+      <label className="flex flex-col gap-1 text-lg font-semibold">
+        Print code on the scanned page
+        <input
+          className={`${field} font-mono`}
+          value={code}
+          placeholder="Detected from QR, or type the code"
+          onChange={(event) => setCode(event.target.value)}
+        />
+      </label>
+      {match.data !== undefined && (
+        <div className="rounded-xl border-2 border-line bg-paper p-4 text-base">
+          <p className="font-semibold">
+            Matches “{match.data.document.title}” · Rev {match.data.revision.label} (
+            {match.data.business.code} · {match.data.matter.title ?? 'Matter'})
+          </p>
+          {match.data.newerFinalExists && match.data.currentRevision !== null && (
+            <p className="mt-1 font-semibold text-amber">
+              A newer final exists: Rev {match.data.currentRevision.label}. This scan still attaches
+              to Rev {match.data.revision.label}.
+            </p>
+          )}
+        </div>
+      )}
+      <label className="flex min-h-14 items-center gap-3 text-lg">
+        <input
+          type="checkbox"
+          className="size-6 shrink-0"
+          checked={handChanges}
+          onChange={(event) => setHandChanges(event.target.checked)}
+        />
+        Was anything changed by hand on the paper?
+      </label>
+      <label className="flex flex-col gap-1 text-lg font-semibold">
+        Note on the signed scan (if any)
+        <input
+          className={field}
+          value={note}
+          maxLength={300}
+          onChange={(event) => setNote(event.target.value)}
+        />
+      </label>
+      <Said error={attach.error} />
+      <button
+        type="submit"
+        className={strong}
+        disabled={attach.isPending || (detected === '' && code.trim() === '')}
+      >
+        {attach.isPending ? 'Attaching scan…' : 'Attach to this stamped copy'}
+      </button>
+    </form>
   );
 }
 
