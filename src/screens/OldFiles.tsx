@@ -35,7 +35,7 @@ export function OldFiles() {
         Copy the old folders into the Legacy library as they are. Here the app lists every file,
         reads its words (scans by OCR), and lets you file it properly. Nothing is renamed or lost.
       </p>
-      <div className="mt-6 grid gap-5 xl:grid-cols-2">
+      <div className="mt-6 grid grid-cols-[minmax(0,1fr)] gap-5 xl:grid-cols-2">
         <Look onDone={again} />
         <FileMany
           chosen={chosen}
