@@ -15,7 +15,7 @@ import {
   type Paper,
 } from '../api';
 import { officeTime } from '../time';
-import { roomWords, StateMark } from '../ui/marks';
+import { ResearchCheckMark, roomWords, StateMark } from '../ui/marks';
 import { useCan } from '../ui/role';
 import { Empty, Failed, Loading, NoSignal } from '../ui/states';
 import { Card, field, plain, Said, strong } from '../ui/words';
@@ -105,6 +105,7 @@ export function MatterScreen({ me }: { me: Me }) {
                     </span>
                   </span>
                   <StateMark paper={paper} />
+                  <ResearchCheckMark checked={paper.checked} room={paper.room} />
                   <ChevronRight className="size-6 shrink-0 text-muted" aria-hidden="true" />
                 </Link>
               </li>

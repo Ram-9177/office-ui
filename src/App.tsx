@@ -6,6 +6,7 @@ import { BrowserRouter, Navigate, Route, Routes } from 'react-router';
 import { fetchMe, noSignal, sentenceOf, whenRolesChange, type Me } from './api';
 import { MENU, menuFor, type MenuItem } from './menu';
 import { KeepBusinesses, PeopleAndRoles } from './screens/Admin';
+import { AiConnectionsScreen } from './screens/AiConnections';
 import { BusinessesScreen, BusinessScreen } from './screens/Businesses';
 import { DocumentScreen } from './screens/Document';
 import { HistoryScreen } from './screens/History';
@@ -107,6 +108,7 @@ function Signed({ dev, menu }: { dev: boolean; menu: readonly MenuItem[] }) {
         <Route path="/admin/roles" element={<PeopleAndRoles me={me.data} />} />
         <Route path="/history" element={<HistoryScreen />} />
         <Route path="/admin/logins" element={<Logins me={me.data} />} />
+        <Route path="/ai" element={<AiConnectionsScreen me={me.data} />} />
         <Route path="/me/signin" element={<MySignIn />} />
         {__OFFICE_DEV_SERVER__ && Bench !== null && (
           <Route

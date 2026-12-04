@@ -4,6 +4,7 @@ import { useState } from 'react';
 import { Link, useNavigate, useParams } from 'react-router';
 import {
   changeTags,
+  checkResearch,
   codeOf,
   compareDocumentVersions,
   fetchCard,
@@ -27,7 +28,7 @@ import {
   type Revision,
 } from '../api';
 import { officeDay, officeTime, officeToday } from '../time';
-import { RevisionMark, revisionWords, roomWords, StateMark } from '../ui/marks';
+import { ResearchCheckMark, RevisionMark, revisionWords, roomWords, StateMark } from '../ui/marks';
 import { useCan, useLists } from '../ui/role';
 import { Failed, Loading, NoSignal } from '../ui/states';
 import { Line } from './Register';
@@ -43,6 +44,7 @@ export function DocumentScreen({ me }: { me: Me }) {
   const client = useQueryClient();
   const card = useQuery({ queryKey: ['paper', id], queryFn: () => fetchCard(id) });
   const again = () => void client.invalidateQueries({ queryKey: ['paper', id] });
+  const markChecked = useMutation({ mutationFn: () => checkResearch(id), onSuccess: again });
 
   if (card.isPending) return <Loading page what="the paper" />;
   if (card.isError) {
@@ -72,9 +74,28 @@ export function DocumentScreen({ me }: { me: Me }) {
         </Link>
       </p>
       <div className="mt-2 flex flex-wrap items-center gap-x-5 gap-y-3">
-        <h1 className="font-display text-4xl">{paper.title}</h1>
+        <h1 className="font-display text-4xl font-bold">{paper.title}</h1>
         <StateMark paper={paper} />
+        <ResearchCheckMark checked={paper.checked} room={paper.room} />
       </div>
+      {!paper.checked && paper.room === 'library' && (
+        <div className="mt-4 flex flex-wrap items-center justify-between gap-3 rounded-2xl border-2 border-amber bg-amber-tint p-4">
+          <p className="text-lg font-semibold text-ink">
+            This Library note was saved by an AI tool and has not been checked by a person yet.
+          </p>
+          {can('office.research.check') && (
+            <button
+              type="button"
+              className={strong}
+              disabled={markChecked.isPending}
+              onClick={() => markChecked.mutate()}
+            >
+              {markChecked.isPending ? 'Marking…' : 'Mark research checked'}
+            </button>
+          )}
+        </div>
+      )}
+      <Said error={markChecked.error} />
       <p className="mt-2 text-lg text-muted">
         {paper.docTypeLabel} · a .{paper.ext} file · {sizeWords(paper.size)} · in{' '}
         {roomWords(paper.room)}

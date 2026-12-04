@@ -1,5 +1,6 @@
 import {
   BookOpenText,
+  Bot,
   Building2,
   History,
   KeyRound,
@@ -43,6 +44,7 @@ export const MENU: readonly MenuItem[] = [
     icon: UsersRound,
   },
   { label: 'Logins', to: '/admin/logins', permission: 'office.login.manage', icon: KeyRound },
+  { label: 'AI doors', to: '/ai', permission: 'office.ai.view', icon: Bot },
   { label: 'History', to: '/history', permission: 'office.history.view', icon: History },
 ];
 

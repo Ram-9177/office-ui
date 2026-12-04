@@ -102,6 +102,9 @@ const STAFF = [
   'office.mail.connect',
   'office.mail.view',
   'office.mail.hide',
+  'office.ai.view',
+  'office.ai.connect',
+  'office.research.check',
 ];
 const role = (n: number, key: string, label: string, permissions: string[]): MyRole => ({
   assignmentId: `0a500000-0000-4000-8000-00000000000${n}`,
@@ -144,6 +147,8 @@ export const FARAH = who(8, 'Ms Farah', [
     'office.role.view',
     'office.role.give',
     'office.history.view',
+    'office.ai.view',
+    'office.ai.manage',
     'office.login.manage',
   ]),
 ]);
@@ -161,6 +166,8 @@ export const IYER = who(7, 'Dr Iyer', [
     'office.mail.view',
     'office.mail.hide',
     'office.mail.chairman',
+    'office.ai.view',
+    'office.ai.connect',
   ]),
 ]);
 const PEOPLE: Record<string, Me> = { anand: ANAND, babu: BABU, farah: FARAH, iyer: IYER };
@@ -626,6 +633,9 @@ export function usual(call: Call): Answer {
           ],
         },
       };
+    if (url === '/ai/apps') return { status: 200, data: { apps: [], connections: [] } };
+    if (url === '/ai/calls')
+      return { status: 200, data: { page: 1, pageSize: 100, total: 0, rows: [] } };
   }
   return no(404, 'NOT_FOUND', 'There is nothing at this address.');
 }

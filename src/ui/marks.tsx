@@ -12,8 +12,18 @@ export function StateMark({ paper }: { paper: Pick<Paper, 'status' | 'currentRev
   if (paper.status === 'draft') return <span className="pencil text-base">Draft</span>;
   const words = { record: 'Kept as it came', reference: 'Reference', legacy: 'Old file' } as const;
   return (
-    <span className="rounded-md border-2 border-ink px-2 py-0.5 text-base font-semibold whitespace-nowrap">
+    <span className="inline-block rounded-md border-2 border-ink px-2 py-0.5 text-base font-semibold whitespace-nowrap">
       {words[paper.status as keyof typeof words] ?? paper.status}
+    </span>
+  );
+}
+
+/** Flag shown on Library AI-saved notes until a person marks them Checked. */
+export function ResearchCheckMark({ checked, room }: { checked: boolean; room: string }) {
+  if (room !== 'library' || checked) return null;
+  return (
+    <span className="inline-block rounded-md bg-amber-tint px-2.5 py-0.5 text-base font-bold whitespace-nowrap text-amber">
+      Unchecked AI research
     </span>
   );
 }

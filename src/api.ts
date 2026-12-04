@@ -587,6 +587,49 @@ export interface SyncTickResult extends Looked {
 export const fetchSyncStatus = async () => (await api.get<SyncStatus>('/sync/status')).data;
 export const runSyncTick = async () => (await api.post<SyncTickResult>('/sync/tick', {})).data;
 
+// Batch 11: MCP AI connections & research verification.
+export interface AiAppRecord {
+  id: string;
+  clientKey: string;
+  name: string;
+  enabled: boolean;
+  createdAt: string;
+}
+export interface AiConnectionRecord {
+  id: string;
+  appId: string;
+  user: { id: string; name: string | null };
+  active: boolean;
+  revokedAt: string | null;
+}
+export interface AiCallRecord {
+  id: string;
+  user: { id: string; name: string | null };
+  appId: string | null;
+  toolName: string;
+  summary: string;
+  allowed: boolean;
+  createdAt: string;
+}
+export const fetchAiApps = async () =>
+  (await api.get<{ apps: AiAppRecord[]; connections: AiConnectionRecord[] }>('/ai/apps')).data;
+export const fetchAiCalls = async () =>
+  (await api.get<Page<AiCallRecord>>('/ai/calls', { params: ALL })).data;
+export const saveAiApp = async (body: { clientKey: string; name: string; enabled: boolean }) =>
+  (await api.post<AiAppRecord>('/ai/apps', body)).data;
+export const setMyAiConnection = async (appId: string, active: boolean) =>
+  (
+    await api.post<{ id: string; appId: string; active: boolean }>('/ai/connections', {
+      appId,
+      active,
+    })
+  ).data;
+export const switchAiConnection = async (id: string, active: boolean) =>
+  (await api.post<{ id: string; active: boolean }>(`/ai/connections/${id}/switch`, { active }))
+    .data;
+export const checkResearch = async (id: string) =>
+  (await api.post<Paper>(`/documents/${id}/check`, {})).data;
+
 // Batch 4: the registers, and where each final went.
 export interface RegisterFilter {
   page: number;
