@@ -1,6 +1,6 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { Download, Mail, PenLine, QrCode, Send, Share2, Sparkles, Wand2 } from 'lucide-react';
-import { useEffect, useState, type MouseEvent } from 'react';
+import { useCallback, useEffect, useRef, useState, type MouseEvent } from 'react';
 import {
   acceptImproved,
   askAiToRewriteWith,
@@ -9,6 +9,10 @@ import {
   downloadPaper,
   fetchLetterheads,
   fetchEditing,
+  sayHere,
+  type HereNow,
+  fetchMails,
+  acceptChanges,
   fetchModels,
   fetchPaperCode,
   improvePaper,
@@ -76,6 +80,17 @@ export function PaperDesk({
   onChanged: () => void;
 }) {
   const [view, setView] = useState<View>('inside');
+  const [here, setHere] = useState<{ paragraph: number | null; editing: boolean }>({
+    paragraph: null,
+    editing: false,
+  });
+  const others = usePresence(paper.id, here.paragraph, here.editing ? 'editing' : 'reading');
+  // The same place twice changes nothing, so no screen redraws for it.
+  const moveHere = useCallback((paragraph: number | null, editing: boolean) => {
+    setHere((was) =>
+      was.paragraph === paragraph && was.editing === editing ? was : { paragraph, editing },
+    );
+  }, []);
   const [model, setModel] = useState<string | undefined>(undefined);
   const [improved, setImproved] = useState<Improved | null>(null);
   const preview = useQuery({
@@ -123,6 +138,35 @@ export function PaperDesk({
       </div>
 
       <WorkingNow paperId={paper.id} />
+      {others.length > 0 && (
+        <ul aria-label="Here now" className="mt-3 flex flex-wrap gap-2 text-base">
+          {others.map((each, i) => (
+            <li
+              key={`${each.name}-${i}`}
+              className={`flex items-center gap-2 rounded-full border-2 bg-sheet px-3 py-1 ${hue(each.name).border}`}
+            >
+              <span
+                aria-hidden="true"
+                className={`grid size-6 place-items-center rounded-full text-sm font-bold text-sheet ${hue(each.name).fill}`}
+              >
+                {initials(each.name)}
+              </span>
+              <span className="font-bold">{each.name}</span>
+              {each.role !== null && <span>· {each.role}</span>}
+              <span className="text-pencil">
+                · {each.mode === 'editing' ? 'changing' : 'reading'}
+                {each.paragraph === null ? '' : ` paragraph ${each.paragraph + 1}`}
+              </span>
+            </li>
+          ))}
+        </ul>
+      )}
+      <OpenSuggestions
+        paperId={paper.id}
+        count={preview.data?.openChanges ?? 0}
+        canAccept={canEdit && paper.room === 'working'}
+        onAccepted={onChanged}
+      />
       {(preview.data?.summaries?.length ?? 0) > 0 && (
         <p className="mt-3 rounded-lg border border-ruled bg-sheet p-3 text-lg">
           <span className="font-bold">What it says: </span>
@@ -203,7 +247,19 @@ export function PaperDesk({
               this computer.
             </p>
           ) : view === 'outside' ? (
-            <OutsideSheet paragraphs={preview.data.paragraphs} />
+            <OutsideSheet
+              lines={
+                preview.data.outside ??
+                preview.data.paragraphs
+                  .filter((each) => each.status !== 'removed')
+                  .map((each) =>
+                    each.runs
+                      .filter((run) => run.change !== 'removed')
+                      .map((run) => run.text)
+                      .join(''),
+                  )
+              }
+            />
           ) : (
             <InsideSheet
               paperId={paper.id}
@@ -211,6 +267,8 @@ export function PaperDesk({
               editable={editable}
               model={model}
               onChanged={onChanged}
+              others={others}
+              onHere={moveHere}
             />
           )}
         </div>
@@ -295,6 +353,10 @@ function ImprovedPanel({
 }
 
 /** Download, clean, inside a letterhead or plain; share the app's own link by WhatsApp, mail or QR code. */
+/** The other format a paper goes out as: Word for a Word paper, otherwise the file as it is. */
+const asItIs = (ext: string) =>
+  ext.toLowerCase() === 'docx' ? 'Word' : `the file as it is (.${ext.toLowerCase()})`;
+
 function SendOut({
   paper,
   canShare,
@@ -365,7 +427,7 @@ function SendOut({
               onChange={(e) => setFormat(e.target.value === 'docx' ? 'docx' : 'pdf')}
             >
               <option value="pdf">PDF</option>
-              <option value="docx">Word</option>
+              <option value="docx">{asItIs(paper.ext)}</option>
             </select>
           </label>
           <button
@@ -471,6 +533,9 @@ function MailForm({
   const [receiver, setReceiver] = useState('');
   const [subject, setSubject] = useState(paper.title);
   const [message, setMessage] = useState('');
+  // One key for one click: if the network repeats it, the server sends it once.
+  const [clickKey, setClickKey] = useState(() => crypto.randomUUID());
+  const mails = useQuery({ queryKey: ['mails', paper.id], queryFn: () => fetchMails(paper.id) });
   const send = useMutation({
     mutationFn: () =>
       mailPaper(paper.id, {
@@ -483,9 +548,16 @@ function MailForm({
         message: message.trim(),
         letterheadId,
         format,
+        requestKey: clickKey,
       }),
-    onSuccess: () => void client.invalidateQueries({ queryKey: ['file-history', paper.id] }),
+    onSettled: () => {
+      // The next click is a new mail.
+      setClickKey(crypto.randomUUID());
+      void client.invalidateQueries({ queryKey: ['file-history', paper.id] });
+      void client.invalidateQueries({ queryKey: ['mails', paper.id] });
+    },
   });
+  const sentNow = send.data?.sent === true;
   const box = 'min-h-11 rounded-md border-2 border-pen bg-white px-2 text-base';
   return (
     <form
@@ -497,7 +569,7 @@ function MailForm({
       }}
     >
       <p className="text-base text-pencil">
-        Goes from the office mailbox as a clean {format === 'pdf' ? 'PDF' : 'Word file'}
+        Goes from the office mailbox as a clean {format === 'pdf' ? 'PDF' : asItIs(paper.ext)}
         {letterhead === null ? ', with no letterhead' : ` on the ${letterhead} letterhead`}: no
         tags, names or versions. The outward register gets its line.
       </p>
@@ -527,9 +599,13 @@ function MailForm({
           onChange={(e) => setMessage(e.target.value)}
         />
       </label>
-      {send.isSuccess ? (
+      {sentNow ? (
         <p role="status" className="text-lg font-bold text-green">
-          Sent. Outward register line {send.data.register}.
+          Sent. Outward register line {send.data?.register}.
+        </p>
+      ) : send.data?.sent === false ? (
+        <p role="alert" className="text-lg font-bold text-red">
+          {send.data.error ?? 'The mail was not sent.'} It is kept below as tried.
         </p>
       ) : (
         <Said error={send.error} />
@@ -537,7 +613,7 @@ function MailForm({
       <div className="flex flex-wrap gap-3">
         <button
           type="submit"
-          disabled={send.isPending || send.isSuccess || to.trim() === '' || receiver.trim() === ''}
+          disabled={send.isPending || sentNow || to.trim() === '' || receiver.trim() === ''}
           className="flex min-h-11 items-center gap-2 rounded-md bg-stamp px-4 font-bold text-sheet disabled:opacity-60"
         >
           <Send className="size-5" aria-hidden="true" />
@@ -551,6 +627,21 @@ function MailForm({
           Close
         </button>
       </div>
+      {(mails.data?.length ?? 0) > 0 && (
+        <section aria-label="Mails for this paper" className="flex flex-col gap-1">
+          <h3 className="text-base font-bold">Mails for this paper</h3>
+          <ul className="flex flex-col gap-1 text-base">
+            {mails.data?.map((m, i) => (
+              <li key={i} className={m.sent ? '' : 'text-red'}>
+                {officeTime(m.at)} · {m.sent ? 'Sent' : 'Not sent'} to {m.to} by {m.by}
+                {m.role === null ? '' : ` (${m.role})`}
+                {m.register === null ? '' : ` · ${m.register}`}
+                {m.sent ? '' : ` · ${m.message ?? ''}`}
+              </li>
+            ))}
+          </ul>
+        </section>
+      )}
     </form>
   );
 }
@@ -576,14 +667,37 @@ function WorkingNow({ paperId }: { paperId: string }) {
       void client.invalidateQueries({ queryKey: ['file-history', paperId] });
     },
   });
-  const rows = now.data ?? [];
-  if (rows.length === 0) return null;
+  const rows = now.data?.rows ?? [];
+  const notes = now.data?.notes ?? [];
+  if (rows.length === 0 && notes.length === 0) return null;
   const mine = rows.some((each) => each.mine);
+  const last = notes.at(0);
   return (
     <div
       aria-label="Working on it now"
-      className="mt-3 flex flex-col gap-2 rounded-lg border-2 border-stamp bg-sheet p-3"
+      className={`mt-3 flex flex-col gap-2 rounded-lg bg-sheet p-3 ${
+        rows.length > 0 ? 'border-2 border-stamp' : 'border border-ruled'
+      }`}
     >
+      {last !== undefined && (
+        <p aria-label="Before you" className="text-base">
+          <span className="font-bold">
+            {last.mine ? 'You' : last.name}
+            {last.role === null ? '' : ` (${last.role})`}
+          </span>{' '}
+          was on it before{rows.some((each) => !each.mine) ? '' : ' you'} and finished at{' '}
+          {officeTime(last.at)}: <q className="italic">{last.note}</q>
+          {notes.length > 1 && (
+            <span className="block text-pencil">
+              Earlier:{' '}
+              {notes
+                .slice(1)
+                .map((each) => `${each.name}, ${officeTime(each.at)}: “${each.note}”`)
+                .join(' · ')}
+            </span>
+          )}
+        </p>
+      )}
       <ul className="flex flex-wrap gap-2">
         {rows.map((each) => (
           <li
@@ -627,27 +741,69 @@ function WorkingNow({ paperId }: { paperId: string }) {
   );
 }
 
-function OutsideSheet({ paragraphs }: { paragraphs: PreviewParagraph[] }) {
+function OutsideSheet({ lines }: { lines: string[] }) {
   return (
     <article
       aria-label="The paper as it goes out"
       className="rounded-sm border border-ruled bg-white px-6 py-8 text-lg leading-relaxed text-pen shadow-sm sm:px-12"
     >
-      {paragraphs
-        .filter((each) => each.status !== 'removed')
-        .map((each, i) => (
-          <p key={i} className="mb-4 whitespace-pre-wrap">
-            {each.runs
-              .filter((run) => run.change !== 'removed')
-              .map((run) => run.text)
-              .join('')}
-          </p>
-        ))}
+      {lines.map((line, i) => (
+        <p key={i} className="mb-4 whitespace-pre-wrap">
+          {line}
+        </p>
+      ))}
       <p className="mt-6 border-t border-ruled pt-3 text-base text-pencil">
-        This is what leaves the office: no tag, no name, no version number. Printing and mailing
-        start from it.
+        This is what leaves the office: no tag, no name, no version number, and no suggestion nobody
+        has accepted. Printing and mailing start from it.
       </p>
     </article>
+  );
+}
+
+/**
+ * Suggestions nobody accepted yet (Batch 17, E2): they are shown inside the office, and never go out
+ * until a person accepts them. Accepting is that person's own choice.
+ */
+function OpenSuggestions({
+  paperId,
+  count,
+  canAccept,
+  onAccepted,
+}: {
+  paperId: string;
+  count: number;
+  canAccept: boolean;
+  onAccepted: () => void;
+}) {
+  const accept = useMutation({
+    mutationFn: () => acceptChanges(paperId, count),
+    onSuccess: onAccepted,
+  });
+  if (count === 0) return null;
+  return (
+    <div
+      role="status"
+      className="mt-3 flex flex-wrap items-center gap-3 rounded-lg border-2 border-amber bg-amber-tint p-3 text-base"
+    >
+      <p className="min-w-0 flex-1 basis-64">
+        <span className="font-bold">
+          {count} suggestion{count === 1 ? '' : 's'} not accepted yet.
+        </span>{' '}
+        {count === 1 ? 'It does' : 'They do'} not go out: a download, a print or a mail carries the
+        paper as it was before {count === 1 ? 'it' : 'them'}.
+      </p>
+      {canAccept && (
+        <button
+          type="button"
+          disabled={accept.isPending}
+          onClick={() => accept.mutate()}
+          className="min-h-11 rounded-md bg-stamp px-4 font-bold text-sheet disabled:opacity-60"
+        >
+          {accept.isPending ? 'Accepting…' : `Accept ${count === 1 ? 'it' : `all ${count}`}`}
+        </button>
+      )}
+      <Said error={accept.error} />
+    </div>
   );
 }
 
@@ -659,14 +815,22 @@ function InsideSheet({
   editable,
   model,
   onChanged,
+  others = [],
+  onHere,
 }: {
   paperId: string;
   paragraphs: PreviewParagraph[];
   editable: boolean;
   model: string | undefined;
   onChanged: () => void;
+  others?: HereNow[];
+  onHere?: (paragraph: number | null, editing: boolean) => void;
 }) {
   const [tool, setTool] = useState<Tool>(null);
+  // Where this person is, for the others: the paragraph under the pointer, or the one being changed.
+  useEffect(() => {
+    if (tool !== null) onHere?.(tool.index, true);
+  }, [tool, onHere]);
   const open = (index: number | null, kind: 'change' | 'add' | 'ai') => (event?: MouseEvent) => {
     if (index === null || !editable || !wide()) return;
     event?.preventDefault();
@@ -697,6 +861,12 @@ function InsideSheet({
             key={i}
             className="group grid grid-cols-1 gap-1 px-4 sm:grid-cols-[9rem_minmax(0,1fr)] sm:gap-6 sm:pr-8 sm:pl-3"
             onContextMenu={open(each.index, 'ai')}
+            onMouseEnter={() => {
+              if (tool === null) onHere?.(each.index, false);
+            }}
+            onFocus={() => {
+              if (tool === null) onHere?.(each.index, false);
+            }}
           >
             <span
               title={tagTitle(each.by)}
@@ -723,7 +893,21 @@ function InsideSheet({
                 {each.by.name ?? each.by.wordAccount ?? 'Not known'}
               </span>
             </span>
-            <div className="min-w-0">
+            <div className="relative min-w-0">
+              {each.index !== null &&
+                others
+                  .filter((o) => o.paragraph === each.index)
+                  .map((o, k) => (
+                    <span
+                      key={`${o.name}-${k}`}
+                      title={`${o.name}${o.role === null ? '' : ` (${o.role})`} is ${o.mode === 'editing' ? 'changing' : 'reading'} this`}
+                      className={`absolute -top-3 right-0 z-10 flex items-center gap-1 rounded-full px-2 py-0.5 text-sm font-bold text-sheet ${hue(o.name).fill}`}
+                      style={{ transform: `translateX(-${k * 7}rem)` }}
+                    >
+                      {o.mode === 'editing' && <PenLine className="size-3" aria-hidden="true" />}
+                      {o.name}
+                    </span>
+                  ))}
               <p
                 onMouseUp={picked(each.index, each.text)}
                 className={`whitespace-pre-wrap ${
@@ -1030,4 +1214,55 @@ function FileHistory({ id }: { id: string }) {
       )}
     </aside>
   );
+}
+
+/** Each person keeps one colour on every screen, from their name: never a colour alone, the name is beside it. */
+const HUES = [
+  { fill: 'bg-stamp', border: 'border-stamp' },
+  { fill: 'bg-blue', border: 'border-blue' },
+  { fill: 'bg-green', border: 'border-green' },
+  { fill: 'bg-amber', border: 'border-amber' },
+  { fill: 'bg-rule', border: 'border-rule' },
+] as const;
+function hue(name: string): (typeof HUES)[number] {
+  let n = 0;
+  for (const ch of name) n = (n * 31 + ch.charCodeAt(0)) >>> 0;
+  return HUES.at(n % HUES.length) ?? HUES[0];
+}
+const initials = (name: string) =>
+  name
+    .split(/\s+/)
+    .filter((w) => /^[A-Za-z]/.test(w))
+    .map((w) => w[0]?.toUpperCase() ?? '')
+    .join('')
+    .slice(0, 2) || '?';
+
+/**
+ * Live presence (Batch 17, E3): this screen says every 3 seconds, and at once when the person moves to
+ * another paragraph, where its person is; the answer is everyone else on the paper. On leaving, it says
+ * so, and the person drops off the others' screens.
+ */
+function usePresence(paperId: string, paragraph: number | null, mode: 'reading' | 'editing') {
+  const [others, setOthers] = useState<HereNow[]>([]);
+  const where = useRef({ paragraph, mode });
+  where.current = { paragraph, mode };
+  const tell = useCallback(() => {
+    sayHere(paperId, where.current.paragraph, where.current.mode).then(setOthers, () => {
+      // Not reachable now: the others' flags are kept until the next try.
+    });
+  }, [paperId]);
+  useEffect(() => {
+    tell();
+    const every = setInterval(tell, 3_000);
+    return () => {
+      clearInterval(every);
+      sayHere(paperId, null, 'reading', true).catch(() => undefined);
+    };
+  }, [paperId, tell]);
+  // A move to another paragraph is told at once, a moment after the pointer settles.
+  useEffect(() => {
+    const soon = setTimeout(tell, 300);
+    return () => clearTimeout(soon);
+  }, [paragraph, mode, tell]);
+  return others;
 }

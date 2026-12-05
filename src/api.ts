@@ -559,6 +559,10 @@ export interface Preview {
   kind: 'tagged' | 'exact_only' | 'none';
   sinceVersion: number | null;
   versions: number;
+  /** The newest version as it goes out: suggestions nobody accepted left out. */
+  outside?: string[];
+  /** Suggestions still open in the newest version; they do not go out until accepted. */
+  openChanges?: number;
   /** What each version says, newest first, where summarised. */
   summaries?: { version: number; summary: string; tag: Tag }[];
   paragraphs: PreviewParagraph[];
@@ -588,6 +592,8 @@ export const askAiToRewrite = async (id: string, passage: string, ask: string) =
 
 export interface Today {
   at: string;
+  /** Papers the person opened to work on and left without a closing note. */
+  leftOpen?: { id: string; title: string; openedAt: string }[];
   fallsDue: {
     id: string;
     number: string;
@@ -1251,8 +1257,15 @@ export const mailPaper = async (
     message: string;
     letterheadId: string | null;
     format: 'pdf' | 'docx';
+    requestKey: string;
   },
-) => (await api.post<{ register: string }>(`/documents/${id}/mail`, body)).data;
+) =>
+  (
+    await api.post<{ sent: boolean; register?: string; error?: string; code?: string }>(
+      `/documents/${id}/mail`,
+      body,
+    )
+  ).data;
 
 // Batch 17: who is working on a paper now, and the note they leave when they finish.
 export interface WorkingNow {
@@ -1262,8 +1275,62 @@ export interface WorkingNow {
   since: string;
   mine: boolean;
 }
+export interface ClosingNote {
+  name: string;
+  role: string | null;
+  note: string;
+  at: string;
+  mine: boolean;
+}
 export const fetchEditing = async (id: string) =>
-  (await api.get<{ rows: WorkingNow[] }>(`/documents/${id}/editing`)).data.rows;
+  (await api.get<{ rows: WorkingNow[]; notes?: ClosingNote[] }>(`/documents/${id}/editing`)).data;
+
+/** Accepts every open suggestion of the paper, as the person saw them. */
+export const acceptChanges = async (id: string, seen: number) =>
+  (
+    await api.post<{ version: number; accepted: number }>(`/documents/${id}/accept-changes`, {
+      seen,
+    })
+  ).data;
+
+/** Live presence: "I am here, on this paragraph"; the answer is everyone else here. */
+export interface HereNow {
+  name: string;
+  role: string | null;
+  paragraph: number | null;
+  mode: 'reading' | 'editing';
+  since: string;
+}
+export const sayHere = async (
+  id: string,
+  paragraph: number | null,
+  mode: 'reading' | 'editing',
+  gone = false,
+) =>
+  (
+    await api.post<{ others: HereNow[] }>(`/documents/${id}/here`, {
+      paragraph,
+      mode,
+      ...(gone ? { gone: true } : {}),
+    })
+  ).data.others;
+
+/** Every mail sent or tried for a paper, newest first. */
+export interface MailSend {
+  to: string;
+  receiver: string;
+  subject: string;
+  letterhead: string | null;
+  format: string;
+  sent: boolean;
+  message: string | null;
+  register: string | null;
+  by: string;
+  role: string | null;
+  at: string;
+}
+export const fetchMails = async (id: string) =>
+  (await api.get<{ rows: MailSend[] }>(`/documents/${id}/mails`)).data.rows;
 export const closeEditing = async (id: string, note: string) =>
   api.post(`/documents/${id}/close-edit`, { note });
 

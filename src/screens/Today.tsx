@@ -74,6 +74,28 @@ export function TodayScreen({ me }: { me: Me }) {
         </div>
       ) : (
         <div className="mt-8 grid gap-5 lg:grid-cols-2">
+          {(today.data.leftOpen?.length ?? 0) > 0 && (
+            <section
+              aria-label="Left open by you"
+              className="rounded-sm border-2 border-amber bg-amber-tint p-4 shadow-sm lg:col-span-2"
+            >
+              <h2 className="font-ledger text-2xl font-bold">Left open by you</h2>
+              <p className="text-base">
+                You opened these to work on and left no closing note. Say what you did, so the next
+                person knows.
+              </p>
+              <ol className="mt-2">
+                {today.data.leftOpen?.map((each) => (
+                  <Line key={each.id} mark={officeTime(each.openedAt)} sub="opened" urgent>
+                    <Link to={`/documents/${each.id}`} className="font-semibold underline">
+                      {each.title}
+                    </Link>
+                    <span className="text-base text-pencil"> · write the closing note there</span>
+                  </Line>
+                ))}
+              </ol>
+            </section>
+          )}
           <Ledger title="Falls due" empty="Nothing in the registers falls due in the next 30 days.">
             {today.data.fallsDue.map((each) => (
               <Line

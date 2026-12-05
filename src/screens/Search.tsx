@@ -366,7 +366,15 @@ export function SearchScreen({ me }: { me: Me }) {
  */
 function FindForMe() {
   const [question, setQuestion] = useState('');
-  const find = useMutation({ mutationFn: () => findWithAi(question.trim()) });
+  const [asked, setAsked] = useState('');
+  const find = useMutation({ mutationFn: (q: string) => findWithAi(q) });
+  // The plain search answers in a fraction of a second: its papers show at once, while the AI thinks.
+  const quick = useQuery({
+    queryKey: ['search', asked, 1, false, 1],
+    // Any of the question's words: a question in a person's own words rarely holds all of them.
+    queryFn: () => fetchSearch(anyOf(asked), 1),
+    enabled: asked.length >= 2,
+  });
   const data = find.data;
   return (
     <div className="mt-6 max-w-4xl">
@@ -379,7 +387,11 @@ function FindForMe() {
           className="flex flex-wrap items-end gap-3"
           onSubmit={(event) => {
             event.preventDefault();
-            if (question.trim().length >= 2) find.mutate();
+            const q = question.trim();
+            if (q.length >= 2) {
+              setAsked(q);
+              find.mutate(q);
+            }
           }}
         >
           <label className="flex min-w-0 flex-1 basis-64 flex-col gap-1 text-lg font-semibold">
@@ -401,6 +413,22 @@ function FindForMe() {
           </button>
         </form>
         <Said error={find.error} />
+        {find.isPending && (quick.data?.rows.length ?? 0) > 0 && (
+          <section aria-label="Found at once" className="flex flex-col gap-2" aria-live="polite">
+            <p className="text-base text-muted">
+              Found at once; the AI is reading them and the mails now.
+            </p>
+            <ul className="flex flex-col gap-1">
+              {quick.data?.rows.slice(0, 5).map((hit) => (
+                <li key={hit.id}>
+                  <Link to={`/documents/${hit.id}`} className="text-lg font-semibold underline">
+                    {hit.title}
+                  </Link>
+                </li>
+              ))}
+            </ul>
+          </section>
+        )}
         {data !== undefined && (
           <div className="flex flex-col gap-4" aria-live="polite">
             <p className="text-base text-muted">
@@ -468,4 +496,13 @@ function FindForMe() {
       </Card>
     </div>
   );
+}
+
+/** The longer words of a question, joined so that any of them finds a paper. */
+function anyOf(question: string): string {
+  const words = question
+    .toLowerCase()
+    .split(/[^\p{L}\p{N}]+/u)
+    .filter((w) => w.length >= 4);
+  return words.length === 0 ? question : [...new Set(words)].slice(0, 8).join(' or ');
 }

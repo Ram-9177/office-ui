@@ -34,6 +34,8 @@ const PREVIEW: Preview = {
   kind: 'tagged',
   sinceVersion: null,
   versions: 2,
+  outside: ['To the Registrar'],
+  openChanges: 0,
   summaries: [
     { version: 2, summary: 'Asks the Registrar to renew the lease for five years.', tag },
   ],
@@ -54,19 +56,53 @@ let editing: {
   since: string;
   mine: boolean;
 }[];
+let notes: { name: string; role: string | null; note: string; at: string; mine: boolean }[];
+let others: {
+  name: string;
+  role: string | null;
+  paragraph: number | null;
+  mode: string;
+  since: string;
+}[];
+let openChanges = 0;
 const paper = (call: Call): Answer | undefined => {
   if (call.method === 'GET' && call.url === `/documents/${CARD.id}`)
     return { status: 200, data: CARD };
   if (call.method === 'GET' && call.url === `/documents/${CARD.id}/preview`)
-    return { status: 200, data: PREVIEW };
+    return { status: 200, data: { ...PREVIEW, openChanges } };
   if (call.method === 'GET' && call.url === `/documents/${CARD.id}/editing`)
-    return { status: 200, data: { rows: editing } };
+    return { status: 200, data: { rows: editing, notes } };
+  if (call.method === 'POST' && call.url === `/documents/${CARD.id}/here`)
+    return { status: 200, data: { others } };
+  if (call.method === 'POST' && call.url === `/documents/${CARD.id}/accept-changes`)
+    return { status: 201, data: { version: 3, accepted: openChanges } };
+  if (call.method === 'GET' && call.url === `/documents/${CARD.id}/mails`)
+    return {
+      status: 200,
+      data: {
+        rows: [
+          {
+            to: 'dean@made-up.example',
+            receiver: 'The Dean',
+            subject: 'Lease',
+            letterhead: null,
+            format: 'pdf',
+            sent: false,
+            message: 'The mail flow answered 500.',
+            register: null,
+            by: 'Babu',
+            role: 'Office staff',
+            at: '2026-11-11T04:00:00.000Z',
+          },
+        ],
+      },
+    };
   if (call.method === 'POST' && call.url === `/documents/${CARD.id}/close-edit`) {
     editing = [];
     return { status: 201, data: null };
   }
   if (call.method === 'POST' && call.url === `/documents/${CARD.id}/mail`)
-    return { status: 201, data: { register: 'OUT/2026-27/0007' } };
+    return { status: 201, data: { sent: true, register: 'OUT/2026-27/0007' } };
   return undefined;
 };
 
@@ -74,6 +110,9 @@ beforeEach(() => {
   session.signOut();
   calls = fakeApi(api, usual);
   editing = [];
+  notes = [];
+  others = [];
+  openChanges = 0;
 });
 
 atEachSize(() => {
@@ -153,7 +192,80 @@ atEachSize(() => {
         receiver: 'The Registrar',
         format: 'pdf',
         letterheadId: null,
+        requestKey: expect.stringMatching(/^[0-9a-f-]{36}$/) as unknown,
       });
+      // Every mail acted on is on the paper, a failed one too.
+      expect(
+        await within(form).findByText(/Not sent to dean@made-up.example by Babu/),
+      ).toBeTruthy();
+    });
+
+    it('says plainly when the flow did not send it', async () => {
+      office((call) =>
+        call.url === `/documents/${CARD.id}/mail`
+          ? {
+              status: 200,
+              data: { sent: false, code: 'FLOW_REFUSED', error: 'The mail flow answered 500.' },
+            }
+          : paper(call),
+      );
+      render(<App dev={false} />);
+      fireEvent.click(await screen.findByRole('button', { name: 'Send by mail' }));
+      const form = screen.getByRole('form', { name: 'Send by mail' });
+      fireEvent.change(within(form).getByLabelText(/^To/), {
+        target: { value: 'a@made-up.example' },
+      });
+      fireEvent.change(within(form).getByLabelText(/for the register/), { target: { value: 'A' } });
+      fireEvent.click(within(form).getByRole('button', { name: 'Send' }));
+      expect(await within(form).findByRole('alert')).toBeTruthy();
+      expect(within(form).getByRole('alert').textContent).toContain('It is kept below as tried.');
+    });
+
+    it('open suggestions do not go out, and accepting them is one click with the count seen', async () => {
+      openChanges = 2;
+      office(paper);
+      render(<App dev={false} />);
+      expect(await screen.findByText('2 suggestions not accepted yet.')).toBeTruthy();
+      fireEvent.click(screen.getByRole('button', { name: 'Accept all 2' }));
+      await settle();
+      expect(calls.find((c) => c.url.endsWith('/accept-changes'))?.body).toEqual({ seen: 2 });
+    });
+
+    it('shows who else is on the paper and on which paragraph, with their role', async () => {
+      others = [
+        {
+          name: 'Anand',
+          role: 'Records owner',
+          paragraph: 0,
+          mode: 'editing',
+          since: '2026-11-11T04:30:00.000Z',
+        },
+      ];
+      office(paper);
+      render(<App dev={false} />);
+      const strip = await screen.findByRole('list', { name: 'Here now' });
+      expect(within(strip).getByText('Anand')).toBeTruthy();
+      expect(within(strip).getByText(/changing paragraph 1/)).toBeTruthy();
+      const sheet = await screen.findByRole('article', { name: 'The paper inside the office' });
+      expect(within(sheet).getByTitle('Anand (Records owner) is changing this')).toBeTruthy();
+      expect(calls.some((c) => c.url === `/documents/${CARD.id}/here`)).toBe(true);
+    });
+
+    it('the next person reads who was on it before, and their closing note', async () => {
+      notes = [
+        {
+          name: 'Anand',
+          role: 'Records owner',
+          note: 'Rent line agreed with Accounts.',
+          at: '2026-11-11T05:00:00.000Z',
+          mine: false,
+        },
+      ];
+      office(paper);
+      render(<App dev={false} />);
+      const before = await screen.findByLabelText('Before you');
+      expect(before.textContent).toContain('Anand (Records owner)');
+      expect(before.textContent).toContain('Rent line agreed with Accounts.');
     });
 
     it('says the server’s words when mail is not connected', async () => {

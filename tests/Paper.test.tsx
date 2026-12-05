@@ -354,6 +354,30 @@ atEachSize((size) => {
         screen.getByRole('link', { name: 'Collector survey notice' }).getAttribute('href'),
       ).toBe('/documents/d1');
       expect(screen.getByText('No paper changed in the last two days.')).toBeTruthy();
+      expect(screen.queryByRole('region', { name: 'Left open by you' })).toBeNull();
+    });
+
+    it('reminds the person of a paper they left open without a closing note', async () => {
+      office((call) =>
+        call.url === '/today'
+          ? {
+              status: 200,
+              data: {
+                ...TODAY,
+                leftOpen: [
+                  { id: 'd9', title: 'Lease renewal', openedAt: '2026-11-10T09:00:00.000Z' },
+                ],
+              },
+            }
+          : undefined,
+      );
+      at('/');
+      session.signIn('pass-of-babu');
+      render(<App dev={false} />);
+      const left = await screen.findByRole('region', { name: 'Left open by you' });
+      expect(within(left).getByRole('link', { name: 'Lease renewal' }).getAttribute('href')).toBe(
+        '/documents/d9',
+      );
     });
   });
 });
