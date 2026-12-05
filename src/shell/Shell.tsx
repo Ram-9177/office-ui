@@ -1,6 +1,6 @@
-import { ChevronDown, CloudOff, Ellipsis, Monitor, Moon, Sun, X } from 'lucide-react';
+import { ChevronDown, CloudOff, Ellipsis, Monitor, Moon, Search, Sun, X } from 'lucide-react';
 import { useEffect, useRef, useState, type ReactNode } from 'react';
-import { Link, NavLink, useLocation } from 'react-router';
+import { Link, NavLink, useLocation, useNavigate } from 'react-router';
 import type { Me } from '../api';
 import { menuFor, scopeOf, type MenuItem } from '../menu';
 import { session, useSession } from '../session';
@@ -147,6 +147,8 @@ export function Shell(props: {
             {me.time.stands && ' · the clock stands (test bench)'}
           </p>
 
+          {(role?.permissions ?? []).includes('office.search.use') && <TopSearch />}
+
           <div className="relative" ref={box}>
             <button
               type="button"
@@ -252,5 +254,45 @@ export function Shell(props: {
         </main>
       </div>
     </div>
+  );
+}
+
+/**
+ * One box on every screen (Batch 17): a paper by its name, its words, its summary or its matter, every
+ * version, and the mails. On a phone it is a button that opens the search screen.
+ */
+function TopSearch() {
+  const navigate = useNavigate();
+  const [typed, setTyped] = useState('');
+  return (
+    <>
+      <Link
+        to="/search"
+        aria-label="Find a paper or a mail"
+        className="grid size-11 place-items-center rounded-xl text-muted hover:bg-hover md:hidden"
+      >
+        <Search className="size-5" aria-hidden="true" />
+      </Link>
+      <form
+        role="search"
+        className="hidden w-full max-w-sm items-center gap-2 rounded-xl border border-line bg-paper px-3 md:flex"
+        onSubmit={(event) => {
+          event.preventDefault();
+          if (typed.trim().length >= 2)
+            void navigate(`/search?q=${encodeURIComponent(typed.trim())}`);
+        }}
+      >
+        <Search className="size-4 shrink-0 text-muted" aria-hidden="true" />
+        <label className="min-w-0 flex-1">
+          <span className="sr-only">Find a paper or a mail</span>
+          <input
+            value={typed}
+            onChange={(event) => setTyped(event.target.value)}
+            placeholder="Find a paper or a mail"
+            className="min-h-10 w-full bg-transparent text-base outline-none"
+          />
+        </label>
+      </form>
+    </>
   );
 }

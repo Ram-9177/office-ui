@@ -45,6 +45,21 @@
   --text-2xl: 1.25rem;
   --text-3xl: 1.5rem;
   --text-4xl: 1.75rem;
+  /*
+   * The ledger (Batch 17): how a paper is read inside the office. Ruled green paper, a white sheet on it,
+   * blue-black pen, graphite for who did what, the violet of the stamp pad, the red margin rule. Only the
+   * reading screens use it; the working screens keep the Desk's look. A paper stays a paper by night.
+   */
+  --color-ledger: #e6efe0;
+  --color-sheet: #fafcf6;
+  --color-pen: #17223d;
+  --color-pencil: #555b52;
+  --color-stamp: #5a2b88;
+  --color-stamp-tint: #ebddf7;
+  --color-rule: #a3352a;
+  --color-ruled: #c9d4c2;
+  --font-ledger: Georgia, 'Bookman Old Style', 'Times New Roman', serif;
+  --font-stamp: 'Arial Narrow', 'Roboto Condensed', 'Helvetica Neue', Arial, sans-serif;
   /* The Desk's corners: 10 px for controls, 14 px for cards. */
   --radius-xl: 10px;
   --radius-2xl: 14px;

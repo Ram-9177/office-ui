@@ -132,7 +132,7 @@ export function BusinessScreen({ me }: { me: Me }) {
   return (
     <>
       <p className="text-lg">
-        <Link to="/" className="font-semibold underline">
+        <Link to="/businesses" className="font-semibold underline">
           Businesses
         </Link>
       </p>

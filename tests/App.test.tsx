@@ -51,7 +51,9 @@ describe('the dev page exists only in development', () => {
     expect(window.location.pathname).toBe('/dev');
     fireEvent.click(await screen.findByRole('button', { name: 'Babu' }));
 
-    expect(await screen.findByRole('heading', { name: 'Businesses' })).toBeTruthy();
+    expect(
+      await screen.findByRole('heading', { name: /^Good (morning|afternoon|evening)$/ }),
+    ).toBeTruthy();
     expect(calls.find((call) => call.url === '/me')?.pass).toBe('pass-of-babu');
   });
 });
@@ -135,6 +137,7 @@ atEachSize(() => {
   describe('the Businesses a person sees', () => {
     it('each with its short code and its name; a limited one a keeper cannot enter is not a link', async () => {
       session.signIn('pass-of-farah');
+      at('/businesses');
       render(<App dev={false} />);
 
       expect(await screen.findByText('Sunrise University')).toBeTruthy();
@@ -155,6 +158,7 @@ atEachSize(() => {
         call.url === '/businesses' ? no(403, 'NOT_ALLOWED', 'You are not allowed.') : usual(call),
       );
       session.signIn('pass-of-babu');
+      at('/businesses');
       render(<App dev={false} />);
 
       expect(await screen.findByText('The Businesses could not be loaded.')).toBeTruthy();
@@ -167,6 +171,7 @@ atEachSize(() => {
           : usual(call),
       );
       session.signIn('pass-of-babu');
+      at('/businesses');
       render(<App dev={false} />);
 
       expect(await screen.findByText('No Business is open to you yet.')).toBeTruthy();

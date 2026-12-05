@@ -128,7 +128,7 @@ atEachSize(() => {
       );
       render(<App dev={false} />);
 
-      fireEvent.click(await screen.findByRole('button', { name: 'Look in the shared account' }));
+      fireEvent.click(await screen.findByRole('button', { name: 'Look in the Microsoft account' }));
 
       expect(
         await screen.findByText('Found: 2 new in the Inbox; 1 new version of working papers.'),
@@ -205,7 +205,7 @@ atEachSize(() => {
       expect(within(withdrawn as HTMLElement).queryByText('Withdraw this stamped copy')).toBeNull();
       // With a final in hand, the next stamp asks how big the change is.
       expect(screen.getByText('How big is the change?')).toBeTruthy();
-      expect(screen.getByText(/saved in Word on the shared account/)).toBeTruthy();
+      expect(screen.getByText(/saved in Word, by nobody the app knows/)).toBeTruthy();
     });
 
     it('the Chairman looks: no stamp to press, no version to save, no draft to delete', async () => {

@@ -1,3 +1,4 @@
+import { TodayScreen } from './screens/Today';
 import { ConnectionsScreen } from './screens/Connections';
 import { SetupScreen } from './screens/Setup';
 import { QueryClient, QueryClientProvider, useQuery } from '@tanstack/react-query';
@@ -100,6 +101,7 @@ function Signed({ dev, menu }: { dev: boolean; menu: readonly MenuItem[] }) {
     >
       <Routes>
         <Route index element={<Home me={me.data} menu={menu} />} />
+        <Route path="/businesses" element={<BusinessesScreen />} />
         <Route path="/businesses/:id" element={<BusinessScreen me={me.data} />} />
         <Route path="/matters/:id" element={<MatterScreen me={me.data} />} />
         <Route path="/documents/:id" element={<DocumentScreen me={me.data} />} />
@@ -142,6 +144,8 @@ function Signed({ dev, menu }: { dev: boolean; menu: readonly MenuItem[] }) {
 function Home({ me, menu }: { me: Me; menu: readonly MenuItem[] }) {
   const role = useRole(me);
   const permissions = role?.permissions ?? [];
+  // The morning page first, for everyone who reads the office's papers (Batch 17).
+  if (permissions.includes('office.document.view')) return <TodayScreen me={me} />;
   if (permissions.includes('office.business.view')) return <BusinessesScreen />;
   const first = menuFor(menu, permissions).find((item) => item.to !== '/');
   if (first === undefined) {

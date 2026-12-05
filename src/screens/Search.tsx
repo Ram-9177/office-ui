@@ -1,9 +1,9 @@
 import { useMutation, useQuery } from '@tanstack/react-query';
 import { Sparkles } from 'lucide-react';
-import { useState, type ReactNode } from 'react';
+import { useEffect, useState, type ReactNode } from 'react';
 import { Link, useSearchParams } from 'react-router';
 import { askOffice, fetchSearch, noSignal, sentenceOf, type Me } from '../api';
-import { officeDay } from '../time';
+import { officeDay, officeTime } from '../time';
 import { roomWords, StateMark } from '../ui/marks';
 import { useCan } from '../ui/role';
 import { Empty, Failed, Loading, NoSignal } from '../ui/states';
@@ -31,32 +31,49 @@ export function SearchScreen({ me }: { me: Me }) {
   const [params, setParams] = useSearchParams();
   const q = (params.get('q') ?? '').trim();
   const page = Math.max(1, Number(params.get('page') ?? '1') || 1);
+  const exact = params.get('exact') === 'true';
+  const mailPage = Math.max(1, Number(params.get('mailPage') ?? '1') || 1);
   const [typed, setTyped] = useState(q);
+  const [exactTyped, setExactTyped] = useState(exact);
+  // The box at the top of every screen leads here with what was typed in it.
+  useEffect(() => setTyped(q), [q]);
   const [question, setQuestion] = useState('');
   const ask = useMutation({
     mutationFn: () => askOffice(question.trim()),
   });
   const found = useQuery({
-    queryKey: ['search', q, page],
-    queryFn: () => fetchSearch(q, page),
+    queryKey: ['search', q, page, exact, mailPage],
+    queryFn: () => fetchSearch(q, page, { exact, mailPage }),
     enabled: q.length >= 2,
   });
   const pages = Math.max(1, Math.ceil((found.data?.total ?? 0) / 20));
-  const goTo = (next: number) => setParams({ q, page: String(next) });
+  const kept = (more: Record<string, string>) => ({
+    q,
+    ...(exact ? { exact: 'true' } : {}),
+    ...more,
+  });
+  const goTo = (next: number) => setParams(kept({ page: String(next) }));
+  const goToMail = (next: number) =>
+    setParams(kept({ page: String(page), mailPage: String(next) }));
 
   return (
     <>
       <h1 className="text-4xl font-bold">Search</h1>
       <p className="mt-2 max-w-2xl text-lg text-muted">
-        Looks in the titles, the tags and the words inside Word, Excel, PowerPoint and text files,
-        and in the registers. Put a phrase in “quotes” to find it exactly.
+        Looks in the names, the tags, the summaries and the words of every version of every paper,
+        in the registers and in the mails. Tick “Exact words only” to find the words letter for
+        letter.
       </p>
       <form
         role="search"
         className="mt-5 flex flex-wrap items-end gap-3"
         onSubmit={(event) => {
           event.preventDefault();
-          setParams(typed.trim() === '' ? {} : { q: typed.trim() });
+          setParams(
+            typed.trim() === ''
+              ? {}
+              : { q: typed.trim(), ...(exactTyped ? { exact: 'true' } : {}) },
+          );
         }}
       >
         <label className="flex min-w-0 flex-1 basis-64 flex-col gap-1 text-lg font-semibold">
@@ -67,6 +84,15 @@ export function SearchScreen({ me }: { me: Me }) {
             value={typed}
             onChange={(event) => setTyped(event.target.value)}
           />
+        </label>
+        <label className="flex min-h-11 items-center gap-2 text-lg">
+          <input
+            type="checkbox"
+            className="size-6"
+            checked={exactTyped}
+            onChange={(event) => setExactTyped(event.target.checked)}
+          />
+          Exact words only
         </label>
         <button type="submit" className={strong} disabled={typed.trim().length < 2}>
           Search
@@ -175,8 +201,33 @@ export function SearchScreen({ me }: { me: Me }) {
                   {' · changed '}
                   {officeDay(hit.updatedAt.slice(0, 10))}
                 </p>
+                {hit.summary !== undefined && hit.summary !== null && (
+                  <p className="mt-2 text-lg">{hit.summary}</p>
+                )}
                 {hit.snippet !== null && (
                   <p className="mt-2 text-lg break-words">… {marked(hit.snippet)} …</p>
+                )}
+                {hit.versions !== undefined && hit.versions.length > 0 && (
+                  <details className="mt-2">
+                    <summary className="min-h-11 cursor-pointer text-lg font-semibold">
+                      Found in {hit.versions.length} version{hit.versions.length === 1 ? '' : 's'}
+                    </summary>
+                    <ul className="mt-1 flex flex-col gap-2">
+                      {hit.versions.map((version) => (
+                        <li key={version.n} className="rounded-xl bg-paper px-4 py-2 text-base">
+                          <b>Version {version.n}</b> · {officeTime(version.savedAt)}
+                          {version.by !== null && ` · ${version.by}`}
+                          {version.role !== null && ` · ${version.role}`}
+                          {version.summary !== null && (
+                            <span className="block">{version.summary}</span>
+                          )}
+                          {version.snippet !== null && (
+                            <span className="block break-words">… {marked(version.snippet)} …</span>
+                          )}
+                        </li>
+                      ))}
+                    </ul>
+                  </details>
                 )}
               </li>
             ))}
@@ -272,6 +323,32 @@ export function SearchScreen({ me }: { me: Me }) {
                   </li>
                 ))}
               </ul>
+              {found.data.mail.total >
+                (found.data.mail.pageSize ?? found.data.mail.rows.length) && (
+                <p className="mt-4 flex flex-wrap items-center gap-3 text-lg">
+                  <button
+                    type="button"
+                    className={plain}
+                    disabled={mailPage <= 1}
+                    onClick={() => goToMail(mailPage - 1)}
+                  >
+                    Earlier mails
+                  </button>
+                  Mails page {mailPage} of{' '}
+                  {Math.ceil(found.data.mail.total / (found.data.mail.pageSize ?? 10))}
+                  <button
+                    type="button"
+                    className={plain}
+                    disabled={
+                      mailPage >=
+                      Math.ceil(found.data.mail.total / (found.data.mail.pageSize ?? 10))
+                    }
+                    onClick={() => goToMail(mailPage + 1)}
+                  >
+                    More mails
+                  </button>
+                </p>
+              )}
             </section>
           )}
         </>

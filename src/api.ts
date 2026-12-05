@@ -265,6 +265,10 @@ export interface Version {
   savedAt: string;
   savedBy: { id: string; name: string | null } | null;
   note: string | null;
+  /** Batch 17: how it came, the role it was saved as, the Microsoft account Word used. */
+  how?: string | null;
+  role?: string | null;
+  wordAccount?: string | null;
 }
 export interface PrintRecord {
   id: string;
@@ -481,14 +485,141 @@ export interface SearchHit {
   /** Where the words were found inside the file. The matching words stand between ⟦ and ⟧. */
   snippet: string | null;
   updatedAt: string;
+  /** What the paper says, in a few sentences (Batch 17). */
+  summary?: string | null;
+  /** Every version whose words matched, newest first (Batch 17). */
+  versions?: {
+    n: number;
+    savedAt: string;
+    by: string | null;
+    role: string | null;
+    summary: string | null;
+    snippet: string | null;
+  }[];
 }
 export interface SearchResults extends Page<SearchHit> {
   q: string;
   register: { total: number; rows: RegisterLine[] };
-  mail?: { total: number; rows: MailMessageRecord[] };
+  mail?: { total: number; page?: number; pageSize?: number; rows: MailMessageRecord[] };
 }
-export const fetchSearch = async (q: string, page: number) =>
-  (await api.get<SearchResults>('/search', { params: { q, page, pageSize: 20 } })).data;
+export const fetchSearch = async (
+  q: string,
+  page: number,
+  options: { exact?: boolean; mailPage?: number } = {},
+) =>
+  (
+    await api.get<SearchResults>('/search', {
+      params: {
+        q,
+        page,
+        pageSize: 20,
+        ...(options.exact === true ? { exact: 'true' } : {}),
+        ...(options.mailPage === undefined || options.mailPage <= 1
+          ? {}
+          : { mailPage: options.mailPage }),
+      },
+    })
+  ).data;
+
+// Batch 17: each paper's own history, the preview with tags, the morning page.
+export interface FileHistoryLine {
+  at: string;
+  who: { id: string; name: string } | null;
+  role: { key: string; label: string } | null;
+  what: string;
+  wordAccount: string | null;
+  note: string | null;
+}
+export const fetchFileHistory = async (id: string, page = 1) =>
+  (
+    await api.get<Page<FileHistoryLine>>(`/documents/${id}/history`, {
+      params: { page, pageSize: 50 },
+    })
+  ).data;
+
+export interface Tag {
+  name: string | null;
+  role: string | null;
+  roleLabel: string | null;
+  at: string;
+  how: string | null;
+  wordAccount: string | null;
+  version: number;
+}
+export interface PreviewParagraph {
+  index: number | null;
+  text: string;
+  status: 'same' | 'added' | 'changed' | 'removed';
+  runs: { text: string; change: 'same' | 'added' | 'removed' }[];
+  by: Tag;
+}
+export interface Preview {
+  kind: 'tagged' | 'exact_only' | 'none';
+  sinceVersion: number | null;
+  versions: number;
+  paragraphs: PreviewParagraph[];
+}
+export const fetchPreview = async (id: string) =>
+  (await api.get<Preview>(`/documents/${id}/preview`)).data;
+
+/** The paper as it prints, as a PDF the screen shows: an address of bytes held in this tab only. */
+export async function fetchExactLook(id: string): Promise<string> {
+  const response = await api.get<Blob>(`/documents/${id}/pdf`, { responseType: 'blob' });
+  return URL.createObjectURL(new Blob([response.data], { type: 'application/pdf' }));
+}
+
+export const changeParagraph = async (
+  id: string,
+  body: {
+    op: 'replace' | 'add' | 'remove';
+    index: number;
+    expected: string;
+    text?: string;
+    viaAi?: boolean;
+  },
+) => (await api.post<{ version: number }>(`/documents/${id}/paragraphs`, body)).data;
+
+export const askAiToRewrite = async (id: string, passage: string, ask: string) =>
+  (await api.post<{ suggestion: string }>(`/documents/${id}/ai-rewrite`, { passage, ask })).data;
+
+export interface Today {
+  at: string;
+  fallsDue: {
+    id: string;
+    number: string;
+    party: string;
+    subject: string;
+    due: string;
+    direction: string;
+    daysLeft: number;
+  }[];
+  cameIn: {
+    id: string;
+    title: string;
+    party: string | null;
+    at: string;
+    by: string | null;
+    business: string;
+  }[];
+  changed: {
+    id: string;
+    title: string;
+    final: string | null;
+    at: string;
+    by: string | null;
+    role: string | null;
+    how: string | null;
+  }[];
+  wentOut: {
+    id: string;
+    number: string;
+    party: string;
+    subject: string;
+    at: string;
+    by: string | null;
+  }[];
+}
+export const fetchToday = async () => (await api.get<Today>('/today')).data;
 
 // Batch 9: mail integration.
 export interface MailboxRecord {

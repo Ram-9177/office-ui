@@ -150,8 +150,8 @@ export function InboxScreen({ me }: { me: Me }) {
           </Card>
           <Card title="Saved from Word or Excel?">
             <p className="text-base text-muted">
-              A file saved straight into the shared Microsoft account shows here after a look or
-              background sync tick.
+              A file saved straight into the office's Microsoft account shows here within a minute.
+              The app looks by itself; press below to look now.
             </p>
             <div className="flex flex-wrap gap-3">
               <button
@@ -161,7 +161,7 @@ export function InboxScreen({ me }: { me: Me }) {
                 onClick={() => look.mutate()}
               >
                 <RefreshCw className="size-6" aria-hidden="true" />
-                Look in the shared account
+                Look in the Microsoft account
               </button>
               <button
                 type="button"
@@ -169,7 +169,7 @@ export function InboxScreen({ me }: { me: Me }) {
                 disabled={sync.isPending || look.isPending}
                 onClick={() => sync.mutate()}
               >
-                Run sync tick
+                Bring in Word saves now
               </button>
             </div>
             {syncStatus.data !== undefined && syncStatus.data.rooms.length > 0 && (

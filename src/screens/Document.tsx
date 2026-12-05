@@ -33,6 +33,7 @@ import { ResearchCheckMark, RevisionMark, revisionWords, roomWords, StateMark } 
 import { useCan, useLists } from '../ui/role';
 import { Failed, Loading, NoSignal } from '../ui/states';
 import { Line } from './Register';
+import { PaperDesk } from './Paper';
 import { Card, field, plain, Said, sizeWords, stampButton, strong } from '../ui/words';
 
 /**
@@ -121,7 +122,17 @@ export function DocumentScreen({ me }: { me: Me }) {
           </p>
         ))}
 
-      <div className="mt-6 grid gap-5 xl:grid-cols-2">
+      <PaperDesk
+        paper={paper}
+        canEdit={can('office.document.edit')}
+        onChanged={() => {
+          again();
+          void client.invalidateQueries({ queryKey: ['file-history', paper.id] });
+        }}
+      />
+
+      <h2 className="mt-10 text-2xl">Work on this paper</h2>
+      <div className="mt-4 grid gap-5 xl:grid-cols-2">
         <Card title={working ? 'The working file' : 'The file'}>
           <p className="text-base text-muted">
             {working
@@ -188,8 +199,14 @@ export function DocumentScreen({ me }: { me: Me }) {
               <span className="min-w-0 flex-1 basis-56 text-lg">
                 {officeTime(version.savedAt)} ·{' '}
                 {version.savedBy === null
-                  ? 'saved in Word on the shared account'
+                  ? `saved in Word${version.wordAccount ? ` by ${version.wordAccount}` : ''}, by nobody the app knows`
                   : (version.savedBy.name ?? 'someone')}
+                {version.savedBy !== null && version.role !== undefined && (
+                  <span className="text-muted"> · {version.role ?? 'role not chosen'}</span>
+                )}
+                {version.how === 'word' && version.wordAccount && version.savedBy !== null && (
+                  <span className="text-muted"> · in Word by {version.wordAccount}</span>
+                )}
                 {version.note !== null && <span className="text-muted"> · {version.note}</span>}
                 <span className="text-muted"> · {sizeWords(version.size)}</span>
               </span>
@@ -198,7 +215,7 @@ export function DocumentScreen({ me }: { me: Me }) {
                 className={plain}
                 onClick={() => void savePaper(paper.id, paper.fileName, version.n)}
               >
-                Save v{version.n}
+                Download v{version.n}
               </button>
             </li>
           ))}
