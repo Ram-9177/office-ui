@@ -52,14 +52,15 @@ export function Shell(props: {
   return (
     <div className="min-h-dvh bg-paper text-ink md:grid md:grid-cols-[19rem_minmax(0,1fr)]">
       {/* From a tablet up the rail stays in place and scrolls inside itself: a long menu never makes the page scroll. */}
-      <aside className="flex flex-col gap-5 border-b-4 border-dusk bg-night p-4 text-card md:sticky md:top-0 md:h-dvh md:self-start md:overflow-y-auto md:border-r-4 md:border-b-0 md:p-6">
+      <aside className="flex flex-col gap-5 border-b-4 border-edge bg-night p-4 text-card md:sticky md:top-0 md:h-dvh md:self-start md:overflow-y-auto md:border-r-4 md:border-b-0 md:p-6">
         <div>
           <div className="flex items-center gap-3">
             {/* The seal: a picture only, the words beside it say what it is. */}
-            <img src="/seal.svg" alt="" className="h-12 w-12 rounded-xl" />
-            <p className="font-display text-2xl leading-tight">Chairman&rsquo;s Office</p>
+            <img src="/seal.svg" alt="" className="h-11 w-11 rounded-xl bg-card p-1" />
+            <p className="text-base font-semibold tracking-widest text-dusk uppercase">ONE Desk</p>
           </div>
-          <p className="mt-2 text-base text-dusk">
+          <p className="mt-2 font-display text-3xl font-extrabold">Chairman&rsquo;s Office</p>
+          <p className="mt-1 text-base text-dusk">
             <time dateTime={now.toISOString()}>{officeTime(now)}</time>
             {me.time.stands && ' · the clock stands (test bench)'}
           </p>

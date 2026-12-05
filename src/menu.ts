@@ -40,7 +40,7 @@ export const MENU: readonly MenuItem[] = [
   },
   {
     label: 'People and roles',
-    to: '/admin/roles',
+    to: '/admin/people',
     permission: 'office.role.view',
     icon: UsersRound,
   },

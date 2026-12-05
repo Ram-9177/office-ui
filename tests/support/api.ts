@@ -151,6 +151,7 @@ export const FARAH = who(8, 'Ms Farah', [
     'office.ai.view',
     'office.ai.manage',
     'office.login.manage',
+    'office.person.manage',
   ]),
 ]);
 export const IYER = who(7, 'Dr Iyer', [

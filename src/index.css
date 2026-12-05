@@ -1,38 +1,41 @@
 @import 'tailwindcss';
 
 /*
- * The office's colours and type, in one place. The look is the plan's own: a ledger. The page is the
- * pale green of ledger paper, a card is a sheet laid on it, and text is ink. Working drafts are pencil
- * (the muted tone); what is stamped Final is ink, and the stamp itself is the one purple on the page.
- * A colour never says a thing alone: the words beside it say draft, final, superseded or withdrawn.
+ * The office's colours and type, in one place. Since 5 December they follow the ONE Desk UI kit, the
+ * same look as Kitchen (Sri's ruling): navy frames the work, white cards sit on a light grey-blue page,
+ * green means done, orange is an edge and a mark only, never text. The Final stamp is the desk's deep
+ * blue, so it reads at 4.5 : 1. A colour never says a thing alone: the words say Draft, Final, Withdrawn.
  *
  * No font is fetched from another site: this app holds the office's papers, and tells nobody outside
  * who opened it. The faces are the ones already on the PC.
  */
 @theme {
-  --color-paper: #e6efe0;
-  --color-card: #fafcf6;
-  --color-ink: #17223d;
-  --color-muted: #4f564c;
-  --color-line: #cfdcc7;
-  --color-night: #17223d;
-  --color-dusk: #c9d6c2;
-  --color-green: #1b5e36;
-  --color-green-tint: #dcefe0;
-  --color-amber: #854a0e;
-  --color-amber-tint: #fbeed3;
-  --color-red: #a8322a;
-  --color-red-tint: #f9e3df;
+  --color-paper: #f3f5f9;
+  --color-card: #ffffff;
+  --color-ink: #18233a;
+  --color-muted: #5a6478;
+  --color-line: #e5e9f0;
+  --color-night: #14284d;
+  --color-dusk: #c9d3e6;
+  --color-green: #12693a;
+  --color-green-tint: #e2f4ea;
+  --color-amber: #92400e;
+  --color-amber-tint: #fff1db;
+  --color-red: #b4232a;
+  --color-red-tint: #fde8e8;
   --color-blue: #1e4b8f;
-  --color-blue-tint: #e3ebf7;
-  /* The stamp. It marks what is Final, and the button that makes it so. Nothing else is purple. */
-  --color-accent: #5a2b88;
-  --color-accent-tint: #efe6f7;
-  --font-sans: system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif;
-  --font-display: 'Iowan Old Style', 'Palatino Linotype', Palatino, 'Book Antiqua', Georgia, serif;
-  --font-mono: ui-monospace, 'Cascadia Mono', 'Segoe UI Mono', Consolas, monospace;
-  --radius-xl: 10px;
-  --radius-2xl: 14px;
+  --color-blue-tint: #e8eff9;
+  /* The kit's orange: an edge and a mark, never a large area and never text. */
+  --color-edge: #f29a1f;
+  /* The stamp. It marks what is Final, and the button that makes it so. */
+  --color-accent: #1e4b8f;
+  --color-accent-tint: #e8eff9;
+  --font-sans: 'Plus Jakarta Sans', system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif;
+  --font-display: 'Plus Jakarta Sans', system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif;
+  --font-mono: 'JetBrains Mono', ui-monospace, 'Cascadia Mono', Consolas, monospace;
+  /* The kit's corners: 14 px for buttons and fields, 20 px for cards. */
+  --radius-xl: 14px;
+  --radius-2xl: 20px;
 }
 
 @layer base {
@@ -45,7 +48,7 @@
   h1,
   h2 {
     font-family: var(--font-display);
-    font-weight: 700;
+    font-weight: 800;
     letter-spacing: -0.01em;
   }
 
@@ -70,8 +73,7 @@
     border-radius: 6px;
     padding: 0.15em 0.6em;
     color: var(--color-accent);
-    font-family: var(--font-display);
-    font-weight: 700;
+    font-weight: 800;
     letter-spacing: 0.04em;
     transform: rotate(-2deg);
     white-space: nowrap;
