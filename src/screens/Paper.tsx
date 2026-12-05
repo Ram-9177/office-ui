@@ -176,7 +176,7 @@ function InsideSheet({
         {paragraphs.map((each, i) => (
           <li
             key={i}
-            className="grid grid-cols-1 gap-1 px-4 sm:grid-cols-[9rem_minmax(0,1fr)] sm:gap-6 sm:pr-8 sm:pl-3"
+            className="group grid grid-cols-1 gap-1 px-4 sm:grid-cols-[9rem_minmax(0,1fr)] sm:gap-6 sm:pr-8 sm:pl-3"
             onContextMenu={open(each.index, 'ai')}
           >
             <span
@@ -230,7 +230,7 @@ function InsideSheet({
                 )}
               </p>
               {editable && each.index !== null && tool?.index !== each.index && (
-                <div className="mt-1 flex flex-wrap gap-x-4 gap-y-1 text-base">
+                <div className="mt-1 flex flex-wrap gap-x-4 gap-y-1 text-base lg:opacity-0 lg:group-focus-within:opacity-100 lg:group-hover:opacity-100">
                   <button
                     type="button"
                     className="min-h-11 underline"
@@ -271,7 +271,7 @@ function InsideSheet({
           </li>
         ))}
       </ol>
-      <p className="mt-6 border-t border-ruled px-4 pt-3 text-base text-pencil">
+      <p className="relative z-10 mt-6 border-t border-ruled bg-sheet px-4 pt-3 text-base text-pencil">
         Tags show who brought each part in, as which role and when. They stay inside the office.
         {editable && ' Right-click a paragraph to ask the AI.'}
       </p>

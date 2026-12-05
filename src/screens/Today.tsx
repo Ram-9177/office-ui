@@ -31,7 +31,7 @@ export function TodayScreen({ me }: { me: Me }) {
   const greeting = hour < 12 ? 'Good morning' : hour < 17 ? 'Good afternoon' : 'Good evening';
 
   return (
-    <div className="-mx-4 -my-5 bg-ledger px-4 py-6 text-pen md:-mx-14 md:-my-8 md:px-14 md:py-10">
+    <div className="-mx-4 -my-5 min-h-[calc(100dvh-3.5rem)] bg-ledger px-4 pt-6 pb-24 text-pen md:-mx-14 md:-my-8 md:px-14 md:py-10">
       <h1 className="font-ledger text-4xl font-bold">{greeting}</h1>
       {can('office.search.use') && (
         <form
