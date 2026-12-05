@@ -1,41 +1,77 @@
 @import 'tailwindcss';
 
+/* The Desk's night theme is chosen by data-theme on <html>, not by the operating system. */
+@custom-variant dark (&:where([data-theme='dark'], [data-theme='dark'] *));
+
 /*
- * The office's colours and type, in one place. Since 5 December they follow the ONE Desk UI kit, the
- * same look as Kitchen (Sri's ruling): navy frames the work, white cards sit on a light grey-blue page,
- * green means done, orange is an edge and a mark only, never text. The Final stamp is the desk's deep
- * blue, so it reads at 4.5 : 1. A colour never says a thing alone: the words say Draft, Final, Withdrawn.
+ * The office's colours and type, in one place. Since 5 December they follow ONE Desk as it runs on
+ * desk.smru.edu.in (Sri's ruling): a light grey page with white cards and a slim white rail by day, the
+ * same in deep slate by night, blue for what you can press, the Desk's soft tints for states. The theme
+ * is light from 7 am to 7 pm and dark after, unless the person picks one (index.html sets it before the
+ * first paint). A colour never says a thing alone: the words say Draft, Final, Withdrawn.
  *
  * No font is fetched from another site: this app holds the office's papers, and tells nobody outside
- * who opened it. The faces are the ones already on the PC.
+ * who opened it. Inter is used where the PC has it, else the system face.
  */
 @theme {
-  --color-paper: #f3f5f9;
+  --color-paper: #f5f6f8;
   --color-card: #ffffff;
-  --color-ink: #18233a;
-  --color-muted: #5a6478;
-  --color-line: #e5e9f0;
-  --color-night: #14284d;
-  --color-dusk: #c9d3e6;
-  --color-green: #12693a;
-  --color-green-tint: #e2f4ea;
-  --color-amber: #92400e;
-  --color-amber-tint: #fff1db;
-  --color-red: #b4232a;
-  --color-red-tint: #fde8e8;
-  --color-blue: #1e4b8f;
-  --color-blue-tint: #e8eff9;
-  /* The kit's orange: an edge and a mark, never a large area and never text. */
-  --color-edge: #f29a1f;
-  /* The stamp. It marks what is Final, and the button that makes it so. */
-  --color-accent: #1e4b8f;
-  --color-accent-tint: #e8eff9;
-  --font-sans: 'Plus Jakarta Sans', system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif;
-  --font-display: 'Plus Jakarta Sans', system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif;
+  --color-ink: #101828;
+  --color-muted: #5d6679;
+  --color-line: #e4e7ec;
+  --color-hover: #f2f4f7;
+  --color-night: #101828;
+  --color-dusk: #475467;
+  --color-green: #067647;
+  --color-green-tint: #ecfdf3;
+  --color-amber: #b54708;
+  --color-amber-tint: #fffaeb;
+  --color-red: #b42318;
+  --color-red-tint: #fef3f2;
+  --color-blue: #1d4ed8;
+  --color-blue-tint: #eef2ff;
+  --color-edge: #e4e7ec;
+  /* What you can press, and the Final stamp. */
+  --color-accent: #1d4ed8;
+  --color-accent-tint: #eef2ff;
+  --font-sans: Inter, system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif;
+  --font-display: Inter, system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif;
   --font-mono: 'JetBrains Mono', ui-monospace, 'Cascadia Mono', Consolas, monospace;
-  /* The kit's corners: 14 px for buttons and fields, 20 px for cards. */
-  --radius-xl: 14px;
-  --radius-2xl: 20px;
+  /* The Desk's type sizes: tighter than before, nothing under 12 px. */
+  --text-sm: 0.8125rem;
+  --text-base: 0.875rem;
+  --text-lg: 0.9375rem;
+  --text-xl: 1.0625rem;
+  --text-2xl: 1.25rem;
+  --text-3xl: 1.5rem;
+  --text-4xl: 1.75rem;
+  /* The Desk's corners: 10 px for controls, 14 px for cards. */
+  --radius-xl: 10px;
+  --radius-2xl: 14px;
+}
+
+/* The night theme: the same names, the Desk's dark values. */
+:root[data-theme='dark'] {
+  color-scheme: dark;
+  --color-paper: #0f131b;
+  --color-card: #171c26;
+  --color-ink: #e8ebf1;
+  --color-muted: #9aa3b2;
+  --color-line: #2a3140;
+  --color-hover: #1f2531;
+  --color-night: #2b3448;
+  --color-dusk: #aeb6c4;
+  --color-green: #4ade80;
+  --color-green-tint: #14291e;
+  --color-amber: #f5b453;
+  --color-amber-tint: #362a14;
+  --color-red: #ff8a80;
+  --color-red-tint: #3a1d1d;
+  --color-blue: #7ea5ff;
+  --color-blue-tint: #1c2742;
+  --color-edge: #2a3140;
+  --color-accent: #7ea5ff;
+  --color-accent-tint: #1c2742;
 }
 
 @layer base {
@@ -48,8 +84,8 @@
   h1,
   h2 {
     font-family: var(--font-display);
-    font-weight: 800;
-    letter-spacing: -0.01em;
+    font-weight: 700;
+    letter-spacing: -0.02em;
   }
 
   /*

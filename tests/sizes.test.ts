@@ -45,7 +45,7 @@ describe('browser walk of Batch 5 · nothing runs off the side at 768 wide', () 
     // At 768 wide, a select whose longest option is long ("Rice · batch RB-1102 · 5 kg · Block M · …")
     // pushed a 1fr column past the window: Batches and Cold chain ran 40 to 150 px off the side.
     const shell = readFileSync(path.resolve(__dirname, '../src/shell/Shell.tsx'), 'utf8');
-    expect(shell).toContain('md:grid-cols-[19rem_minmax(0,1fr)]');
-    expect(shell).not.toContain('md:grid-cols-[19rem_1fr]');
+    expect(shell).toMatch(/md:grid-cols-\[\w+_minmax\(0,1fr\)\]/);
+    expect(shell).not.toMatch(/md:grid-cols-\[\w+_1fr\]/);
   });
 });

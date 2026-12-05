@@ -75,7 +75,7 @@ export function DocumentScreen({ me }: { me: Me }) {
         </Link>
       </p>
       <div className="mt-2 flex flex-wrap items-center gap-x-5 gap-y-3">
-        <h1 className="font-display text-4xl font-bold">{paper.title}</h1>
+        <h1 className="text-4xl font-bold font-bold">{paper.title}</h1>
         <StateMark paper={paper} />
         <ResearchCheckMark checked={paper.checked} room={paper.room} />
       </div>
@@ -182,7 +182,7 @@ export function DocumentScreen({ me }: { me: Me }) {
           {paper.versions.map((version) => (
             <li
               key={version.n}
-              className="flex flex-wrap items-center gap-x-4 gap-y-2 rounded-xl border-2 border-line bg-card px-4 py-3"
+              className="flex flex-wrap items-center gap-x-4 gap-y-2 rounded-xl border border-line bg-card px-4 py-3"
             >
               <span className="font-mono text-lg font-bold">v{version.n}</span>
               <span className="min-w-0 flex-1 basis-56 text-lg">
@@ -327,7 +327,7 @@ function WhoChangedWhat({ paper }: { paper: PaperCard }) {
                   .map((p) => (
                     <li
                       key={p.index}
-                      className="rounded-xl border-2 border-line bg-paper p-4 text-base"
+                      className="rounded-xl border border-line bg-paper p-4 text-base"
                     >
                       {authorFilter === 'clean' ? (
                         <p>{p.acceptedText}</p>
@@ -408,7 +408,7 @@ function WhoChangedWhat({ paper }: { paper: PaperCard }) {
                 {compare.data.paragraphs.map((d) => (
                   <li
                     key={d.index}
-                    className="rounded-xl border-2 border-line bg-paper p-4 text-base"
+                    className="rounded-xl border border-line bg-paper p-4 text-base"
                   >
                     <p className="mb-1 text-sm font-bold uppercase tracking-wide text-muted">
                       Paragraph {d.index} · {d.kind}
@@ -549,7 +549,7 @@ function MarkFinal(props: { paper: PaperCard; hasFinal: boolean; onDone: () => v
               ).map(([key, label, says]) => (
                 <label
                   key={key}
-                  className={`flex min-h-14 cursor-pointer items-start gap-3 rounded-xl border-2 px-4 py-3 ${size === key ? 'border-ink bg-paper' : 'border-line'}`}
+                  className={`flex min-h-11 cursor-pointer items-start gap-3 rounded-xl border-2 px-4 py-3 ${size === key ? 'border-ink bg-paper' : 'border-line'}`}
                 >
                   <input
                     type="radio"
@@ -650,7 +650,7 @@ function RevisionLine(props: { me: Me; revision: Revision; title: string; onDone
     ((mine && can('office.revision.withdraw')) || can('office.revision.withdrawany'));
 
   return (
-    <li className="rounded-2xl border-2 border-line bg-card p-5">
+    <li className="rounded-2xl border border-line bg-card p-5">
       <div className="flex flex-wrap items-start gap-x-5 gap-y-3">
         <RevisionMark revision={revision} />
         <div className="min-w-0 flex-1 basis-64">
@@ -713,7 +713,7 @@ function RevisionLine(props: { me: Me; revision: Revision; title: string; onDone
       )}
       <Said error={copy.error} />
       {(prints.length > 0 || scans.length > 0) && (
-        <div className="mt-4 flex flex-col gap-3 rounded-xl border-2 border-line bg-paper p-4">
+        <div className="mt-4 flex flex-col gap-3 rounded-xl border border-line bg-paper p-4">
           {scans.length > 0 && (
             <div>
               <h3 className="text-lg font-bold">Signed and received scans</h3>
@@ -787,7 +787,7 @@ function RevisionLine(props: { me: Me; revision: Revision; title: string; onDone
       )}
       {mayWithdraw && revision.went.length === 0 && (
         <details className="mt-2">
-          <summary className="min-h-14 cursor-pointer py-3 text-lg font-semibold">
+          <summary className="min-h-11 cursor-pointer py-3 text-lg font-semibold">
             Withdraw this stamped copy
           </summary>
           <div className="flex flex-col gap-3">
@@ -854,7 +854,7 @@ function RecordWent(props: { me: Me; revision: Revision; onDone: () => void }) {
 
   return (
     <details className="mt-1">
-      <summary className="min-h-14 cursor-pointer py-3 text-lg font-semibold">
+      <summary className="min-h-11 cursor-pointer py-3 text-lg font-semibold">
         Record where Rev {revision.label} went
       </summary>
       <form
@@ -1073,7 +1073,7 @@ function DeleteDraft({ paper }: { paper: PaperCard }) {
   });
   return (
     <details className="mt-10 max-w-2xl">
-      <summary className="min-h-14 cursor-pointer py-3 text-lg font-semibold">
+      <summary className="min-h-11 cursor-pointer py-3 text-lg font-semibold">
         Delete this draft
       </summary>
       <div className="flex flex-col gap-3">

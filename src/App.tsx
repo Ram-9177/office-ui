@@ -61,7 +61,7 @@ function Signed({ dev, menu }: { dev: boolean; menu: readonly MenuItem[] }) {
       <button
         type="button"
         onClick={() => session.signOut()}
-        className="mx-auto block min-h-14 rounded-xl border-2 border-muted px-6 text-lg font-semibold hover:bg-card"
+        className="mx-auto block min-h-11 rounded-xl border border-line px-6 text-lg font-semibold hover:bg-card"
       >
         Pick another person
       </button>

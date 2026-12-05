@@ -40,7 +40,7 @@ function State(
   );
 }
 
-const big = 'min-h-14 rounded-xl px-6 text-lg font-semibold';
+const big = 'min-h-11 rounded-xl px-6 text-lg font-semibold';
 
 export const Loading = ({ what, page }: Whole & { what: string }) => (
   <State
@@ -67,7 +67,7 @@ export function Failed(props: Whole & { title?: string; hint?: string; onRetry?:
         <button
           type="button"
           onClick={props.onRetry}
-          className={`${big} bg-night text-card hover:bg-ink`}
+          className={`${big} bg-blue text-white hover:opacity-90`}
         >
           Try again
         </button>
@@ -89,7 +89,7 @@ export function NoSignal({ onRetry, page }: Whole & { onRetry?: () => void }) {
         <button
           type="button"
           onClick={onRetry}
-          className={`${big} bg-night text-card hover:bg-ink`}
+          className={`${big} bg-blue text-white hover:opacity-90`}
         >
           Try again
         </button>

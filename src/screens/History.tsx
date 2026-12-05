@@ -53,7 +53,7 @@ export function HistoryScreen() {
 
   return (
     <>
-      <h1 className="font-display text-4xl">History</h1>
+      <h1 className="text-4xl font-bold">History</h1>
       <p className="mt-2 max-w-2xl text-lg text-muted">
         Every act, newest first: who did it, in which role, and what changed. Nothing here can be
         edited or removed.
@@ -68,7 +68,7 @@ export function HistoryScreen() {
       {found.data?.rows.length === 0 && <Empty title="Nothing has been done yet." />}
       <ul className="mt-5 flex flex-col gap-3">
         {found.data?.rows.map((row) => (
-          <li key={row.id} className="rounded-2xl border-2 border-line bg-card px-5 py-3">
+          <li key={row.id} className="rounded-2xl border border-line bg-card px-5 py-3">
             <p className="text-lg">
               <span className="font-bold">{row.actor.name ?? 'Someone'}</span>{' '}
               <span className="text-muted">as {row.role}</span> · {ACTS[row.act] ?? row.act}

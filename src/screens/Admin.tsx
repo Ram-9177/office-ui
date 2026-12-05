@@ -45,7 +45,7 @@ export function KeepBusinesses() {
 
   return (
     <>
-      <h1 className="font-display text-4xl">Keep the list of Businesses</h1>
+      <h1 className="text-4xl font-bold">Keep the list of Businesses</h1>
       <p className="mt-2 max-w-2xl text-lg text-muted">
         One Business for each letterhead. A department or a one-time project is a Matter, not a
         Business. Close, never delete.
@@ -93,7 +93,7 @@ export function KeepBusinesses() {
                 ))}
               </select>
             </label>
-            <label className="flex min-h-14 items-center gap-3 text-lg">
+            <label className="flex min-h-11 items-center gap-3 text-lg">
               <input
                 type="checkbox"
                 className="size-6 shrink-0"
@@ -155,7 +155,7 @@ function KeptBusiness({ business, onDone }: { business: Business; onDone: () => 
   const reopen = useMutation({ mutationFn: () => reopenBusiness(business.id), onSuccess: onDone });
 
   return (
-    <li className="rounded-2xl border-2 border-line bg-card p-5">
+    <li className="rounded-2xl border border-line bg-card p-5">
       <p className="flex flex-wrap items-center gap-3">
         <span className="font-mono text-2xl font-bold tracking-wider">{business.code}</span>
         <span className="font-display text-2xl">{business.name}</span>
@@ -165,7 +165,7 @@ function KeptBusiness({ business, onDone }: { business: Business; onDone: () => 
         )}
       </p>
       <details className="mt-2">
-        <summary className="min-h-14 cursor-pointer py-3 text-lg font-semibold">
+        <summary className="min-h-11 cursor-pointer py-3 text-lg font-semibold">
           Change {business.code}
         </summary>
         <div className="grid gap-4 lg:grid-cols-2">
@@ -187,7 +187,7 @@ function KeptBusiness({ business, onDone }: { business: Business; onDone: () => 
             >
               Save the new name
             </button>
-            <label className="flex min-h-14 items-center gap-3 text-lg">
+            <label className="flex min-h-11 items-center gap-3 text-lg">
               <input
                 type="checkbox"
                 className="size-6 shrink-0"
@@ -250,7 +250,7 @@ export function PeopleAndRoles({ me }: { me: Me }) {
 
   return (
     <>
-      <h1 className="font-display text-4xl">People and roles</h1>
+      <h1 className="text-4xl font-bold">People and roles</h1>
       <p className="mt-2 max-w-2xl text-lg text-muted">
         A role is held for the whole office, or it names one Business. Naming is how a person gets
         into a Business that only named people may see.
@@ -271,7 +271,7 @@ export function PeopleAndRoles({ me }: { me: Me }) {
         {roles.data?.rows.map((row) => (
           <li
             key={row.assignmentId}
-            className="flex flex-wrap items-center gap-x-4 gap-y-2 rounded-2xl border-2 border-line bg-card px-5 py-3"
+            className="flex flex-wrap items-center gap-x-4 gap-y-2 rounded-2xl border border-line bg-card px-5 py-3"
           >
             <span className="min-w-0 flex-1 basis-56">
               <span className="block text-xl font-bold">{row.name ?? 'Name not received yet'}</span>
