@@ -6,6 +6,7 @@ import {
   noSignal,
   pickLibrary,
   saveAi,
+  saveFlow,
   saveMicrosoft,
   switchConnection,
   testConnection,
@@ -43,6 +44,7 @@ export function ConnectionsScreen() {
       </p>
       <MicrosoftCard connections={now.data} />
       <AiCard connections={now.data} />
+      {now.data.flow !== undefined && <FlowCard connection={now.data.flow} />}
     </main>
   );
 }
@@ -117,7 +119,12 @@ function TestAndSwitch({ connection }: { connection: Connection }) {
     mutationFn: (on: boolean) => switchConnection(connection.kind, on),
     onSuccess: saved,
   });
-  const name = connection.kind === 'microsoft' ? 'Microsoft 365' : 'AI inside the app';
+  const name =
+    connection.kind === 'microsoft'
+      ? 'Microsoft 365'
+      : connection.kind === 'flow'
+        ? 'Mail through Power Automate'
+        : 'AI inside the app';
   return (
     <>
       <Status connection={connection} />
@@ -371,6 +378,55 @@ function AiCard({ connections }: { connections: Connections }) {
         type="button"
         className={strong}
         disabled={!changed || save.isPending}
+        onClick={() => save.mutate()}
+      >
+        Save
+      </button>
+      <TestAndSwitch connection={connection} />
+    </Card>
+  );
+}
+
+/**
+ * Mail through Power Automate (Batch 17). The office's own flow sends each mail from the office
+ * mailbox, with the clean file attached. The admin pastes the address of the flow's first step; it is
+ * kept sealed like a key.
+ */
+function FlowCard({ connection }: { connection: Connection }) {
+  const saved = useSaved();
+  const [address, setAddress] = useState('');
+  const save = useMutation({
+    mutationFn: () => saveFlow(address.trim()),
+    onSuccess: (done) => {
+      setAddress('');
+      saved(done);
+    },
+  });
+  return (
+    <Card title="Mail through Power Automate">
+      <p className="text-lg text-muted">
+        Sends a paper from the office mailbox, as a clean PDF or Word file with no tags, names or
+        versions. In Power Automate, make a flow that starts with &ldquo;When an HTTP request is
+        received&rdquo; and sends an email with the attachment it is given. Paste that step&rsquo;s
+        address here.
+      </p>
+      <KeyLine connection={connection} what="flow address" />
+      <label className="flex flex-col gap-1 text-lg font-semibold">
+        {connection.key.set ? 'Paste a new flow address' : 'Flow address'}
+        <input
+          className={`${field} font-mono`}
+          type="password"
+          autoComplete="off"
+          placeholder="https://…logic.azure.com/…"
+          value={address}
+          onChange={(event) => setAddress(event.target.value)}
+        />
+      </label>
+      <Said error={save.error} />
+      <button
+        type="button"
+        className={strong}
+        disabled={address.trim() === '' || save.isPending}
         onClick={() => save.mutate()}
       >
         Save

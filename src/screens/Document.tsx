@@ -127,6 +127,7 @@ export function DocumentScreen({ me }: { me: Me }) {
         canEdit={can('office.document.edit')}
         canShare={can('office.paper.share')}
         canDownload={can('office.copy.make')}
+        canMail={can('office.submission.record')}
         onChanged={() => {
           again();
           void client.invalidateQueries({ queryKey: ['file-history', paper.id] });
@@ -211,6 +212,9 @@ export function DocumentScreen({ me }: { me: Me }) {
                 )}
                 {version.note !== null && <span className="text-muted"> · {version.note}</span>}
                 <span className="text-muted"> · {sizeWords(version.size)}</span>
+                {version.summary && (
+                  <span className="mt-1 block text-base">What it says: {version.summary}</span>
+                )}
               </span>
               <button
                 type="button"
@@ -232,11 +236,13 @@ export function DocumentScreen({ me }: { me: Me }) {
 }
 
 function OpenToEdit({ paper, onDone }: { paper: PaperCard; onDone: () => void }) {
+  const client = useQueryClient();
   const [opened, setOpened] = useState<string | null>(null);
   const open = useMutation({
     mutationFn: () => openForEdit(paper.id),
     onSuccess: (res) => {
       setOpened(res.openedAt);
+      void client.invalidateQueries({ queryKey: ['editing', paper.id] });
       if (res.editLink !== null) window.open(res.editLink, '_blank', 'noopener,noreferrer');
       onDone();
     },
@@ -253,7 +259,8 @@ function OpenToEdit({ paper, onDone }: { paper: PaperCard; onDone: () => void })
       </button>
       {opened !== null && (
         <p role="status" className="text-base font-semibold text-green">
-          Edit session recorded at {officeTime(opened)}.
+          Edit session recorded at {officeTime(opened)}. When you finish, leave a note on what you
+          did, at the top of the paper.
         </p>
       )}
       <Said error={open.error} />

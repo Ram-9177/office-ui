@@ -2,7 +2,7 @@ import { useMutation, useQuery } from '@tanstack/react-query';
 import { Sparkles } from 'lucide-react';
 import { useEffect, useState, type ReactNode } from 'react';
 import { Link, useSearchParams } from 'react-router';
-import { askOffice, fetchSearch, noSignal, sentenceOf, type Me } from '../api';
+import { askOffice, fetchSearch, findWithAi, noSignal, sentenceOf, type Me } from '../api';
 import { officeDay, officeTime } from '../time';
 import { roomWords, StateMark } from '../ui/marks';
 import { useCan } from '../ui/role';
@@ -98,6 +98,8 @@ export function SearchScreen({ me }: { me: Me }) {
           Search
         </button>
       </form>
+
+      {can('office.search.use') && <FindForMe />}
 
       {can('office.search.use') && (
         <div className="mt-6 max-w-4xl">
@@ -354,5 +356,112 @@ export function SearchScreen({ me }: { me: Me }) {
         </>
       )}
     </>
+  );
+}
+
+/**
+ * Find it for me (Batch 17): say in your own words what you need. The AI works out what to look for,
+ * the app finds the papers (every version) and mails you may open, and the AI answers with a summary
+ * of each. A Confidential paper is listed for you but never sent to the AI.
+ */
+function FindForMe() {
+  const [question, setQuestion] = useState('');
+  const find = useMutation({ mutationFn: () => findWithAi(question.trim()) });
+  const data = find.data;
+  return (
+    <div className="mt-6 max-w-4xl">
+      <Card title="Find it for me">
+        <p className="text-base text-muted">
+          Say what you need, as you would to your secretary. The app thinks what to look for, finds
+          the papers and mails, and tells you what each one says.
+        </p>
+        <form
+          className="flex flex-wrap items-end gap-3"
+          onSubmit={(event) => {
+            event.preventDefault();
+            if (question.trim().length >= 2) find.mutate();
+          }}
+        >
+          <label className="flex min-w-0 flex-1 basis-64 flex-col gap-1 text-lg font-semibold">
+            What do you need?
+            <input
+              className={field}
+              placeholder="e.g. Everything on the girls' hostel at Chebrolu"
+              value={question}
+              onChange={(event) => setQuestion(event.target.value)}
+            />
+          </label>
+          <button
+            type="submit"
+            className={`${strong} flex items-center gap-2`}
+            disabled={find.isPending || question.trim().length < 2}
+          >
+            <Sparkles className="size-5" aria-hidden="true" />
+            {find.isPending ? 'Looking…' : 'Find it'}
+          </button>
+        </form>
+        <Said error={find.error} />
+        {data !== undefined && (
+          <div className="flex flex-col gap-4" aria-live="polite">
+            <p className="text-base text-muted">
+              Looked for: {data.lookedFor.map((each) => `“${each}”`).join(', ')}
+              {data.by === 'search' ? ' (the AI is off: a plain search)' : ''}.
+            </p>
+            {data.answer !== null && (
+              <p className="rounded-xl border border-line bg-paper p-4 text-lg font-semibold text-ink">
+                {data.answer}
+              </p>
+            )}
+            {data.papers.length === 0 && data.mails.length === 0 && (
+              <p className="text-lg">Nothing open to you matches. Try other words.</p>
+            )}
+            {data.papers.length > 0 && (
+              <section aria-label="Papers found">
+                <h3 className="text-xl font-bold">Papers</h3>
+                <ul className="mt-2 flex flex-col gap-2">
+                  {data.papers.map((paper) => (
+                    <li key={paper.id} className="rounded-xl border border-line bg-card px-4 py-3">
+                      <Link
+                        to={`/documents/${paper.id}`}
+                        className="text-lg font-semibold underline"
+                      >
+                        {paper.business} · {paper.title}
+                      </Link>
+                      <span className="text-base text-muted">
+                        {' '}
+                        · {roomWords(paper.room)}
+                        {paper.final !== null ? ` · Final ${paper.final}` : ''}
+                      </span>
+                      {paper.summary !== null && <p className="mt-1 text-base">{paper.summary}</p>}
+                      {!paper.readByAi && paper.room === 'confidential' && (
+                        <p className="mt-1 text-base text-muted">
+                          Confidential: not read by the AI.
+                        </p>
+                      )}
+                    </li>
+                  ))}
+                </ul>
+              </section>
+            )}
+            {data.mails.length > 0 && (
+              <section aria-label="Mails found">
+                <h3 className="text-xl font-bold">Mails</h3>
+                <ul className="mt-2 flex flex-col gap-2">
+                  {data.mails.map((mail) => (
+                    <li key={mail.id} className="rounded-xl border border-line bg-card px-4 py-3">
+                      <p className="text-lg font-semibold">{mail.subject}</p>
+                      <p className="text-base text-muted">
+                        From {mail.sender} · {officeDay(mail.sentAt)}
+                      </p>
+                      {mail.summary !== null && <p className="mt-1 text-base">{mail.summary}</p>}
+                    </li>
+                  ))}
+                </ul>
+              </section>
+            )}
+          </div>
+        )}
+      </Card>
+    </div>
   );
 }

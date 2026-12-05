@@ -1,15 +1,18 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { Download, Mail, QrCode, Share2, Sparkles, Wand2 } from 'lucide-react';
+import { Download, Mail, PenLine, QrCode, Send, Share2, Sparkles, Wand2 } from 'lucide-react';
 import { useEffect, useState, type MouseEvent } from 'react';
 import {
   acceptImproved,
   askAiToRewriteWith,
   changeParagraph,
+  closeEditing,
   downloadPaper,
   fetchLetterheads,
+  fetchEditing,
   fetchModels,
   fetchPaperCode,
   improvePaper,
+  mailPaper,
   recordShare,
   type Improved,
   fetchExactLook,
@@ -62,12 +65,14 @@ export function PaperDesk({
   canEdit,
   canShare = false,
   canDownload = false,
+  canMail = false,
   onChanged,
 }: {
   paper: PaperCard;
   canEdit: boolean;
   canShare?: boolean;
   canDownload?: boolean;
+  canMail?: boolean;
   onChanged: () => void;
 }) {
   const [view, setView] = useState<View>('inside');
@@ -117,7 +122,24 @@ export function PaperDesk({
         </div>
       </div>
 
-      <SendOut paper={paper} canShare={canShare} canDownload={canDownload} />
+      <WorkingNow paperId={paper.id} />
+      {(preview.data?.summaries?.length ?? 0) > 0 && (
+        <p className="mt-3 rounded-lg border border-ruled bg-sheet p-3 text-lg">
+          <span className="font-bold">What it says: </span>
+          {preview.data?.summaries?.[0]?.summary}
+          <span className="block text-base text-pencil">
+            Version {preview.data?.summaries?.[0]?.version}
+            {preview.data?.summaries?.[0]?.tag.name
+              ? `, saved by ${preview.data.summaries[0].tag.name}`
+              : ''}
+            {preview.data?.summaries?.[0]?.tag.roleLabel
+              ? ` (${preview.data.summaries[0].tag.roleLabel})`
+              : ''}
+          </span>
+        </p>
+      )}
+
+      <SendOut paper={paper} canShare={canShare} canDownload={canDownload} canMail={canMail} />
 
       {editable && (
         <div className="mt-3 hidden flex-wrap items-end gap-3 rounded-lg border border-ruled bg-sheet p-3 lg:flex">
@@ -277,16 +299,19 @@ function SendOut({
   paper,
   canShare,
   canDownload,
+  canMail,
 }: {
   paper: PaperCard;
   canShare: boolean;
   canDownload: boolean;
+  canMail: boolean;
 }) {
   const heads = useQuery({
     queryKey: ['letterheads'],
     queryFn: fetchLetterheads,
-    enabled: canDownload,
+    enabled: canDownload || canMail,
   });
+  const [mailing, setMailing] = useState(false);
   const [head, setHead] = useState('');
   const [format, setFormat] = useState<'pdf' | 'docx'>('pdf');
   const [code, setCode] = useState<string | null>(null);
@@ -307,7 +332,7 @@ function SendOut({
     },
     [code],
   );
-  if (!canShare && !canDownload) return null;
+  if (!canShare && !canDownload && !canMail) return null;
   const link = `${window.location.origin}/documents/${paper.id}`;
   const words = `${paper.title}: ${link}`;
   const button =
@@ -385,7 +410,27 @@ function SendOut({
           </button>
         </>
       )}
+      {canMail && (
+        <button
+          type="button"
+          className={button}
+          aria-expanded={mailing}
+          onClick={() => setMailing((open) => !open)}
+        >
+          <Send className="size-5" aria-hidden="true" />
+          Send by mail
+        </button>
+      )}
       <Said error={download.error ?? qr.error} />
+      {mailing && (
+        <MailForm
+          paper={paper}
+          letterheadId={head === '' ? null : head}
+          letterhead={heads.data?.find((each) => each.id === head)?.name ?? null}
+          format={format}
+          onClose={() => setMailing(false)}
+        />
+      )}
       {code !== null && (
         <figure className="flex w-full flex-wrap items-center gap-4 rounded-lg border border-ruled bg-sheet p-3">
           <img
@@ -399,6 +444,179 @@ function SendOut({
             <span className="mt-1 block break-all text-pencil">{link}</span>
           </figcaption>
         </figure>
+      )}
+    </div>
+  );
+}
+
+/**
+ * Mail the paper from the office mailbox through the office's Power Automate flow (Batch 17). The
+ * clean file goes, inside the letterhead picked above, and the outward register gets its line.
+ */
+function MailForm({
+  paper,
+  letterheadId,
+  letterhead,
+  format,
+  onClose,
+}: {
+  paper: PaperCard;
+  letterheadId: string | null;
+  letterhead: string | null;
+  format: 'pdf' | 'docx';
+  onClose: () => void;
+}) {
+  const client = useQueryClient();
+  const [to, setTo] = useState('');
+  const [receiver, setReceiver] = useState('');
+  const [subject, setSubject] = useState(paper.title);
+  const [message, setMessage] = useState('');
+  const send = useMutation({
+    mutationFn: () =>
+      mailPaper(paper.id, {
+        to: to
+          .split(/[\s,;]+/)
+          .map((each) => each.trim())
+          .filter((each) => each !== ''),
+        receiver: receiver.trim(),
+        subject: subject.trim(),
+        message: message.trim(),
+        letterheadId,
+        format,
+      }),
+    onSuccess: () => void client.invalidateQueries({ queryKey: ['file-history', paper.id] }),
+  });
+  const box = 'min-h-11 rounded-md border-2 border-pen bg-white px-2 text-base';
+  return (
+    <form
+      aria-label="Send by mail"
+      className="flex w-full flex-col gap-3 rounded-lg border border-ruled bg-sheet p-3"
+      onSubmit={(event) => {
+        event.preventDefault();
+        send.mutate();
+      }}
+    >
+      <p className="text-base text-pencil">
+        Goes from the office mailbox as a clean {format === 'pdf' ? 'PDF' : 'Word file'}
+        {letterhead === null ? ', with no letterhead' : ` on the ${letterhead} letterhead`}: no
+        tags, names or versions. The outward register gets its line.
+      </p>
+      <label className="flex flex-col gap-1 text-base font-semibold">
+        To (one or more addresses)
+        <input
+          className={box}
+          type="text"
+          inputMode="email"
+          value={to}
+          onChange={(e) => setTo(e.target.value)}
+        />
+      </label>
+      <label className="flex flex-col gap-1 text-base font-semibold">
+        Who it goes to, for the register
+        <input className={box} value={receiver} onChange={(e) => setReceiver(e.target.value)} />
+      </label>
+      <label className="flex flex-col gap-1 text-base font-semibold">
+        Subject
+        <input className={box} value={subject} onChange={(e) => setSubject(e.target.value)} />
+      </label>
+      <label className="flex flex-col gap-1 text-base font-semibold">
+        Message
+        <textarea
+          className={`${box} min-h-24 py-2`}
+          value={message}
+          onChange={(e) => setMessage(e.target.value)}
+        />
+      </label>
+      {send.isSuccess ? (
+        <p role="status" className="text-lg font-bold text-green">
+          Sent. Outward register line {send.data.register}.
+        </p>
+      ) : (
+        <Said error={send.error} />
+      )}
+      <div className="flex flex-wrap gap-3">
+        <button
+          type="submit"
+          disabled={send.isPending || send.isSuccess || to.trim() === '' || receiver.trim() === ''}
+          className="flex min-h-11 items-center gap-2 rounded-md bg-stamp px-4 font-bold text-sheet disabled:opacity-60"
+        >
+          <Send className="size-5" aria-hidden="true" />
+          {send.isPending ? 'Sending…' : 'Send'}
+        </button>
+        <button
+          type="button"
+          onClick={onClose}
+          className="min-h-11 rounded-md border-2 border-pen bg-sheet px-4 font-bold"
+        >
+          Close
+        </button>
+      </div>
+    </form>
+  );
+}
+
+/**
+ * Who is working on the paper now, by name and role (Batch 17). The person working on it finishes
+ * with a note on what they did, which everyone then reads in the paper's history.
+ */
+function WorkingNow({ paperId }: { paperId: string }) {
+  const client = useQueryClient();
+  const now = useQuery({ queryKey: ['editing', paperId], queryFn: () => fetchEditing(paperId) });
+  const [note, setNote] = useState('');
+  const close = useMutation({
+    mutationFn: () => closeEditing(paperId, note.trim()),
+    onSuccess: () => {
+      setNote('');
+      void client.invalidateQueries({ queryKey: ['editing', paperId] });
+      void client.invalidateQueries({ queryKey: ['file-history', paperId] });
+    },
+  });
+  const rows = now.data ?? [];
+  if (rows.length === 0) return null;
+  const mine = rows.some((each) => each.mine);
+  return (
+    <div
+      aria-label="Working on it now"
+      className="mt-3 flex flex-col gap-2 rounded-lg border-2 border-stamp bg-sheet p-3"
+    >
+      <ul className="flex flex-wrap gap-2">
+        {rows.map((each) => (
+          <li
+            key={each.sessionId}
+            className="flex items-center gap-2 rounded-full bg-ledger px-3 py-1 text-base"
+          >
+            <PenLine className="size-4" aria-hidden="true" />
+            <span className="font-bold">{each.mine ? 'You' : each.name}</span>
+            {each.role !== null && <span>· {each.role}</span>}
+            <span className="text-pencil">· working on it since {officeTime(each.since)}</span>
+          </li>
+        ))}
+      </ul>
+      {mine && (
+        <form
+          className="flex flex-col gap-2"
+          onSubmit={(event) => {
+            event.preventDefault();
+            close.mutate();
+          }}
+        >
+          <label className="flex flex-col gap-1 text-base font-semibold">
+            Finished? Say what you did, for the others
+            <textarea
+              className="min-h-20 rounded-md border-2 border-pen bg-white p-2 text-base"
+              value={note}
+              onChange={(e) => setNote(e.target.value)}
+            />
+          </label>
+          <Said error={close.error} />
+          <button
+            type="submit"
+            disabled={note.trim().length < 3 || close.isPending}
+            className="min-h-11 self-start rounded-md bg-stamp px-4 font-bold text-sheet disabled:opacity-60"
+          >
+            {close.isPending ? 'Saving…' : 'Finish, with this note'}
+          </button>
+        </form>
       )}
     </div>
   );

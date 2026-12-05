@@ -269,6 +269,8 @@ export interface Version {
   how?: string | null;
   role?: string | null;
   wordAccount?: string | null;
+  /** Batch 17: what this version says, in a line or two; empty until summarised. */
+  summary?: string | null;
 }
 export interface PrintRecord {
   id: string;
@@ -557,6 +559,8 @@ export interface Preview {
   kind: 'tagged' | 'exact_only' | 'none';
   sinceVersion: number | null;
   versions: number;
+  /** What each version says, newest first, where summarised. */
+  summaries?: { version: number; summary: string; tag: Tag }[];
   paragraphs: PreviewParagraph[];
 }
 export const fetchPreview = async (id: string) =>
@@ -1091,7 +1095,7 @@ export const setUpOffice = async (body: {
   admin: { name: string; login: string; password: string };
 }) => (await api.post<{ officeName: string; login: string }>('/setup', body)).data;
 
-export type ConnectionKind = 'microsoft' | 'ai';
+export type ConnectionKind = 'microsoft' | 'ai' | 'flow';
 export type AiProviderKey = 'claude' | 'openai' | 'gemini';
 /** What the app may know of a pasted key: never the key, only that one is there and its last four letters. */
 export interface ConnectionKey {
@@ -1122,6 +1126,8 @@ export interface Connection {
 export interface Connections {
   microsoft: Connection;
   ai: Connection;
+  /** Power Automate: the flow that sends the office's mail (Batch 17). */
+  flow?: Connection;
   providers: { key: AiProviderKey; name: string; defaultModel: string }[];
 }
 export interface Library {
@@ -1146,6 +1152,8 @@ export const pickLibrary = async (driveId: string) =>
   (await api.put<Connection>('/connections/microsoft/library', { driveId })).data;
 export const saveAi = async (body: { provider: AiProviderKey; model?: string; apiKey?: string }) =>
   (await api.put<Connection>('/connections/ai', body)).data;
+export const saveFlow = async (address: string) =>
+  (await api.put<Connection>('/connections/flow', { address })).data;
 export const testConnection = async (kind: ConnectionKind) =>
   (await api.post<Connection>(`/connections/${kind}/test`, {})).data;
 export const switchConnection = async (kind: ConnectionKind, on: boolean) =>
@@ -1232,3 +1240,49 @@ export async function fetchPaperCode(id: string, origin: string): Promise<string
   const response = await api.get<Blob>(`/documents/${id}/qr`, { ...asFile, params: { origin } });
   return URL.createObjectURL(new Blob([response.data], { type: 'image/png' }));
 }
+
+// Batch 17: mail through the office's Power Automate flow.
+export const mailPaper = async (
+  id: string,
+  body: {
+    to: string[];
+    receiver: string;
+    subject: string;
+    message: string;
+    letterheadId: string | null;
+    format: 'pdf' | 'docx';
+  },
+) => (await api.post<{ register: string }>(`/documents/${id}/mail`, body)).data;
+
+// Batch 17: who is working on a paper now, and the note they leave when they finish.
+export interface WorkingNow {
+  sessionId: string;
+  name: string;
+  role: string | null;
+  since: string;
+  mine: boolean;
+}
+export const fetchEditing = async (id: string) =>
+  (await api.get<{ rows: WorkingNow[] }>(`/documents/${id}/editing`)).data.rows;
+export const closeEditing = async (id: string, note: string) =>
+  api.post(`/documents/${id}/close-edit`, { note });
+
+// Batch 17: the search that thinks.
+export interface FoundByAi {
+  question: string;
+  lookedFor: string[];
+  by: 'ai' | 'search';
+  answer: string | null;
+  papers: {
+    id: string;
+    title: string;
+    business: string;
+    room: string;
+    final: string | null;
+    summary: string | null;
+    readByAi: boolean;
+  }[];
+  mails: { id: string; subject: string; sender: string; sentAt: string; summary: string | null }[];
+}
+export const findWithAi = async (question: string, model?: string) =>
+  (await api.post<FoundByAi>('/ai/find', model ? { question, model } : { question })).data;
