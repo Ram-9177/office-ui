@@ -60,7 +60,7 @@ export function AiConnectionsScreen({ me }: { me: Me }) {
 
   return (
     <>
-      <h1 className="font-display text-4xl font-bold">AI doors</h1>
+      <h1 className="text-4xl font-bold font-bold">AI doors</h1>
       <p className="mt-2 max-w-2xl text-lg text-muted">
         One controlled door (<code className="font-mono font-bold">POST /mcp</code>) for approved AI
         tools. Confidential room papers, stamping, deletion, and role changes are always blocked.
@@ -94,7 +94,7 @@ export function AiConnectionsScreen({ me }: { me: Me }) {
                   return (
                     <li
                       key={app.id}
-                      className="flex flex-wrap items-center justify-between gap-3 rounded-xl border-2 border-line bg-paper px-4 py-3"
+                      className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-line bg-paper px-4 py-3"
                     >
                       <div>
                         <p className="text-xl font-bold">{app.name}</p>
@@ -195,7 +195,7 @@ export function AiConnectionsScreen({ me }: { me: Me }) {
               return (
                 <li
                   key={conn.id}
-                  className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border-2 border-line bg-card px-5 py-3"
+                  className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-line bg-card px-5 py-3"
                 >
                   <div>
                     <p className="text-lg font-bold">
@@ -237,7 +237,7 @@ export function AiConnectionsScreen({ me }: { me: Me }) {
             {calls.data.rows.map((call) => (
               <li
                 key={call.id}
-                className="flex flex-wrap items-center justify-between gap-3 rounded-xl border-2 border-line bg-card px-4 py-3 text-base"
+                className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-line bg-card px-4 py-3 text-base"
               >
                 <div>
                   <span className="font-mono font-bold">{call.toolName}</span> ·{' '}

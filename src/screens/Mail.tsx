@@ -82,7 +82,7 @@ export function MailScreen({ me }: { me: Me }) {
 
   return (
     <>
-      <h1 className="font-display text-4xl font-bold">Mail</h1>
+      <h1 className="text-4xl font-bold font-bold">Mail</h1>
       <p className="mt-2 max-w-2xl text-lg text-muted">
         Connected office mailboxes sync messages from their start date onward. Personal folders are
         never read, and the mailbox owner can hide any private message.
@@ -139,7 +139,7 @@ export function MailScreen({ me }: { me: Me }) {
                 return (
                   <li
                     key={box.id}
-                    className="flex flex-wrap items-center justify-between gap-3 rounded-xl border-2 border-line bg-paper px-4 py-3"
+                    className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-line bg-paper px-4 py-3"
                   >
                     <div className="min-w-0">
                       <p className="font-mono text-lg font-bold break-all">{box.address}</p>
@@ -231,7 +231,7 @@ export function MailScreen({ me }: { me: Me }) {
         {mails.data !== undefined && mails.data.rows.length > 0 && (
           <ul className="mt-4 flex flex-col gap-4">
             {mails.data.rows.map((msg) => (
-              <li key={msg.id} className="rounded-2xl border-2 border-line bg-card p-5">
+              <li key={msg.id} className="rounded-2xl border border-line bg-card p-5">
                 <div className="flex flex-wrap items-start justify-between gap-3">
                   <div>
                     <div className="flex flex-wrap items-center gap-2">

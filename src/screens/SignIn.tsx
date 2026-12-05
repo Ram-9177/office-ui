@@ -64,7 +64,7 @@ export function SignInForm({ dev }: { dev: boolean }) {
   return (
     <main className="mx-auto flex min-h-dvh max-w-xl flex-col justify-center p-6">
       <p className="font-display text-xl text-muted">Chairman&rsquo;s Office</p>
-      <h1 className="mt-1 font-display text-4xl tracking-tight">
+      <h1 className="mt-1 text-4xl font-bold tracking-tight">
         {step === 'change' ? 'Choose your own password' : 'Sign in to the Chairman’s Office'}
       </h1>
       <form
@@ -158,7 +158,7 @@ export function SignInForm({ dev }: { dev: boolean }) {
         {step !== 'password' && (
           <button
             type="button"
-            className="min-h-14 text-lg font-semibold underline"
+            className="min-h-11 text-lg font-semibold underline"
             onClick={() => {
               setStep('password');
               setPassword('');

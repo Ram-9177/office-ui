@@ -58,7 +58,7 @@ export default function BenchPage() {
       <p className="inline-block rounded-full bg-amber-tint px-4 py-1 text-base font-semibold text-amber">
         Development only
       </p>
-      <h1 className="mt-3 font-display text-4xl">Test bench</h1>
+      <h1 className="mt-3 text-4xl font-bold">Test bench</h1>
       <p className="mt-2 max-w-2xl text-lg text-muted">
         The bench plays the shared Microsoft account and the clock. Nothing here ships.
       </p>

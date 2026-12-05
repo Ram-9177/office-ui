@@ -46,7 +46,7 @@ export function SearchScreen({ me }: { me: Me }) {
 
   return (
     <>
-      <h1 className="font-display text-4xl">Search</h1>
+      <h1 className="text-4xl font-bold">Search</h1>
       <p className="mt-2 max-w-2xl text-lg text-muted">
         Looks in the titles, the tags and the words inside Word, Excel, PowerPoint and text files,
         and in the registers. Put a phrase in “quotes” to find it exactly.
@@ -107,7 +107,7 @@ export function SearchScreen({ me }: { me: Me }) {
             </form>
             <Said error={ask.error} />
             {ask.data !== undefined && (
-              <div className="rounded-xl border-2 border-line bg-paper p-4">
+              <div className="rounded-xl border border-line bg-paper p-4">
                 <p className="text-lg font-semibold text-ink">{ask.data.answer}</p>
                 {ask.data.citations.length > 0 && (
                   <ul className="mt-3 flex flex-col gap-1.5 text-base">
@@ -160,7 +160,7 @@ export function SearchScreen({ me }: { me: Me }) {
             )}
           <ul className="mt-3 flex flex-col gap-3" aria-label="Papers found">
             {found.data.rows.map((hit) => (
-              <li key={hit.id} className="rounded-2xl border-2 border-line bg-card px-5 py-4">
+              <li key={hit.id} className="rounded-2xl border border-line bg-card px-5 py-4">
                 <div className="flex flex-wrap items-center gap-x-4 gap-y-2">
                   <Link to={`/documents/${hit.id}`} className="text-xl font-bold underline">
                     {hit.title}
@@ -211,7 +211,7 @@ export function SearchScreen({ me }: { me: Me }) {
               </h2>
               <ul className="mt-3 flex flex-col gap-3">
                 {found.data.register.rows.map((line) => (
-                  <li key={line.id} className="rounded-2xl border-2 border-line bg-card px-5 py-3">
+                  <li key={line.id} className="rounded-2xl border border-line bg-card px-5 py-3">
                     <p className="text-lg">
                       <span
                         className={`font-mono font-bold ${line.struck !== null ? 'line-through' : ''}`}
@@ -254,7 +254,7 @@ export function SearchScreen({ me }: { me: Me }) {
               </h2>
               <ul className="mt-3 flex flex-col gap-3">
                 {found.data.mail.rows.map((mail) => (
-                  <li key={mail.id} className="rounded-2xl border-2 border-line bg-card px-5 py-3">
+                  <li key={mail.id} className="rounded-2xl border border-line bg-card px-5 py-3">
                     <p className="text-xl font-bold text-ink">{mail.subject}</p>
                     <p className="mt-1 text-base text-muted">
                       From <span className="font-semibold text-ink">{mail.sender}</span> ·{' '}

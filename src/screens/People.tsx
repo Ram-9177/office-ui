@@ -49,7 +49,7 @@ export function People({ me }: { me: Me }) {
 
   return (
     <>
-      <h1 className="font-display text-4xl">People and roles</h1>
+      <h1 className="text-4xl font-bold">People and roles</h1>
       <p className="mt-2 max-w-2xl text-lg text-muted">
         Each person holds roles: for the whole office or for one Business, from a date and until a
         date. Open a person to change their details, their login or their roles.
@@ -71,7 +71,7 @@ export function People({ me }: { me: Me }) {
             onChange={(event) => setQ(event.target.value)}
           />
         </label>
-        <label className="flex min-h-14 items-center gap-2 text-lg">
+        <label className="flex min-h-11 items-center gap-2 text-lg">
           <input
             type="checkbox"
             className="size-6"
@@ -95,7 +95,7 @@ export function People({ me }: { me: Me }) {
           <li key={row.id}>
             <Link
               to={`/admin/people/${row.id}`}
-              className="flex flex-wrap items-center gap-x-4 gap-y-1 rounded-2xl border-2 border-line bg-card px-5 py-3 hover:border-ink"
+              className="flex flex-wrap items-center gap-x-4 gap-y-1 rounded-2xl border border-line bg-card px-5 py-3 hover:border-ink"
             >
               <span className="min-w-0 flex-1 basis-56">
                 <span className="block text-xl font-bold">{row.name}</span>
@@ -369,7 +369,7 @@ export function PersonScreen({ me }: { me: Me }) {
       <Link to="/admin/people" className="text-lg font-semibold underline">
         All people
       </Link>
-      <h1 className="mt-3 font-display text-4xl">{card.name}</h1>
+      <h1 className="mt-3 text-4xl font-bold">{card.name}</h1>
       <p className="mt-1 text-lg text-muted">
         {card.email ?? 'No email'} · {card.department?.name ?? 'No department'}
         {card.leftAt !== null && ` · Left ${officeTime(card.leftAt)}`}
@@ -627,7 +627,7 @@ function LeavePart({ card }: { card: PersonCard }) {
           <p className="text-lg">
             Every role ends now and the login is switched off. Their name stays in the history.
           </p>
-          <label className="flex min-h-14 items-center gap-2 text-lg">
+          <label className="flex min-h-11 items-center gap-2 text-lg">
             <input
               type="checkbox"
               className="size-6"

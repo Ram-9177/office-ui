@@ -46,7 +46,7 @@ export function Logins({ me }: { me: Me }) {
 
   return (
     <>
-      <h1 className="font-display text-4xl">Logins</h1>
+      <h1 className="text-4xl font-bold">Logins</h1>
       <p className="mt-2 max-w-2xl text-lg text-muted">
         Each person signs in with their own login name and password. You give the first password;
         they choose their own at the first sign-in. Nobody, you included, can see a password later.
@@ -172,7 +172,7 @@ function LoginLine(props: {
   ].filter((each): each is string => typeof each === 'string');
 
   return (
-    <li className="rounded-2xl border-2 border-line bg-card px-5 py-4">
+    <li className="rounded-2xl border border-line bg-card px-5 py-4">
       <p className="text-lg">
         <span className="font-bold">{row.person.name ?? 'Someone'}</span>{' '}
         <span className="font-mono">{row.login}</span>
@@ -193,7 +193,7 @@ function LoginLine(props: {
       ) : (
         <div className="mt-2 flex flex-col gap-2">
           <details>
-            <summary className="min-h-14 cursor-pointer py-3 text-lg font-semibold">
+            <summary className="min-h-11 cursor-pointer py-3 text-lg font-semibold">
               Reset the password
             </summary>
             <div className="flex flex-col gap-3 pb-2">
@@ -249,7 +249,7 @@ export function MySignIn() {
   const login = mine.data;
   return (
     <>
-      <h1 className="font-display text-4xl">Your sign-in</h1>
+      <h1 className="text-4xl font-bold">Your sign-in</h1>
       {login.login === null ? (
         <p className="mt-3 text-lg">
           You have no login of your own yet. Ask the admin of the office to give you one.
@@ -386,7 +386,7 @@ function Authenticator(props: { state: LoginState['authenticator']; onDone: () =
             <img
               src={`data:image/svg+xml;utf8,${encodeURIComponent(start.data.qrSvg)}`}
               alt="Authenticator QR code"
-              className="size-44 rounded-xl border-2 border-line bg-white p-2"
+              className="size-44 rounded-xl border border-line bg-white p-2"
             />
           )}
           <p

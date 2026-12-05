@@ -23,7 +23,7 @@ export function PrintLookupScreen() {
   if (code === '') {
     return (
       <>
-        <h1 className="font-display text-4xl">Printed copy</h1>
+        <h1 className="text-4xl font-bold">Printed copy</h1>
         <Empty page title="No print code was given." />
       </>
     );
@@ -31,7 +31,7 @@ export function PrintLookupScreen() {
   if (lookup.isPending) {
     return (
       <>
-        <h1 className="font-display text-4xl">Printed copy</h1>
+        <h1 className="text-4xl font-bold">Printed copy</h1>
         <Loading what="the printed copy" />
       </>
     );
@@ -39,12 +39,12 @@ export function PrintLookupScreen() {
   if (lookup.isError) {
     return noSignal(lookup.error) ? (
       <>
-        <h1 className="font-display text-4xl">Printed copy</h1>
+        <h1 className="text-4xl font-bold">Printed copy</h1>
         <NoSignal onRetry={() => void lookup.refetch()} />
       </>
     ) : (
       <>
-        <h1 className="font-display text-4xl">Printed copy</h1>
+        <h1 className="text-4xl font-bold">Printed copy</h1>
         <Failed
           title="There is no print with this code."
           hint="It may not belong to this office, or it is in a Business not open to you."
@@ -65,7 +65,7 @@ export function PrintLookupScreen() {
           {data.matter.title ?? 'Matter'}
         </Link>
       </p>
-      <h1 className="mt-2 font-display text-4xl">{data.document.title}</h1>
+      <h1 className="mt-2 text-4xl font-bold">{data.document.title}</h1>
       <p className="mt-2 text-lg text-muted">
         Print code <span className="font-mono font-semibold text-ink">{data.print.code}</span> ·{' '}
         {data.print.pageCount} page{data.print.pageCount === 1 ? '' : 's'} · printed by{' '}

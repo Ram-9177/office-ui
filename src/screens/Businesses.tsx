@@ -24,11 +24,11 @@ export function BusinessesScreen() {
 
   return (
     <>
-      <h1 className="font-display text-4xl">Businesses</h1>
+      <h1 className="text-4xl font-bold">Businesses</h1>
       <p className="mt-2 max-w-2xl text-lg text-muted">
         Every paper belongs to one Business and one Matter. Open a Business to see its Matters.
       </p>
-      <label className="mt-5 flex min-h-14 items-center gap-3 text-lg font-semibold">
+      <label className="mt-5 flex min-h-11 items-center gap-3 text-lg font-semibold">
         <input
           type="checkbox"
           className="size-6"
@@ -78,7 +78,7 @@ export function BusinessesScreen() {
               {business.mayEnter ? (
                 <Link
                   to={`/businesses/${business.id}`}
-                  className="block min-h-14 rounded-2xl border-2 border-line bg-card p-5 hover:border-ink"
+                  className="block min-h-11 rounded-2xl border border-line bg-card p-5 hover:border-ink"
                 >
                   {inside}
                 </Link>
@@ -136,7 +136,7 @@ export function BusinessScreen({ me }: { me: Me }) {
           Businesses
         </Link>
       </p>
-      <h1 className="mt-2 font-display text-4xl">
+      <h1 className="mt-2 text-4xl font-bold">
         <span className="font-mono text-2xl font-bold tracking-wider text-muted">
           {business.code}
         </span>{' '}
@@ -147,7 +147,7 @@ export function BusinessScreen({ me }: { me: Me }) {
           This Business is closed. Its papers stay, read-only. Nothing new is filed under it.
         </p>
       )}
-      <label className="mt-5 flex min-h-14 items-center gap-3 text-lg font-semibold">
+      <label className="mt-5 flex min-h-11 items-center gap-3 text-lg font-semibold">
         <input
           type="checkbox"
           className="size-6"
@@ -165,7 +165,7 @@ export function BusinessScreen({ me }: { me: Me }) {
           <li key={matter.id}>
             <Link
               to={`/matters/${matter.id}`}
-              className="flex min-h-14 items-center gap-4 rounded-2xl border-2 border-line bg-card px-5 py-3 hover:border-ink"
+              className="flex min-h-11 items-center gap-4 rounded-2xl border border-line bg-card px-5 py-3 hover:border-ink"
             >
               <FolderOpen className="size-7 shrink-0 text-muted" aria-hidden="true" />
               <span className="flex-1">

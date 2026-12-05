@@ -42,7 +42,7 @@ export function RegisterScreen({ me }: { me: Me }) {
 
   return (
     <>
-      <h1 className="font-display text-4xl">Register</h1>
+      <h1 className="text-4xl font-bold">Register</h1>
       <p className="mt-2 max-w-2xl text-lg text-muted">
         Every paper that came in or went out, numbered by the app. A wrong line is struck, never
         removed.
@@ -174,7 +174,7 @@ function NewLine(props: { me: Me; direction: Direction; onDone: () => void }) {
 
   return (
     <details className="mt-5 rounded-2xl border border-line bg-card px-5">
-      <summary className="min-h-14 cursor-pointer py-3 text-lg font-semibold">
+      <summary className="min-h-11 cursor-pointer py-3 text-lg font-semibold">
         Write a new {direction} line
       </summary>
       <form
@@ -291,7 +291,7 @@ export function Line(props: { me: Me; line: RegisterLine; onDone: () => void; sh
       can('office.register.strike'));
 
   return (
-    <li className="rounded-2xl border-2 border-line bg-card px-5 py-4">
+    <li className="rounded-2xl border border-line bg-card px-5 py-4">
       <p className="flex flex-wrap items-baseline gap-x-4 gap-y-1 text-lg">
         <span className={`font-mono font-bold ${struck ? 'line-through' : ''}`}>{line.number}</span>
         <span>{officeDay(line.entryDate)}</span>
@@ -328,7 +328,7 @@ export function Line(props: { me: Me; line: RegisterLine; onDone: () => void; sh
       )}
       {!struck && can('office.register.add') && (
         <details className="mt-1">
-          <summary className="min-h-14 cursor-pointer py-3 text-lg font-semibold">
+          <summary className="min-h-11 cursor-pointer py-3 text-lg font-semibold">
             Add their number or the proof
           </summary>
           <div className="flex flex-col gap-3 pb-2">
@@ -362,7 +362,7 @@ export function Line(props: { me: Me; line: RegisterLine; onDone: () => void; sh
       )}
       {mayStrike && (
         <details>
-          <summary className="min-h-14 cursor-pointer py-3 text-lg font-semibold">
+          <summary className="min-h-11 cursor-pointer py-3 text-lg font-semibold">
             Strike this line
           </summary>
           <div className="flex flex-col gap-3 pb-2">
