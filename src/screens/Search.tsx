@@ -421,6 +421,7 @@ function FindForMe() {
                 <ul className="mt-2 flex flex-col gap-2">
                   {data.papers.map((paper) => (
                     <li key={paper.id} className="rounded-xl border border-line bg-card px-4 py-3">
+                      <span className="mr-2 font-mono text-base font-bold">{`[${paper.ref}]`}</span>
                       <Link
                         to={`/documents/${paper.id}`}
                         className="text-lg font-semibold underline"
@@ -449,7 +450,10 @@ function FindForMe() {
                 <ul className="mt-2 flex flex-col gap-2">
                   {data.mails.map((mail) => (
                     <li key={mail.id} className="rounded-xl border border-line bg-card px-4 py-3">
-                      <p className="text-lg font-semibold">{mail.subject}</p>
+                      <p className="text-lg font-semibold">
+                        <span className="mr-2 font-mono text-base font-bold">{`[${mail.ref}]`}</span>
+                        {mail.subject}
+                      </p>
                       <p className="text-base text-muted">
                         From {mail.sender} · {officeDay(mail.sentAt)}
                       </p>

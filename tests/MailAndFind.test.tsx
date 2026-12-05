@@ -189,9 +189,10 @@ atEachSize(() => {
         question: 'girls hostel',
         lookedFor: ['girls hostel', 'hostel block'],
         by: 'ai',
-        answer: 'The trust approved a hostel block for 400 girls.',
+        answer: 'The trust approved a hostel block for 400 girls [P1].',
         papers: [
           {
+            ref: 'P1',
             id: CARD.id,
             title: 'Hostel block extension',
             business: 'UNI',
@@ -203,6 +204,7 @@ atEachSize(() => {
         ],
         mails: [
           {
+            ref: 'M1',
             id: 'm1',
             subject: 'Hostel estimate',
             sender: 'engineer@made-up.example',
@@ -218,12 +220,13 @@ atEachSize(() => {
       });
       fireEvent.click(screen.getByRole('button', { name: 'Find it' }));
       expect(
-        await screen.findByText('The trust approved a hostel block for 400 girls.'),
+        await screen.findByText('The trust approved a hostel block for 400 girls [P1].'),
       ).toBeTruthy();
       expect(screen.getByText(/“hostel block”/)).toBeTruthy();
       const papers = screen.getByRole('region', { name: 'Papers found' });
       expect(within(papers).getByRole('link', { name: /Hostel block extension/ })).toBeTruthy();
       expect(within(papers).getByText('Approves a 400-girl hostel block.')).toBeTruthy();
+      expect(within(papers).getByText('[P1]')).toBeTruthy();
       const mails = screen.getByRole('region', { name: 'Mails found' });
       expect(within(mails).getByText('Sends the estimate of the hostel block.')).toBeTruthy();
     });

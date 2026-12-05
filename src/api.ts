@@ -1274,6 +1274,8 @@ export interface FoundByAi {
   by: 'ai' | 'search';
   answer: string | null;
   papers: {
+    /** The short number the answer uses for it: P1, P2. */
+    ref: string;
     id: string;
     title: string;
     business: string;
@@ -1282,7 +1284,14 @@ export interface FoundByAi {
     summary: string | null;
     readByAi: boolean;
   }[];
-  mails: { id: string; subject: string; sender: string; sentAt: string; summary: string | null }[];
+  mails: {
+    ref: string;
+    id: string;
+    subject: string;
+    sender: string;
+    sentAt: string;
+    summary: string | null;
+  }[];
 }
 export const findWithAi = async (question: string, model?: string) =>
   (await api.post<FoundByAi>('/ai/find', model ? { question, model } : { question })).data;

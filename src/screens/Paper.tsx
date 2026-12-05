@@ -561,7 +561,12 @@ function MailForm({
  */
 function WorkingNow({ paperId }: { paperId: string }) {
   const client = useQueryClient();
-  const now = useQuery({ queryKey: ['editing', paperId], queryFn: () => fetchEditing(paperId) });
+  // Looked at again each minute, so a person who finishes elsewhere drops off without a reload.
+  const now = useQuery({
+    queryKey: ['editing', paperId],
+    queryFn: () => fetchEditing(paperId),
+    refetchInterval: 60_000,
+  });
   const [note, setNote] = useState('');
   const close = useMutation({
     mutationFn: () => closeEditing(paperId, note.trim()),
