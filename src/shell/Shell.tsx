@@ -88,7 +88,7 @@ export function Shell(props: {
       {/* One menu: from a tablet up a slim white rail of icons; on a phone a tab bar at the bottom. */}
       <aside className="md:sticky md:top-0 md:flex md:h-dvh md:flex-col md:items-center md:gap-0.5 md:overflow-y-auto md:border-r md:border-line md:bg-card md:px-1.5 md:py-3">
         <Link to="/" aria-label="Chairman’s Office home" className="mb-2 hidden md:block">
-          <img src="/seal.svg" alt="" className="size-9 rounded-[10px] bg-blue p-1" />
+          <img src="/one.svg" alt="ONE" className="size-9 rounded-[10px]" />
         </Link>
         <span className="mb-1.5 hidden h-px w-7 bg-line md:block" aria-hidden="true" />
         <nav
@@ -135,7 +135,7 @@ export function Shell(props: {
         {/* The top bar: the screen's name on the left, the person on the right. */}
         <header className="sticky top-0 z-20 flex h-14 items-center gap-3 border-b border-line bg-card px-4 md:h-[58px] md:px-6">
           <Link to="/" className="flex min-w-0 items-center gap-2.5 md:hidden">
-            <img src="/seal.svg" alt="" className="size-8 shrink-0 rounded-[10px] bg-blue p-1" />
+            <img src="/one.svg" alt="ONE" className="size-8 shrink-0 rounded-[10px]" />
             <span className="truncate text-lg font-bold">Chairman’s Office</span>
           </Link>
           <p className="min-w-0 flex-1 truncate text-right text-sm text-muted md:text-left md:text-base">
