@@ -93,6 +93,7 @@ const STAFF = [
   'office.draft.delete',
   'office.revision.withdraw',
   'office.copy.make',
+  'office.paper.share',
   'office.print.make',
   'office.scan.attach',
   'office.register.view',
@@ -134,6 +135,7 @@ export const ANAND = who(1, 'Anand', [
     'office.revision.withdrawany',
     'office.register.strike',
     'office.legacy.manage',
+    'office.letterhead.manage',
   ]),
 ]);
 export const BABU = who(2, 'Babu', [
@@ -169,6 +171,7 @@ export const IYER = who(7, 'Dr Iyer', [
     'office.mail.view',
     'office.mail.hide',
     'office.mail.chairman',
+    'office.paper.share',
     'office.ai.view',
     'office.ai.connect',
   ]),

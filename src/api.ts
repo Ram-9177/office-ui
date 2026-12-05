@@ -1150,3 +1150,85 @@ export const testConnection = async (kind: ConnectionKind) =>
   (await api.post<Connection>(`/connections/${kind}/test`, {})).data;
 export const switchConnection = async (kind: ConnectionKind, on: boolean) =>
   (await api.post<Connection>(`/connections/${kind}/switch`, { on })).data;
+
+// Batch 17: one-click layout, models, letterheads, the download and sharing the app's own link.
+export interface AiModels {
+  provider: string | null;
+  usual: string | null;
+  models: { id: string; label: string }[];
+}
+export const fetchModels = async () => (await api.get<AiModels>('/ai/models')).data;
+
+export interface Laid {
+  title: string | null;
+  paragraphs: string[];
+}
+export interface Improved {
+  before: string[];
+  after: Laid;
+  by: 'ai' | 'rules';
+  fingerprint: string;
+}
+export const improvePaper = async (id: string, model?: string) =>
+  (await api.post<Improved>(`/documents/${id}/improve`, model === undefined ? {} : { model })).data;
+export const acceptImproved = async (id: string, laid: Laid, fingerprint: string, viaAi: boolean) =>
+  (
+    await api.post<{ version: number }>(`/documents/${id}/improve/accept`, {
+      laid,
+      fingerprint,
+      viaAi,
+    })
+  ).data;
+export const askAiToRewriteWith = async (
+  id: string,
+  passage: string,
+  ask: string,
+  model?: string,
+) =>
+  (
+    await api.post<{ suggestion: string }>(`/documents/${id}/ai-rewrite`, {
+      passage,
+      ask,
+      ...(model === undefined ? {} : { model }),
+    })
+  ).data;
+
+export interface Letterhead {
+  id: string;
+  name: string;
+  addedAt: string;
+  retiredAt?: string | null;
+}
+export const fetchLetterheads = async () =>
+  (await api.get<{ rows: Letterhead[] }>('/letterheads')).data.rows;
+export const fetchKeptLetterheads = async () =>
+  (await api.get<{ rows: Letterhead[] }>('/letterheads/kept')).data.rows;
+export const addLetterhead = async (name: string, file: File) =>
+  (
+    await api.post<Letterhead>('/letterheads', file, {
+      params: { name, file: file.name },
+      headers: { 'Content-Type': 'application/octet-stream' },
+    })
+  ).data;
+export const retireLetterhead = async (id: string) => api.post(`/letterheads/${id}/retire`);
+
+/** Downloads the paper clean, inside a letterhead or plain; the server writes the download down. */
+export const downloadPaper = async (
+  id: string,
+  fallback: string,
+  letterheadId: string | null,
+  format: 'pdf' | 'docx',
+) =>
+  save(
+    await api.post<Blob>(`/documents/${id}/download`, { letterheadId, format }, asFile),
+    fallback,
+  );
+
+export const recordShare = async (id: string, how: 'mail' | 'whatsapp' | 'qr' | 'link') =>
+  api.post(`/documents/${id}/shared`, { how });
+
+/** The QR code of the app's own link to a paper, as a picture held in this tab. */
+export async function fetchPaperCode(id: string, origin: string): Promise<string> {
+  const response = await api.get<Blob>(`/documents/${id}/qr`, { ...asFile, params: { origin } });
+  return URL.createObjectURL(new Blob([response.data], { type: 'image/png' }));
+}

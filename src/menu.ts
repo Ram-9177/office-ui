@@ -10,6 +10,7 @@ import {
   PlugZap,
   Mail,
   Search,
+  Stamp,
   Sun,
   UsersRound,
   type LucideIcon,
@@ -48,6 +49,12 @@ export const MENU: readonly MenuItem[] = [
     icon: UsersRound,
   },
   { label: 'Old files', to: '/old-files', permission: 'office.legacy.manage', icon: Archive },
+  {
+    label: 'Letterheads',
+    to: '/letterheads',
+    permission: 'office.letterhead.manage',
+    icon: Stamp,
+  },
   { label: 'Logins', to: '/admin/logins', permission: 'office.login.manage', icon: KeyRound },
   { label: 'AI apps', to: '/ai', permission: 'office.ai.manage', icon: Bot },
   {

@@ -125,6 +125,8 @@ export function DocumentScreen({ me }: { me: Me }) {
       <PaperDesk
         paper={paper}
         canEdit={can('office.document.edit')}
+        canShare={can('office.paper.share')}
+        canDownload={can('office.copy.make')}
         onChanged={() => {
           again();
           void client.invalidateQueries({ queryKey: ['file-history', paper.id] });

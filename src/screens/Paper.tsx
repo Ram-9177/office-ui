@@ -1,9 +1,17 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { Sparkles } from 'lucide-react';
+import { Download, Mail, QrCode, Share2, Sparkles, Wand2 } from 'lucide-react';
 import { useEffect, useState, type MouseEvent } from 'react';
 import {
-  askAiToRewrite,
+  acceptImproved,
+  askAiToRewriteWith,
   changeParagraph,
+  downloadPaper,
+  fetchLetterheads,
+  fetchModels,
+  fetchPaperCode,
+  improvePaper,
+  recordShare,
+  type Improved,
   fetchExactLook,
   fetchFileHistory,
   fetchPreview,
@@ -45,22 +53,42 @@ const tagTitle = (tag: Tag): string =>
     .filter((each) => each !== null && each !== undefined)
     .join(' · ');
 
+/** Wide screens only: the tools that change a paper. A phone reads and shares (Sri, 5 December). */
+const wide = () =>
+  typeof window !== 'undefined' && window.matchMedia?.('(min-width: 1024px)').matches !== false;
+
 export function PaperDesk({
   paper,
   canEdit,
+  canShare = false,
+  canDownload = false,
   onChanged,
 }: {
   paper: PaperCard;
   canEdit: boolean;
+  canShare?: boolean;
+  canDownload?: boolean;
   onChanged: () => void;
 }) {
   const [view, setView] = useState<View>('inside');
+  const [model, setModel] = useState<string | undefined>(undefined);
+  const [improved, setImproved] = useState<Improved | null>(null);
   const preview = useQuery({
     queryKey: ['preview', paper.id, paper.versions[0]?.n ?? 0],
     queryFn: () => fetchPreview(paper.id),
   });
   const kind = preview.data?.kind;
   const editable = canEdit && paper.room === 'working' && paper.ext.toLowerCase() === 'docx';
+  const models = useQuery({
+    queryKey: ['ai-models'],
+    queryFn: fetchModels,
+    enabled: editable,
+    staleTime: 300_000,
+  });
+  const improve = useMutation({
+    mutationFn: () => improvePaper(paper.id, model),
+    onSuccess: setImproved,
+  });
 
   return (
     <section aria-label="The paper" className="mt-6 rounded-2xl bg-ledger p-3 text-pen sm:p-5">
@@ -89,6 +117,56 @@ export function PaperDesk({
         </div>
       </div>
 
+      <SendOut paper={paper} canShare={canShare} canDownload={canDownload} />
+
+      {editable && (
+        <div className="mt-3 hidden flex-wrap items-end gap-3 rounded-lg border border-ruled bg-sheet p-3 lg:flex">
+          {(models.data?.models.length ?? 0) > 0 && (
+            <label className="flex flex-col gap-1 text-base font-semibold">
+              The AI to use
+              <select
+                className="min-h-11 rounded-md border-2 border-pen bg-white px-2 text-base"
+                value={model ?? models.data?.usual ?? ''}
+                onChange={(e) => setModel(e.target.value)}
+              >
+                {models.data?.models.map((m) => (
+                  <option key={m.id} value={m.id}>
+                    {m.label}
+                  </option>
+                ))}
+              </select>
+            </label>
+          )}
+          <button
+            type="button"
+            disabled={improve.isPending}
+            onClick={() => improve.mutate()}
+            className="flex min-h-11 items-center gap-2 rounded-md bg-stamp px-4 font-bold text-sheet disabled:opacity-60"
+          >
+            <Wand2 className="size-5" aria-hidden="true" />
+            {improve.isPending ? 'Improving…' : 'Improve the whole paper'}
+          </button>
+          <p className="max-w-md text-base text-pencil">
+            Sentences, line breaks, the title and paragraphs, in the office layout. You see it
+            first; nothing changes until you choose. Select words in the paper to improve only
+            those.
+          </p>
+          <Said error={improve.error} />
+        </div>
+      )}
+
+      {improved !== null && (
+        <ImprovedPanel
+          paperId={paper.id}
+          improved={improved}
+          onClose={() => setImproved(null)}
+          onSaved={() => {
+            setImproved(null);
+            onChanged();
+          }}
+        />
+      )}
+
       <div className="mt-4 flex flex-wrap items-start gap-5">
         <div className="min-w-0 flex-[999_1_560px]">
           {view === 'exact' || kind === 'exact_only' ? (
@@ -109,6 +187,7 @@ export function PaperDesk({
               paperId={paper.id}
               paragraphs={preview.data.paragraphs}
               editable={editable}
+              model={model}
               onChanged={onChanged}
             />
           )}
@@ -116,6 +195,212 @@ export function PaperDesk({
         <FileHistory id={paper.id} key={paper.versions[0]?.n ?? 0} />
       </div>
     </section>
+  );
+}
+
+/** The whole paper, improved, beside the paper as it is: the person chooses. */
+function ImprovedPanel({
+  paperId,
+  improved,
+  onClose,
+  onSaved,
+}: {
+  paperId: string;
+  improved: Improved;
+  onClose: () => void;
+  onSaved: () => void;
+}) {
+  const save = useMutation({
+    mutationFn: () =>
+      acceptImproved(paperId, improved.after, improved.fingerprint, improved.by === 'ai'),
+    onSuccess: onSaved,
+  });
+  return (
+    <section
+      aria-label="The paper improved"
+      className="mt-4 rounded-lg border-2 border-stamp bg-sheet p-4"
+    >
+      <h3 className="font-ledger text-xl font-bold">
+        {improved.by === 'ai'
+          ? 'Improved by the AI'
+          : 'Tidied by the office rules (the AI is not on)'}
+      </h3>
+      <div className="mt-3 grid gap-4 lg:grid-cols-2">
+        <div>
+          <p className="text-base font-semibold text-pencil">As it is</p>
+          <div className="mt-1 rounded-sm border border-ruled bg-white p-4 text-base">
+            {improved.before.map((p, i) => (
+              <p key={i} className="mb-2 whitespace-pre-wrap">
+                {p}
+              </p>
+            ))}
+          </div>
+        </div>
+        <div>
+          <p className="text-base font-semibold text-pencil">Improved</p>
+          <div className="mt-1 rounded-sm border border-ruled bg-white p-4 text-base">
+            {improved.after.title !== null && (
+              <p className="mb-3 text-center font-bold">{improved.after.title}</p>
+            )}
+            {improved.after.paragraphs.map((p, i) => (
+              <p key={i} className="mb-2 text-justify whitespace-pre-wrap">
+                {p}
+              </p>
+            ))}
+          </div>
+        </div>
+      </div>
+      <div className="mt-3 flex flex-wrap gap-2">
+        <button
+          type="button"
+          disabled={save.isPending}
+          onClick={() => save.mutate()}
+          className="min-h-11 rounded-md bg-stamp px-4 font-bold text-sheet disabled:opacity-60"
+        >
+          {save.isPending ? 'Saving…' : 'Use this, as a new version'}
+        </button>
+        <button
+          type="button"
+          onClick={onClose}
+          className="min-h-11 rounded-md border-2 border-pen px-4 font-bold"
+        >
+          Keep the paper as it is
+        </button>
+      </div>
+      <Said error={save.error} />
+    </section>
+  );
+}
+
+/** Download, clean, inside a letterhead or plain; share the app's own link by WhatsApp, mail or QR code. */
+function SendOut({
+  paper,
+  canShare,
+  canDownload,
+}: {
+  paper: PaperCard;
+  canShare: boolean;
+  canDownload: boolean;
+}) {
+  const heads = useQuery({
+    queryKey: ['letterheads'],
+    queryFn: fetchLetterheads,
+    enabled: canDownload,
+  });
+  const [head, setHead] = useState('');
+  const [format, setFormat] = useState<'pdf' | 'docx'>('pdf');
+  const [code, setCode] = useState<string | null>(null);
+  const download = useMutation({
+    mutationFn: () =>
+      downloadPaper(paper.id, `${paper.title}.${format}`, head === '' ? null : head, format),
+  });
+  const qr = useMutation({
+    mutationFn: () => fetchPaperCode(paper.id, window.location.origin),
+    onSuccess: (address) => {
+      setCode(address);
+      void recordShare(paper.id, 'qr');
+    },
+  });
+  useEffect(
+    () => () => {
+      if (code !== null) URL.revokeObjectURL(code);
+    },
+    [code],
+  );
+  if (!canShare && !canDownload) return null;
+  const link = `${window.location.origin}/documents/${paper.id}`;
+  const words = `${paper.title}: ${link}`;
+  const button =
+    'flex min-h-11 items-center gap-2 rounded-md border-2 border-pen bg-sheet px-3 font-bold';
+
+  return (
+    <div className="mt-3 flex flex-wrap items-end gap-3">
+      {canDownload && (
+        <>
+          <label className="flex flex-col gap-1 text-base font-semibold">
+            Letterhead
+            <select
+              className="min-h-11 rounded-md border-2 border-pen bg-white px-2 text-base"
+              value={head}
+              onChange={(e) => setHead(e.target.value)}
+            >
+              <option value="">No letterhead</option>
+              {heads.data?.map((each) => (
+                <option key={each.id} value={each.id}>
+                  {each.name}
+                </option>
+              ))}
+            </select>
+          </label>
+          <label className="flex flex-col gap-1 text-base font-semibold">
+            As
+            <select
+              className="min-h-11 rounded-md border-2 border-pen bg-white px-2 text-base"
+              value={format}
+              onChange={(e) => setFormat(e.target.value === 'docx' ? 'docx' : 'pdf')}
+            >
+              <option value="pdf">PDF</option>
+              <option value="docx">Word</option>
+            </select>
+          </label>
+          <button
+            type="button"
+            className={button}
+            disabled={download.isPending}
+            onClick={() => download.mutate()}
+          >
+            <Download className="size-5" aria-hidden="true" />
+            {download.isPending ? 'Making it…' : 'Download'}
+          </button>
+        </>
+      )}
+      {canShare && (
+        <>
+          <a
+            className={button}
+            href={`https://wa.me/?text=${encodeURIComponent(words)}`}
+            target="_blank"
+            rel="noopener noreferrer"
+            onClick={() => void recordShare(paper.id, 'whatsapp')}
+          >
+            <Share2 className="size-5" aria-hidden="true" />
+            WhatsApp
+          </a>
+          <a
+            className={button}
+            href={`mailto:?subject=${encodeURIComponent(paper.title)}&body=${encodeURIComponent(`${words}\n\nOpen it in the Chairman’s Office app; you will be asked to sign in.`)}`}
+            onClick={() => void recordShare(paper.id, 'mail')}
+          >
+            <Mail className="size-5" aria-hidden="true" />
+            Mail
+          </a>
+          <button
+            type="button"
+            className={button}
+            disabled={qr.isPending}
+            onClick={() => qr.mutate()}
+          >
+            <QrCode className="size-5" aria-hidden="true" />
+            QR code
+          </button>
+        </>
+      )}
+      <Said error={download.error ?? qr.error} />
+      {code !== null && (
+        <figure className="flex w-full flex-wrap items-center gap-4 rounded-lg border border-ruled bg-sheet p-3">
+          <img
+            src={code}
+            alt={`QR code of the app’s link to ${paper.title}`}
+            className="size-40 bg-white p-2"
+          />
+          <figcaption className="max-w-md text-base">
+            Scanning it opens this paper in the app. Whoever scans it signs in, and sees it only if
+            their role allows.
+            <span className="mt-1 block break-all text-pencil">{link}</span>
+          </figcaption>
+        </figure>
+      )}
+    </div>
   );
 }
 
@@ -143,24 +428,35 @@ function OutsideSheet({ paragraphs }: { paragraphs: PreviewParagraph[] }) {
   );
 }
 
-type Tool = { index: number; kind: 'change' | 'add' | 'ai' } | null;
+type Tool = { index: number; kind: 'change' | 'add' | 'ai'; selected?: string } | null;
 
 function InsideSheet({
   paperId,
   paragraphs,
   editable,
+  model,
   onChanged,
 }: {
   paperId: string;
   paragraphs: PreviewParagraph[];
   editable: boolean;
+  model: string | undefined;
   onChanged: () => void;
 }) {
   const [tool, setTool] = useState<Tool>(null);
   const open = (index: number | null, kind: 'change' | 'add' | 'ai') => (event?: MouseEvent) => {
-    if (index === null || !editable) return;
+    if (index === null || !editable || !wide()) return;
     event?.preventDefault();
-    setTool({ index, kind });
+    const picked = window.getSelection?.()?.toString().trim() ?? '';
+    setTool({ index, kind, ...(kind === 'ai' && picked !== '' ? { selected: picked } : {}) });
+  };
+  // Words selected inside one paragraph: offer to improve only those.
+  const picked = (index: number | null, text: string) => () => {
+    if (index === null || !editable || !wide()) return;
+    const chosen = window.getSelection?.()?.toString().trim() ?? '';
+    if (chosen.length >= 2 && text.includes(chosen) && chosen !== text) {
+      setTool({ index, kind: 'ai', selected: chosen });
+    }
   };
 
   return (
@@ -206,6 +502,7 @@ function InsideSheet({
             </span>
             <div className="min-w-0">
               <p
+                onMouseUp={picked(each.index, each.text)}
                 className={`whitespace-pre-wrap ${
                   each.status === 'added'
                     ? 'bg-stamp-tint px-2 shadow-[inset_3px_0_0_var(--color-stamp)]'
@@ -230,7 +527,7 @@ function InsideSheet({
                 )}
               </p>
               {editable && each.index !== null && tool?.index !== each.index && (
-                <div className="mt-1 flex flex-wrap gap-x-4 gap-y-1 text-base lg:opacity-0 lg:group-focus-within:opacity-100 lg:group-hover:opacity-100">
+                <div className="mt-1 hidden flex-wrap gap-x-4 gap-y-1 text-base lg:flex lg:opacity-0 lg:group-focus-within:opacity-100 lg:group-hover:opacity-100">
                   <button
                     type="button"
                     className="min-h-11 underline"
@@ -260,6 +557,8 @@ function InsideSheet({
                   paperId={paperId}
                   paragraph={each}
                   kind={tool.kind}
+                  selected={tool.selected}
+                  model={model}
                   onClose={() => setTool(null)}
                   onChanged={() => {
                     setTool(null);
@@ -273,7 +572,12 @@ function InsideSheet({
       </ol>
       <p className="relative z-10 mt-6 border-t border-ruled bg-sheet px-4 pt-3 text-base text-pencil">
         Tags show who brought each part in, as which role and when. They stay inside the office.
-        {editable && ' Right-click a paragraph to ask the AI.'}
+        {editable && (
+          <span className="hidden lg:inline">
+            {' '}
+            Select words, or right-click a paragraph, to ask the AI.
+          </span>
+        )}
       </p>
     </article>
   );
@@ -283,24 +587,32 @@ function ParagraphTool({
   paperId,
   paragraph,
   kind,
+  selected,
+  model,
   onClose,
   onChanged,
 }: {
   paperId: string;
   paragraph: PreviewParagraph;
   kind: 'change' | 'add' | 'ai';
+  selected?: string | undefined;
+  model?: string | undefined;
   onClose: () => void;
   onChanged: () => void;
 }) {
   const index = paragraph.index ?? 0;
   const [words, setWords] = useState(kind === 'change' ? paragraph.text : '');
-  const [ask, setAsk] = useState('');
+  const [ask, setAsk] = useState(selected === undefined ? '' : 'Improve these words');
   const save = useMutation({
     mutationFn: (body: { op: 'replace' | 'add' | 'remove'; text?: string; viaAi?: boolean }) =>
       changeParagraph(paperId, { index, expected: paragraph.text, ...body }),
     onSuccess: onChanged,
   });
-  const ai = useMutation({ mutationFn: () => askAiToRewrite(paperId, paragraph.text, ask) });
+  const passage = selected ?? paragraph.text;
+  const ai = useMutation({ mutationFn: () => askAiToRewriteWith(paperId, passage, ask, model) });
+  // The paragraph with only the chosen words put in place: the rest of it stays as it is.
+  const withSuggestion = (suggestion: string) =>
+    selected === undefined ? suggestion : paragraph.text.replace(selected, suggestion);
 
   const box = 'w-full rounded-lg border-2 border-pen bg-white p-3 text-lg text-pen';
   const go = 'min-h-11 rounded-md bg-stamp px-4 font-bold text-sheet disabled:opacity-60';
@@ -311,7 +623,9 @@ function ParagraphTool({
       {kind === 'ai' ? (
         <>
           <label className="flex flex-col gap-1 text-base font-semibold">
-            What should the AI do with this paragraph?
+            {selected === undefined
+              ? 'What should the AI do with this paragraph?'
+              : `What should the AI do with “${selected.length > 60 ? `${selected.slice(0, 60)}…` : selected}”?`}
             <input
               className={box}
               value={ask}
@@ -345,19 +659,27 @@ function ParagraphTool({
                   className={go}
                   disabled={save.isPending}
                   onClick={() =>
-                    save.mutate({ op: 'replace', text: ai.data.suggestion, viaAi: true })
+                    save.mutate({
+                      op: 'replace',
+                      text: withSuggestion(ai.data.suggestion),
+                      viaAi: true,
+                    })
                   }
                 >
-                  Replace the paragraph
+                  {selected === undefined ? 'Replace the paragraph' : 'Replace the words'}
                 </button>
-                <button
-                  type="button"
-                  className={quiet}
-                  disabled={save.isPending}
-                  onClick={() => save.mutate({ op: 'add', text: ai.data.suggestion, viaAi: true })}
-                >
-                  Add it below
-                </button>
+                {selected === undefined && (
+                  <button
+                    type="button"
+                    className={quiet}
+                    disabled={save.isPending}
+                    onClick={() =>
+                      save.mutate({ op: 'add', text: ai.data.suggestion, viaAi: true })
+                    }
+                  >
+                    Add it below
+                  </button>
+                )}
               </div>
             </>
           )}

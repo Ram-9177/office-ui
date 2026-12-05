@@ -86,7 +86,7 @@ beforeEach(() => {
   calls = fakeApi(api, usual);
 });
 
-atEachSize(() => {
+atEachSize((size) => {
   describe('reading a paper inside the office', () => {
     beforeEach(() => {
       at(`/documents/${CARD.id}`);
@@ -124,7 +124,51 @@ atEachSize(() => {
       ).toBeTruthy();
     });
 
+    it('words selected in a paragraph: the AI improves only those, and the rest stays', async () => {
+      if (size.width < 1024) return;
+      office((call) => {
+        if (call.url === `/documents/${CARD.id}/ai-rewrite`)
+          return { status: 200, data: { suggestion: 'His Majesty' } };
+        if (call.url === `/documents/${CARD.id}/paragraphs`)
+          return { status: 201, data: { version: 3 } };
+        return paperAnswers(call);
+      });
+      render(<App dev={false} />);
+      const sheet = await screen.findByRole('article', { name: 'The paper inside the office' });
+      const words = within(sheet).getByText('To the Registrar');
+      const range = document.createRange();
+      range.setStart(words.firstChild!, 7);
+      range.setEnd(words.firstChild!, 16);
+      window.getSelection()?.removeAllRanges();
+      window.getSelection()?.addRange(range);
+      fireEvent.mouseUp(words);
+      fireEvent.click(await within(sheet).findByRole('button', { name: 'Ask' }));
+      fireEvent.click(await within(sheet).findByRole('button', { name: 'Replace the words' }));
+      await new Promise((r) => setTimeout(r, 0));
+      expect(calls.find((c) => c.url.endsWith('/ai-rewrite'))?.body).toMatchObject({
+        passage: 'Registrar',
+        ask: 'Improve these words',
+      });
+      expect(calls.find((c) => c.url.endsWith('/paragraphs'))?.body).toMatchObject({
+        op: 'replace',
+        text: 'To the His Majesty',
+        viaAi: true,
+      });
+      window.getSelection()?.removeAllRanges();
+    });
+
+    it('on a phone the paper is read and shared, never changed', async () => {
+      office(paperAnswers);
+      render(<App dev={false} />);
+      const sheet = await screen.findByRole('article', { name: 'The paper inside the office' });
+      fireEvent.click(within(sheet).getAllByRole('button', { name: 'Ask the AI' })[0]!);
+      const opened = within(sheet).queryByLabelText('What should the AI do with this paragraph?');
+      if (size.width < 1024) expect(opened).toBeNull();
+      else expect(opened).not.toBeNull();
+    });
+
     it('asks the AI about one paragraph, and changes nothing until the person chooses', async () => {
+      if (size.width < 1024) return;
       office((call) => {
         if (call.method === 'POST' && call.url === `/documents/${CARD.id}/ai-rewrite`)
           return { status: 200, data: { suggestion: 'The monthly rent shall be 2,40,000.' } };
@@ -154,6 +198,7 @@ atEachSize(() => {
     });
 
     it("says the server's words when the AI is off", async () => {
+      if (size.width < 1024) return;
       office((call) =>
         call.url.endsWith('/ai-rewrite')
           ? no(409, 'AI_OFF', 'The AI is not switched on. An admin switches it on in Connections.')
@@ -171,6 +216,99 @@ atEachSize(() => {
           'The AI is not switched on. An admin switches it on in Connections.',
         ),
       ).toBeTruthy();
+    });
+  });
+
+  describe('improving, downloading and sharing', () => {
+    beforeEach(() => {
+      at(`/documents/${CARD.id}`);
+      session.signIn('pass-of-anand');
+    });
+
+    it('improves the whole paper: shown beside it first, saved only when chosen', async () => {
+      if (size.width < 1024) return;
+      office((call) => {
+        if (call.url === '/ai/models')
+          return {
+            status: 200,
+            data: {
+              provider: 'claude',
+              usual: 'claude-haiku-5-5',
+              models: [
+                { id: 'claude-haiku-5-5', label: 'Quick (Claude Haiku)' },
+                { id: 'claude-opus-5-5', label: 'Most careful (Claude Opus)' },
+              ],
+            },
+          };
+        if (call.url === `/documents/${CARD.id}/improve`)
+          return {
+            status: 200,
+            data: {
+              before: ['to the registrar'],
+              after: { title: 'Lease renewal', paragraphs: ['To the Registrar.'] },
+              by: 'ai',
+              fingerprint: 'f'.repeat(64),
+            },
+          };
+        if (call.url === `/documents/${CARD.id}/improve/accept`)
+          return { status: 201, data: { version: 3 } };
+        return paperAnswers(call);
+      });
+      render(<App dev={false} />);
+      fireEvent.change(await screen.findByLabelText('The AI to use'), {
+        target: { value: 'claude-opus-5-5' },
+      });
+      fireEvent.click(screen.getByRole('button', { name: 'Improve the whole paper' }));
+      const panel = await screen.findByRole('region', { name: 'The paper improved' });
+      expect(within(panel).getByText('Improved by the AI')).toBeTruthy();
+      expect(calls.find((c) => c.url.endsWith('/improve'))?.body).toEqual({
+        model: 'claude-opus-5-5',
+      });
+      expect(calls.some((c) => c.url.endsWith('/improve/accept'))).toBe(false);
+      fireEvent.click(within(panel).getByRole('button', { name: 'Use this, as a new version' }));
+      await new Promise((r) => setTimeout(r, 0));
+      expect(calls.find((c) => c.url.endsWith('/improve/accept'))?.body).toEqual({
+        laid: { title: 'Lease renewal', paragraphs: ['To the Registrar.'] },
+        fingerprint: 'f'.repeat(64),
+        viaAi: true,
+      });
+    });
+
+    it('downloads on the letterhead picked, and shares the app’s own link on WhatsApp', async () => {
+      office((call) => {
+        if (call.url === '/letterheads')
+          return {
+            status: 200,
+            data: {
+              rows: [{ id: 'lh-1', name: 'Made-up Trust', addedAt: '2026-11-11T03:00:00.000Z' }],
+            },
+          };
+        if (call.url === `/documents/${CARD.id}/download`)
+          return {
+            status: 201,
+            data: new Blob(['%PDF']),
+            headers: { 'content-disposition': 'attachment; filename="x.pdf"' },
+          };
+        if (call.url === `/documents/${CARD.id}/shared`) return { status: 201, data: null };
+        return paperAnswers(call);
+      });
+      render(<App dev={false} />);
+      const pick = await screen.findByLabelText('Letterhead');
+      await within(pick).findByRole('option', { name: 'Made-up Trust' });
+      fireEvent.change(pick, { target: { value: 'lh-1' } });
+      fireEvent.click(screen.getByRole('button', { name: 'Download' }));
+      await new Promise((r) => setTimeout(r, 0));
+      expect(calls.find((c) => c.url.endsWith('/download'))?.body).toEqual({
+        letterheadId: 'lh-1',
+        format: 'pdf',
+      });
+      const whatsapp = screen.getByRole('link', { name: 'WhatsApp' });
+      expect(decodeURIComponent(whatsapp.getAttribute('href') ?? '')).toContain(
+        `/documents/${CARD.id}`,
+      );
+      fireEvent.click(whatsapp);
+      await new Promise((r) => setTimeout(r, 0));
+      expect(calls.find((c) => c.url.endsWith('/shared'))?.body).toEqual({ how: 'whatsapp' });
     });
   });
 
