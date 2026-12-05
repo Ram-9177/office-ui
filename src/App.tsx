@@ -1,4 +1,5 @@
 import { LetterheadsScreen } from './screens/Letterheads';
+import { SettingsScreen } from './screens/Settings';
 import { TodayScreen } from './screens/Today';
 import { ConnectionsScreen } from './screens/Connections';
 import { SetupScreen } from './screens/Setup';
@@ -118,6 +119,7 @@ function Signed({ dev, menu }: { dev: boolean; menu: readonly MenuItem[] }) {
         <Route path="/history" element={<HistoryScreen />} />
         <Route path="/old-files" element={<OldFiles />} />
         <Route path="/letterheads" element={<LetterheadsScreen />} />
+        <Route path="/admin/settings" element={<SettingsScreen />} />
         <Route path="/admin/logins" element={<Logins me={me.data} />} />
         <Route path="/ai" element={<AiConnectionsScreen me={me.data} />} />
         <Route path="/admin/connections" element={<ConnectionsScreen />} />

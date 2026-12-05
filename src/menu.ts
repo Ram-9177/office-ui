@@ -10,6 +10,7 @@ import {
   PlugZap,
   Mail,
   Search,
+  SlidersHorizontal,
   Stamp,
   Sun,
   UsersRound,
@@ -62,6 +63,12 @@ export const MENU: readonly MenuItem[] = [
     to: '/admin/connections',
     permission: 'office.connection.manage',
     icon: PlugZap,
+  },
+  {
+    label: 'Settings',
+    to: '/admin/settings',
+    permission: 'office.setting.manage',
+    icon: SlidersHorizontal,
   },
   { label: 'History', to: '/history', permission: 'office.history.view', icon: History },
 ];

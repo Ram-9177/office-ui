@@ -1295,3 +1295,17 @@ export interface FoundByAi {
 }
 export const findWithAi = async (question: string, model?: string) =>
   (await api.post<FoundByAi>('/ai/find', model ? { question, model } : { question })).data;
+
+// The office's settings (law 10): the limits and choices its rules use.
+export interface OfficeSetting {
+  key: string;
+  label: string;
+  kind: 'yes-no' | 'number';
+  value: number | boolean;
+  usual: number | boolean;
+  set: boolean;
+}
+export const fetchSettings = async () =>
+  (await api.get<{ rows: OfficeSetting[] }>('/settings')).data.rows;
+export const changeOfficeSetting = async (key: string, value: number | boolean) =>
+  (await api.put<{ key: string; value: number | boolean }>(`/settings/${key}`, { value })).data;
