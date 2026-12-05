@@ -881,3 +881,68 @@ export const fetchTwins = async () =>
   (await api.get<Page<TwinGroup>>('/twins', { params: { page: 1, pageSize: 50 } })).data;
 export const mergeTwins = async (keepId: string, asideIds: string[]) =>
   (await api.post<{ putAside: string[] }>('/twins/merge', { keepId, asideIds })).data;
+
+// People (5 December 2026): the admin adds a person with a login and roles, and keeps them up to date.
+export interface PersonRow {
+  id: string;
+  name: string;
+  email: string | null;
+  leftAt: string | null;
+  login: { name: string; on: boolean } | null;
+}
+export interface RoleWanted {
+  role: string;
+  businessId: string | null;
+  startsAt?: string;
+  endsAt?: string;
+}
+export interface PersonCard {
+  id: string;
+  name: string;
+  email: string | null;
+  department: { id: string; name: string | null } | null;
+  leftAt: string | null;
+  login: LoginState | null;
+  roles: {
+    assignmentId: string;
+    role: string;
+    label: string;
+    business: { id: string; code: string | null; name: string | null } | null;
+    startsAt: string | null;
+    endsAt: string | null;
+    live: boolean;
+  }[];
+}
+export const fetchPeopleList = async (q: string, show: 'here' | 'all') =>
+  (
+    await api.get<Page<PersonRow>>('/people', {
+      params: { ...ALL, show, ...(q === '' ? {} : { q }) },
+    })
+  ).data;
+export const fetchDepartments = async () =>
+  (await api.get<{ rows: { id: string; name: string }[] }>('/departments')).data;
+export const fetchPerson = async (id: string) => (await api.get<PersonCard>(`/people/${id}`)).data;
+export const addPerson = async (body: {
+  name: string;
+  email: string | null;
+  departmentId: string | null;
+  login: string | null;
+  roles: RoleWanted[];
+}) =>
+  (
+    await api.post<{
+      id: string;
+      name: string;
+      login: (LoginState & { temporaryPassword: string }) | null;
+    }>('/people', body)
+  ).data;
+export const changePerson = async (
+  id: string,
+  body: { name?: string; email?: string | null; departmentId?: string | null },
+) => (await api.patch<PersonCard>(`/people/${id}`, body)).data;
+export const personLeaves = async (id: string) =>
+  (await api.post<PersonCard>(`/people/${id}/leave`)).data;
+export const personReturns = async (id: string) =>
+  (await api.post<PersonCard>(`/people/${id}/return`)).data;
+export const giveRoleWithDates = async (body: RoleWanted & { userId: string }) =>
+  (await api.post<RoleRow>('/roles', body)).data;
