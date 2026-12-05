@@ -1,3 +1,5 @@
+import { ConnectionsScreen } from './screens/Connections';
+import { SetupScreen } from './screens/Setup';
 import { QueryClient, QueryClientProvider, useQuery } from '@tanstack/react-query';
 import { isAxiosError } from 'axios';
 import { FlaskConical } from 'lucide-react';
@@ -114,6 +116,7 @@ function Signed({ dev, menu }: { dev: boolean; menu: readonly MenuItem[] }) {
         <Route path="/old-files" element={<OldFiles />} />
         <Route path="/admin/logins" element={<Logins me={me.data} />} />
         <Route path="/ai" element={<AiConnectionsScreen me={me.data} />} />
+        <Route path="/admin/connections" element={<ConnectionsScreen />} />
         <Route path="/me/signin" element={<MySignIn />} />
         {__OFFICE_DEV_SERVER__ && Bench !== null && (
           <Route
@@ -202,6 +205,7 @@ export function App({
           )}
           <Route path="/sso-callback" element={<SsoCallback />} />
           <Route path="/signin" element={<SignInForm dev={dev} />} />
+          <Route path="/setup" element={<SetupScreen />} />
           <Route path="*" element={<Signed dev={dev} menu={menu} />} />
         </Routes>
       </BrowserRouter>

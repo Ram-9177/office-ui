@@ -946,3 +946,76 @@ export const personReturns = async (id: string) =>
   (await api.post<PersonCard>(`/people/${id}/return`)).data;
 export const giveRoleWithDates = async (body: RoleWanted & { userId: string }) =>
   (await api.post<RoleRow>('/roles', body)).data;
+
+// Batch 16: set up the office and connect Microsoft 365 and AI from the app.
+export interface SetupState {
+  setUp: boolean;
+  officeName: string | null;
+}
+export const setupState = async () => (await api.get<SetupState>('/setup')).data;
+export const setUpOffice = async (body: {
+  token: string;
+  organisation: { name: string };
+  office: { name: string };
+  admin: { name: string; login: string; password: string };
+}) => (await api.post<{ officeName: string; login: string }>('/setup', body)).data;
+
+export type ConnectionKind = 'microsoft' | 'ai';
+export type AiProviderKey = 'claude' | 'openai' | 'gemini';
+/** What the app may know of a pasted key: never the key, only that one is there and its last four letters. */
+export interface ConnectionKey {
+  set: boolean;
+  opens: boolean;
+  hint: string | null;
+  setAt: string | null;
+  expiresOn: string | null;
+  daysLeft: number | null;
+}
+export interface Connection {
+  kind: ConnectionKind;
+  enabled: boolean;
+  settings: {
+    tenantId?: string;
+    clientId?: string;
+    siteUrl?: string;
+    siteName?: string;
+    driveId?: string;
+    driveName?: string;
+    provider?: AiProviderKey;
+    model?: string;
+  };
+  key: ConnectionKey;
+  check: { at: string; ok: boolean; message: string | null } | null;
+  updatedAt: string | null;
+}
+export interface Connections {
+  microsoft: Connection;
+  ai: Connection;
+  providers: { key: AiProviderKey; name: string; defaultModel: string }[];
+}
+export interface Library {
+  id: string;
+  name: string;
+}
+export const fetchConnections = async () => (await api.get<Connections>('/connections')).data;
+export const saveMicrosoft = async (body: {
+  tenantId?: string;
+  clientId?: string;
+  clientSecret?: string;
+  secretExpiresOn?: string | null;
+}) => (await api.put<Connection>('/connections/microsoft', body)).data;
+export const findSite = async (siteUrl: string) =>
+  (
+    await api.post<{ connection: Connection; libraries: Library[] }>(
+      '/connections/microsoft/site',
+      { siteUrl },
+    )
+  ).data;
+export const pickLibrary = async (driveId: string) =>
+  (await api.put<Connection>('/connections/microsoft/library', { driveId })).data;
+export const saveAi = async (body: { provider: AiProviderKey; model?: string; apiKey?: string }) =>
+  (await api.put<Connection>('/connections/ai', body)).data;
+export const testConnection = async (kind: ConnectionKind) =>
+  (await api.post<Connection>(`/connections/${kind}/test`, {})).data;
+export const switchConnection = async (kind: ConnectionKind, on: boolean) =>
+  (await api.post<Connection>(`/connections/${kind}/switch`, { on })).data;

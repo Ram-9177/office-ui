@@ -29,7 +29,7 @@ describe('the dev page exists only in development', () => {
     expect(screen.queryByRole('textbox')).toBeNull();
   });
 
-  it('outside development its address shows no dev page, and nothing is asked of the server', async () => {
+  it('outside development its address shows no dev page, and the server is asked only whether the office is set up', async () => {
     at('/dev');
     render(<App dev={false} />);
 
@@ -37,7 +37,10 @@ describe('the dev page exists only in development', () => {
       await screen.findByRole('heading', { name: 'Sign in to the Chairman’s Office' }),
     ).toBeTruthy();
     expect(screen.queryByText(/made-up/i)).toBeNull();
-    expect(calls).toEqual([]);
+    // The one call: whether the office is set up yet (Batch 16), asked without a pass. Nothing of the dev page.
+    expect(calls.map((call) => [call.method, call.url, call.pass])).toEqual([
+      ['GET', '/setup', undefined],
+    ]);
   });
 
   it('with no pass, every address leads to it; picking a person signs them in', async () => {

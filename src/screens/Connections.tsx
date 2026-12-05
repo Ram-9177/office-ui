@@ -1,0 +1,383 @@
+import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import { useState } from 'react';
+import {
+  fetchConnections,
+  findSite,
+  noSignal,
+  pickLibrary,
+  saveAi,
+  saveMicrosoft,
+  switchConnection,
+  testConnection,
+  type AiProviderKey,
+  type Connection,
+  type ConnectionKind,
+  type Connections,
+  type Library,
+} from '../api';
+import { officeDay, officeTime } from '../time';
+import { Failed, Loading, NoSignal } from '../ui/states';
+import { Card, field, plain, Said, strong } from '../ui/words';
+
+/**
+ * Admin → Connections (Batch 16). Like the Claude console: paste a key, test it, switch it on or off.
+ * A pasted key is never shown again: only its last four letters and when it was pasted. The server
+ * decides everything; the screen shows what it says.
+ */
+export function ConnectionsScreen() {
+  const now = useQuery({ queryKey: ['connections'], queryFn: fetchConnections });
+  if (now.isPending) return <Loading page what="the connections" />;
+  if (now.isError) {
+    return noSignal(now.error) ? (
+      <NoSignal page onRetry={() => void now.refetch()} />
+    ) : (
+      <Failed page title="The connections could not be read." onRetry={() => void now.refetch()} />
+    );
+  }
+  return (
+    <main className="mx-auto flex max-w-3xl flex-col gap-6 p-4 sm:p-6">
+      <h1 className="text-4xl font-bold">Connections</h1>
+      <p className="text-lg text-muted">
+        Paste a key, test it, then switch it on. A key you paste is never shown again: only its last
+        four letters. To change it, paste a new one.
+      </p>
+      <MicrosoftCard connections={now.data} />
+      <AiCard connections={now.data} />
+    </main>
+  );
+}
+
+function useSaved() {
+  const client = useQueryClient();
+  return (saved: Connection) =>
+    client.setQueryData<Connections>(['connections'], (before) =>
+      before === undefined ? before : { ...before, [saved.kind]: saved },
+    );
+}
+
+/** Where a connection stands, in words: never a colour alone. */
+function Status({ connection }: { connection: Connection }) {
+  const { check, enabled } = connection;
+  const state = enabled ? 'On' : 'Off';
+  const tested =
+    check === null
+      ? 'Not tested since the last change.'
+      : `${check.ok ? 'Test passed' : 'Test failed'} at ${officeTime(check.at)}: ${check.message ?? ''}`;
+  return (
+    <div
+      className={`rounded-xl px-4 py-3 text-lg ${enabled ? 'bg-green-tint' : 'bg-paper'}`}
+      aria-live="polite"
+    >
+      <p className="font-semibold">{state}</p>
+      <p className={check !== null && !check.ok ? 'font-semibold text-red' : ''}>{tested}</p>
+    </div>
+  );
+}
+
+function KeyLine({ connection, what }: { connection: Connection; what: string }) {
+  const { key } = connection;
+  if (!key.set) return <p className="text-lg text-muted">No {what} pasted yet.</p>;
+  return (
+    <div className="text-lg">
+      <p>
+        {what[0]?.toUpperCase()}
+        {what.slice(1)} pasted{key.setAt === null ? '' : ` on ${officeTime(key.setAt)}`}: ••••
+        {key.hint ?? ''}
+      </p>
+      {!key.opens && (
+        <p className="font-semibold text-red">
+          This server cannot open the {what}. Paste it again.
+        </p>
+      )}
+      {key.expiresOn !== null && (
+        <p
+          className={
+            key.daysLeft !== null && key.daysLeft <= 30 ? 'font-semibold text-red' : 'text-muted'
+          }
+        >
+          {key.daysLeft !== null && key.daysLeft < 0
+            ? `It expired on ${officeDay(key.expiresOn)}. Make a new one in Microsoft and paste it here.`
+            : key.daysLeft !== null && key.daysLeft <= 30
+              ? `It expires on ${officeDay(key.expiresOn)}, in ${key.daysLeft} days. Make a new one in Microsoft and paste it here before then.`
+              : `It expires on ${officeDay(key.expiresOn)}.`}
+        </p>
+      )}
+    </div>
+  );
+}
+
+/** Test and the on/off switch: the same two controls on every card. */
+function TestAndSwitch({ connection }: { connection: Connection }) {
+  const saved = useSaved();
+  const test = useMutation({
+    mutationFn: () => testConnection(connection.kind),
+    onSuccess: saved,
+  });
+  const flip = useMutation({
+    mutationFn: (on: boolean) => switchConnection(connection.kind, on),
+    onSuccess: saved,
+  });
+  const name = connection.kind === 'microsoft' ? 'Microsoft 365' : 'AI inside the app';
+  return (
+    <>
+      <Status connection={connection} />
+      <div className="flex flex-wrap gap-3">
+        <button
+          type="button"
+          className={plain}
+          disabled={test.isPending}
+          onClick={() => test.mutate()}
+        >
+          {test.isPending ? 'Testing…' : 'Test the connection'}
+        </button>
+        <button
+          type="button"
+          role="switch"
+          aria-checked={connection.enabled}
+          aria-label={`${name}: ${connection.enabled ? 'on' : 'off'}`}
+          className={connection.enabled ? plain : strong}
+          disabled={flip.isPending}
+          onClick={() => flip.mutate(!connection.enabled)}
+        >
+          {connection.enabled ? 'Switch off' : 'Switch on'}
+        </button>
+      </div>
+      <Said error={test.error ?? flip.error} />
+    </>
+  );
+}
+
+function MicrosoftCard({ connections }: { connections: Connections }) {
+  const connection = connections.microsoft;
+  const saved = useSaved();
+  const [tenantId, setTenantId] = useState(connection.settings.tenantId ?? '');
+  const [clientId, setClientId] = useState(connection.settings.clientId ?? '');
+  const [secret, setSecret] = useState('');
+  const [expiresOn, setExpiresOn] = useState(connection.key.expiresOn ?? '');
+  const [siteUrl, setSiteUrl] = useState(connection.settings.siteUrl ?? '');
+  const [libraries, setLibraries] = useState<Library[]>([]);
+
+  const save = useMutation({
+    mutationFn: () =>
+      saveMicrosoft({
+        tenantId: tenantId.trim(),
+        clientId: clientId.trim(),
+        ...(secret.trim() === '' ? {} : { clientSecret: secret.trim() }),
+        ...(expiresOn === '' ? {} : { secretExpiresOn: expiresOn }),
+      }),
+    onSuccess: (done) => {
+      setSecret('');
+      saved(done);
+    },
+  });
+  const site = useMutation({
+    mutationFn: () => findSite(siteUrl.trim()),
+    onSuccess: (found) => {
+      setLibraries(found.libraries);
+      saved(found.connection);
+    },
+  });
+  const library = useMutation({ mutationFn: pickLibrary, onSuccess: saved });
+
+  const changed =
+    tenantId.trim() !== (connection.settings.tenantId ?? '') ||
+    clientId.trim() !== (connection.settings.clientId ?? '') ||
+    secret.trim() !== '' ||
+    expiresOn !== (connection.key.expiresOn ?? '');
+
+  return (
+    <Card title="Microsoft 365">
+      <p className="text-lg text-muted">
+        Where the office&rsquo;s files live. The values come from the app registered in Microsoft
+        Entra (the Microsoft setup page says where to find each).
+      </p>
+      <label className="flex flex-col gap-1 text-lg font-semibold">
+        Tenant id
+        <input
+          className={`${field} font-mono`}
+          value={tenantId}
+          autoComplete="off"
+          onChange={(event) => setTenantId(event.target.value)}
+        />
+      </label>
+      <label className="flex flex-col gap-1 text-lg font-semibold">
+        Client id
+        <input
+          className={`${field} font-mono`}
+          value={clientId}
+          autoComplete="off"
+          onChange={(event) => setClientId(event.target.value)}
+        />
+      </label>
+      <KeyLine connection={connection} what="client secret" />
+      <label className="flex flex-col gap-1 text-lg font-semibold">
+        {connection.key.set ? 'Paste a new client secret' : 'Client secret'}
+        <input
+          className={`${field} font-mono`}
+          type="password"
+          autoComplete="off"
+          placeholder={connection.key.set ? `••••${connection.key.hint ?? ''}` : ''}
+          value={secret}
+          onChange={(event) => setSecret(event.target.value)}
+        />
+      </label>
+      <label className="flex flex-col gap-1 text-lg font-semibold">
+        The day the secret expires
+        <input
+          className={field}
+          type="date"
+          value={expiresOn}
+          onChange={(event) => setExpiresOn(event.target.value)}
+        />
+      </label>
+      <Said error={save.error} />
+      <button
+        type="button"
+        className={strong}
+        disabled={!changed || save.isPending || tenantId.trim() === '' || clientId.trim() === ''}
+        onClick={() => save.mutate()}
+      >
+        Save
+      </button>
+
+      <h3 className="mt-2 text-lg font-semibold">The site and its library</h3>
+      {connection.settings.siteName !== undefined && (
+        <p className="text-lg">
+          Site: <strong>{connection.settings.siteName}</strong>
+          {connection.settings.driveName === undefined ? (
+            ' · pick its library below.'
+          ) : (
+            <>
+              {' '}
+              · library: <strong>{connection.settings.driveName}</strong>
+            </>
+          )}
+        </p>
+      )}
+      <label className="flex flex-col gap-1 text-lg font-semibold">
+        The site&rsquo;s address
+        <input
+          className={field}
+          inputMode="url"
+          placeholder="https://smru.sharepoint.com/sites/ChairmanOffice"
+          value={siteUrl}
+          onChange={(event) => setSiteUrl(event.target.value)}
+        />
+      </label>
+      <button
+        type="button"
+        className={plain}
+        disabled={siteUrl.trim() === '' || site.isPending || !connection.key.set}
+        onClick={() => site.mutate()}
+      >
+        {site.isPending ? 'Looking…' : 'Find its libraries'}
+      </button>
+      <Said error={site.error} />
+      {libraries.length > 0 && (
+        <fieldset className="flex flex-col gap-2">
+          <legend className="text-lg font-semibold">
+            Pick the library for the office&rsquo;s files
+          </legend>
+          {libraries.map((each) => (
+            <label key={each.id} className="flex min-h-11 items-center gap-3 text-lg">
+              <input
+                type="radio"
+                name="library"
+                className="size-5"
+                checked={connection.settings.driveId === each.id}
+                disabled={library.isPending}
+                onChange={() => library.mutate(each.id)}
+              />
+              {each.name}
+            </label>
+          ))}
+        </fieldset>
+      )}
+      <Said error={library.error} />
+      <TestAndSwitch connection={connection} />
+    </Card>
+  );
+}
+
+function AiCard({ connections }: { connections: Connections }) {
+  const connection = connections.ai;
+  const saved = useSaved();
+  const [provider, setProvider] = useState<AiProviderKey>(connection.settings.provider ?? 'claude');
+  const [model, setModel] = useState(connection.settings.model ?? '');
+  const [apiKey, setApiKey] = useState('');
+  const chosen = connections.providers.find((each) => each.key === provider);
+  const save = useMutation({
+    mutationFn: () =>
+      saveAi({
+        provider,
+        ...(model.trim() === '' ? {} : { model: model.trim() }),
+        ...(apiKey.trim() === '' ? {} : { apiKey: apiKey.trim() }),
+      }),
+    onSuccess: (done) => {
+      setApiKey('');
+      setModel(done.settings.model ?? '');
+      saved(done);
+    },
+  });
+  const changed =
+    provider !== connection.settings.provider ||
+    (model.trim() !== '' && model.trim() !== connection.settings.model) ||
+    apiKey.trim() !== '';
+
+  return (
+    <Card title="AI inside the app">
+      <p className="text-lg text-muted">
+        Suggests tags, answers questions from the office&rsquo;s own papers with their sources, and
+        drafts change notes. Off, the app uses its offline helper. The Confidential room is never
+        sent.
+      </p>
+      <label className="flex flex-col gap-1 text-lg font-semibold">
+        Provider
+        <select
+          className={field}
+          value={provider}
+          onChange={(event) => setProvider(event.target.value as AiProviderKey)}
+        >
+          {connections.providers.map((each) => (
+            <option key={each.key} value={each.key}>
+              {each.name}
+            </option>
+          ))}
+        </select>
+      </label>
+      <label className="flex flex-col gap-1 text-lg font-semibold">
+        Model
+        <input
+          className={`${field} font-mono`}
+          placeholder={chosen?.defaultModel ?? ''}
+          value={model}
+          onChange={(event) => setModel(event.target.value)}
+        />
+      </label>
+      <KeyLine connection={connection} what="API key" />
+      <label className="flex flex-col gap-1 text-lg font-semibold">
+        {connection.key.set ? 'Paste a new API key' : 'API key'}
+        <input
+          className={`${field} font-mono`}
+          type="password"
+          autoComplete="off"
+          placeholder={connection.key.set ? `••••${connection.key.hint ?? ''}` : ''}
+          value={apiKey}
+          onChange={(event) => setApiKey(event.target.value)}
+        />
+      </label>
+      <Said error={save.error} />
+      <button
+        type="button"
+        className={strong}
+        disabled={!changed || save.isPending}
+        onClick={() => save.mutate()}
+      >
+        Save
+      </button>
+      <TestAndSwitch connection={connection} />
+    </Card>
+  );
+}
+
+export type { ConnectionKind };
