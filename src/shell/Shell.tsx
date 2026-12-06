@@ -64,7 +64,7 @@ export function Shell(props: {
     setMore(false);
   }, [pathname]);
 
-  const items = menuFor(props.menu, role?.permissions ?? []);
+  const items = menuFor(props.menu, role?.permissions ?? [], role?.businessId == null);
 
   // One link, three shapes: a tab on a phone, an icon over its name on the rail, a row in the sidebar.
   const navLink = ({ isActive }: { isActive: boolean }) =>

@@ -151,7 +151,9 @@ function Home({ me, menu }: { me: Me; menu: readonly MenuItem[] }) {
   // The morning page first, for everyone who reads the office's papers (Batch 17).
   if (permissions.includes('office.document.view')) return <TodayScreen me={me} />;
   if (permissions.includes('office.business.view')) return <BusinessesScreen />;
-  const first = menuFor(menu, permissions).find((item) => item.to !== '/');
+  const first = menuFor(menu, permissions, role?.businessId == null).find(
+    (item) => item.to !== '/',
+  );
   if (first === undefined) {
     return (
       <Empty
