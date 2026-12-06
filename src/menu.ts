@@ -18,12 +18,21 @@ import {
 } from 'lucide-react';
 import type { MyRole } from './api';
 
-/** One line of the menu: where it goes, and the permission a person needs to see it. */
+/** The three parts of the sidebar, in order. */
+export type MenuGroup = 'work' | 'records' | 'admin';
+export const GROUPS: readonly { id: MenuGroup; label: string }[] = [
+  { id: 'work', label: 'Daily work' },
+  { id: 'records', label: 'Papers and records' },
+  { id: 'admin', label: 'Office admin' },
+];
+
+/** One line of the menu: where it goes, the permission a person needs to see it, and its part. */
 export interface MenuItem {
   label: string;
   to: string;
   permission: string;
   icon: LucideIcon;
+  group?: MenuGroup;
 }
 
 /**
@@ -31,51 +40,95 @@ export interface MenuItem {
  * permissions, never from the name of a role. Each step adds the line of the screen it builds.
  */
 export const MENU: readonly MenuItem[] = [
-  { label: 'Today', to: '/', permission: 'office.document.view', icon: Sun },
-  { label: 'Businesses', to: '/businesses', permission: 'office.business.view', icon: LibraryBig },
-  { label: 'Search', to: '/search', permission: 'office.search.use', icon: Search },
-  { label: 'Inbox', to: '/inbox', permission: 'office.inbox.view', icon: Inbox },
-  { label: 'Mail', to: '/mail', permission: 'office.mail.view', icon: Mail },
-  { label: 'Register', to: '/register', permission: 'office.register.view', icon: BookOpenText },
+  { label: 'Today', to: '/', permission: 'office.document.view', icon: Sun, group: 'work' },
+  {
+    label: 'Businesses',
+    to: '/businesses',
+    permission: 'office.business.view',
+    icon: LibraryBig,
+    group: 'records',
+  },
+  { label: 'Search', to: '/search', permission: 'office.search.use', icon: Search, group: 'work' },
+  { label: 'Inbox', to: '/inbox', permission: 'office.inbox.view', icon: Inbox, group: 'work' },
+  { label: 'Mail', to: '/mail', permission: 'office.mail.view', icon: Mail, group: 'work' },
+  {
+    label: 'Register',
+    to: '/register',
+    permission: 'office.register.view',
+    icon: BookOpenText,
+    group: 'records',
+  },
   {
     label: 'Keep the list',
     to: '/admin/businesses',
     permission: 'office.business.manage',
     icon: Building2,
+    group: 'admin',
   },
   {
     label: 'People and roles',
     to: '/admin/people',
     permission: 'office.role.view',
     icon: UsersRound,
+    group: 'admin',
   },
-  { label: 'Old files', to: '/old-files', permission: 'office.legacy.manage', icon: Archive },
+  {
+    label: 'Old files',
+    to: '/old-files',
+    permission: 'office.legacy.manage',
+    icon: Archive,
+    group: 'admin',
+  },
   {
     label: 'Letterheads',
     to: '/letterheads',
     permission: 'office.letterhead.manage',
     icon: Stamp,
+    group: 'admin',
   },
-  { label: 'Logins', to: '/admin/logins', permission: 'office.login.manage', icon: KeyRound },
-  { label: 'AI apps', to: '/ai', permission: 'office.ai.manage', icon: Bot },
+  {
+    label: 'Logins',
+    to: '/admin/logins',
+    permission: 'office.login.manage',
+    icon: KeyRound,
+    group: 'admin',
+  },
+  { label: 'AI apps', to: '/ai', permission: 'office.ai.manage', icon: Bot, group: 'admin' },
   {
     label: 'Connections',
     to: '/admin/connections',
     permission: 'office.connection.manage',
     icon: PlugZap,
+    group: 'admin',
   },
   {
     label: 'Settings',
     to: '/admin/settings',
     permission: 'office.setting.manage',
     icon: SlidersHorizontal,
+    group: 'admin',
   },
-  { label: 'History', to: '/history', permission: 'office.history.view', icon: History },
+  {
+    label: 'History',
+    to: '/history',
+    permission: 'office.history.view',
+    icon: History,
+    group: 'records',
+  },
 ];
 
-/** The lines a person may see, given the permissions of the role they are working in. */
-export const menuFor = (menu: readonly MenuItem[], permissions: readonly string[]): MenuItem[] =>
-  menu.filter((item) => permissions.includes(item.permission));
+/**
+ * The lines a person may see, given the permissions of the role they are working in, part by part
+ * (daily work first), keeping the order of the list inside each part.
+ */
+export const menuFor = (menu: readonly MenuItem[], permissions: readonly string[]): MenuItem[] => {
+  const mine = menu.filter((item) => permissions.includes(item.permission));
+  const rank = (item: MenuItem) => GROUPS.findIndex((group) => group.id === (item.group ?? 'work'));
+  return mine
+    .map((item, at) => ({ item, at }))
+    .sort((a, b) => rank(a.item) - rank(b.item) || a.at - b.at)
+    .map(({ item }) => item);
+};
 
 /** Where a role holds, in words: the whole office, or the one Business it names. */
 export const scopeOf = (role: Pick<MyRole, 'campusName' | 'business'>): string =>

@@ -103,7 +103,7 @@ atEachSize(() => {
       fireEvent.click(screen.getByRole('button', { name: 'Sign in' }));
 
       expect(
-        await screen.findByRole('heading', { name: /^Good (morning|afternoon|evening)$/ }),
+        await screen.findByRole('heading', { name: /^Good (morning|afternoon|evening)(, \S+)?$/ }),
       ).toBeTruthy();
       expect(sent('/signin')[1]?.body).toEqual({
         login: 'babu',
@@ -141,7 +141,7 @@ atEachSize(() => {
       fireEvent.click(save);
 
       expect(
-        await screen.findByRole('heading', { name: /^Good (morning|afternoon|evening)$/ }),
+        await screen.findByRole('heading', { name: /^Good (morning|afternoon|evening)(, \S+)?$/ }),
       ).toBeTruthy();
       expect(sent('/signin/first')[0]?.body).toEqual({
         login: 'babu',

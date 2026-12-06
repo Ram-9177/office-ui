@@ -101,7 +101,10 @@ export function RegisterScreen({ me }: { me: Me }) {
           title={q === '' ? 'No line has been written in this register yet.' : 'No line matches.'}
         />
       )}
-      <ul className="mt-5 flex flex-col gap-3" aria-label="Lines of the register">
+      <ul
+        className="mt-5 divide-y divide-line overflow-hidden rounded-2xl border border-line bg-card shadow-xs"
+        aria-label="Lines of the register"
+      >
         {found.data?.rows.map((line) => (
           <Line key={line.id} me={me} line={line} onDone={again} />
         ))}
@@ -291,7 +294,7 @@ export function Line(props: { me: Me; line: RegisterLine; onDone: () => void; sh
       can('office.register.strike'));
 
   return (
-    <li className="rounded-2xl border border-line bg-card px-5 py-4">
+    <li className="px-5 py-4 hover:bg-hover/60">
       <p className="flex flex-wrap items-baseline gap-x-4 gap-y-1 text-lg">
         <span className={`font-mono font-bold ${struck ? 'line-through' : ''}`}>{line.number}</span>
         <span>{officeDay(line.entryDate)}</span>

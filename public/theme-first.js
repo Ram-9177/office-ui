@@ -1,16 +1,12 @@
-// Batch 21: the theme before the first paint, as a file of our own, so the page needs no inline script
-// and the browser can refuse every script that is not the app's own (Content-Security-Policy).
-// The Desk's theme before the first paint: the person's choice on this device, or light from
-// 7 am to 7 pm and dark after. Only the choice is kept here, nothing about the person.
+// Batch 21: a file of our own, so the page needs no inline script and the browser can refuse every
+// script that is not the app's own (Content-Security-Policy). Since 6 December the office is light
+// only (Sri's ruling); this clears a night choice an earlier version kept on this device.
 /* global localStorage, document */
 (function () {
-  var m = 'auto';
   try {
-    m = localStorage.getItem('office-theme') || 'auto';
+    localStorage.removeItem('office-theme');
   } catch {
-    // Storage refused (a private window): keep the clock's choice.
+    // Storage refused (a private window): nothing was kept, so nothing to clear.
   }
-  var h = new Date().getHours();
-  document.documentElement.dataset.theme =
-    m === 'light' || m === 'dark' ? m : h >= 7 && h < 19 ? 'light' : 'dark';
+  document.documentElement.dataset.theme = 'light';
 })();

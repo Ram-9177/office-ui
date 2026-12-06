@@ -72,7 +72,10 @@ export function Logins({ me }: { me: Me }) {
           <Failed title="The logins could not be loaded." onRetry={() => void found.refetch()} />
         ))}
       {found.data?.rows.length === 0 && <Empty title="Nobody has a login yet." />}
-      <ul className="mt-6 flex flex-col gap-3" aria-label="Logins of the office">
+      <ul
+        className="mt-6 divide-y divide-line overflow-hidden rounded-2xl border border-line bg-card shadow-xs"
+        aria-label="Logins of the office"
+      >
         {found.data?.rows.map((row) => (
           <LoginLine
             key={row.id}
@@ -172,7 +175,7 @@ function LoginLine(props: {
   ].filter((each): each is string => typeof each === 'string');
 
   return (
-    <li className="rounded-2xl border border-line bg-card px-5 py-4">
+    <li className="px-5 py-4">
       <p className="text-lg">
         <span className="font-bold">{row.person.name ?? 'Someone'}</span>{' '}
         <span className="font-mono">{row.login}</span>

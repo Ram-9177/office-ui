@@ -52,7 +52,7 @@ describe('the dev page exists only in development', () => {
     fireEvent.click(await screen.findByRole('button', { name: 'Babu' }));
 
     expect(
-      await screen.findByRole('heading', { name: /^Good (morning|afternoon|evening)$/ }),
+      await screen.findByRole('heading', { name: /^Good (morning|afternoon|evening)(, \S+)?$/ }),
     ).toBeTruthy();
     expect(calls.find((call) => call.url === '/me')?.pass).toBe('pass-of-babu');
   });

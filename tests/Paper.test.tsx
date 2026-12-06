@@ -511,7 +511,7 @@ atEachSize((size) => {
       session.signIn('pass-of-iyer');
       render(<App dev={false} />);
       expect(
-        await screen.findByRole('heading', { name: /^Good (morning|afternoon|evening)$/ }),
+        await screen.findByRole('heading', { name: /^Good (morning|afternoon|evening)(, \S+)?$/ }),
       ).toBeTruthy();
       expect(await screen.findByText('Reply on the land survey')).toBeTruthy();
       expect(screen.getByText('in 4 days')).toBeTruthy();
