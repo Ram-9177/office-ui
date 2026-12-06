@@ -255,7 +255,8 @@ atEachSize((size) => {
         return paperAnswers(call);
       });
       render(<App dev={false} />);
-      fireEvent.change(await screen.findByLabelText('The AI to use'), {
+      const bar = await screen.findByRole('group', { name: 'Change the whole paper' });
+      fireEvent.change(await within(bar).findByLabelText('AI level'), {
         target: { value: 'claude-opus-5-5' },
       });
       fireEvent.click(screen.getByRole('button', { name: 'Improve the whole paper' }));
@@ -345,9 +346,11 @@ atEachSize((size) => {
       const ask = within(panel).getByRole<HTMLButtonElement>('button', { name: 'Ask' });
       expect(ask.disabled).toBe(true);
       // A model that cannot search the web cannot be asked to.
-      fireEvent.change(within(panel).getByLabelText('Model'), { target: { value: 'old-model' } });
+      fireEvent.change(within(panel).getByLabelText('AI level'), {
+        target: { value: 'old-model' },
+      });
       expect(within(panel).getByLabelText<HTMLInputElement>('Deep research').disabled).toBe(true);
-      fireEvent.change(within(panel).getByLabelText('Model'), {
+      fireEvent.change(within(panel).getByLabelText('AI level'), {
         target: { value: 'claude-haiku-5-5' },
       });
       fireEvent.click(within(panel).getByLabelText('The web, quickly'));

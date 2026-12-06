@@ -1200,10 +1200,22 @@ export const switchConnection = async (kind: ConnectionKind, on: boolean) =>
   (await api.post<Connection>(`/connections/${kind}/switch`, { on })).data;
 
 // Batch 17: one-click layout, models, letterheads, the download and sharing the app's own link.
+/** Batch 20: a model as people pick it, by its level. */
+export interface LevelledModel {
+  id: string;
+  label: string;
+  web?: boolean;
+  level?: 'low' | 'medium' | 'top' | 'topmost';
+  levelName?: string;
+  says?: string;
+  cost?: string;
+}
 export interface AiModels {
   provider: string | null;
+  /** The cheapest model: used when nobody picks a level. */
   usual: string | null;
-  models: { id: string; label: string; web?: boolean }[];
+  models: LevelledModel[];
+  mostLevel?: 'low' | 'medium' | 'top' | 'topmost';
 }
 export const fetchModels = async () => (await api.get<AiModels>('/ai/models')).data;
 

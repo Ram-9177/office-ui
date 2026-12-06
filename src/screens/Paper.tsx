@@ -16,6 +16,7 @@ import {
   improvePaper,
   askAboutPaper,
   type Research,
+  type LevelledModel,
   mailPaper,
   type Improved,
   fetchExactLook,
@@ -28,7 +29,7 @@ import {
   type Align,
   type Reason,
 } from '../api';
-import { SendOut, VoiceButton, VoiceNotes } from './PaperMore';
+import { LevelPicker, SendOut, VoiceButton, VoiceNotes } from './PaperMore';
 import { officeTime } from '../time';
 import { Failed, Loading } from '../ui/states';
 import { Said } from '../ui/words';
@@ -270,23 +271,16 @@ export function PaperDesk({
       />
 
       {editable && (
-        <div className="mt-3 hidden flex-wrap items-end gap-3 rounded-lg border border-ruled bg-sheet p-3 lg:flex">
-          {(models.data?.models.length ?? 0) > 0 && (
-            <label className="flex flex-col gap-1 text-base font-semibold">
-              The AI to use
-              <select
-                className="min-h-11 rounded-md border-2 border-pen bg-white px-2 text-base"
-                value={model ?? models.data?.usual ?? ''}
-                onChange={(e) => setModel(e.target.value)}
-              >
-                {models.data?.models.map((m) => (
-                  <option key={m.id} value={m.id}>
-                    {m.label}
-                  </option>
-                ))}
-              </select>
-            </label>
-          )}
+        <div
+          role="group"
+          aria-label="Change the whole paper"
+          className="mt-3 hidden flex-wrap items-end gap-3 rounded-lg border border-ruled bg-sheet p-3 lg:flex"
+        >
+          <LevelPicker
+            models={models.data?.models ?? []}
+            value={model ?? models.data?.usual ?? undefined}
+            onChange={setModel}
+          />
           <label className="flex min-w-0 flex-1 basis-72 flex-col gap-1 text-base font-semibold">
             What should change in the whole paper? (empty: tidy the layout only)
             <input
@@ -1232,25 +1226,25 @@ const RESEARCH: { key: Research; label: string; hint: string; web: boolean }[] =
   {
     key: 'paper',
     label: 'This paper',
-    hint: 'Answers from this paper only, naming its paragraphs.',
+    hint: 'Answers from this paper only, naming its paragraphs. Cost ₹.',
     web: false,
   },
   {
     key: 'office',
     label: 'Office papers and mails',
-    hint: 'This paper and what the office holds on it.',
+    hint: 'This paper and what the office holds on it. Cost ₹.',
     web: false,
   },
   {
     key: 'web',
     label: 'The web, quickly',
-    hint: 'A few web searches, with their sources.',
+    hint: 'A few web searches, with their sources. Cost ₹₹: each search is paid.',
     web: true,
   },
   {
     key: 'deep',
     label: 'Deep research',
-    hint: 'Many sources, a considered answer. Takes minutes.',
+    hint: 'Many sources, a considered answer. Takes minutes. Cost ₹₹₹₹: keep it for what matters.',
     web: true,
   },
 ];
@@ -1268,7 +1262,7 @@ function AskTheAi({
   onClearSelection,
 }: {
   paperId: string;
-  models: { id: string; label: string; web?: boolean }[];
+  models: LevelledModel[];
   usual: string | undefined;
   selected: string;
   onClearSelection: () => void;
@@ -1364,21 +1358,7 @@ function AskTheAi({
           <p className="text-base text-pencil">{RESEARCH.find((r) => r.key === research)?.hint}</p>
         </fieldset>
         <div className="flex flex-wrap items-end gap-3">
-          <label className="flex flex-col gap-1 text-base font-semibold">
-            Model
-            <select
-              className="min-h-11 rounded-md border-2 border-pen bg-white px-2 text-base"
-              value={chosen ?? ''}
-              onChange={(e) => setModel(e.target.value)}
-            >
-              {models.map((m) => (
-                <option key={m.id} value={m.id}>
-                  {m.label}
-                  {m.web === false ? ' (no web)' : ''}
-                </option>
-              ))}
-            </select>
-          </label>
+          <LevelPicker models={models} value={chosen} onChange={setModel} />
           <button
             type="submit"
             disabled={ask.isPending || question.trim().length < 2}

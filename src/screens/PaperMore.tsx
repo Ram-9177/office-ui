@@ -41,6 +41,7 @@ import {
   type Align,
   type FitPlan,
   type Heard,
+  type LevelledModel,
   type PaperCard,
   type Reason,
 } from '../api';
@@ -327,7 +328,8 @@ export function SendOut({
           </div>
           <p className="text-base text-pencil">
             On a letterhead, tables and deep indents are always fitted inside its margins. The words
-            never change: only where each paragraph sits.
+            never change: only where each paragraph sits. The office’s rules cost nothing; the AI
+            costs ₹ for a paper, at the cheapest level.
           </p>
           {planned.isPending && <p className="text-base">Working out the alignment…</p>}
           <Said error={planned.error} />
@@ -1117,5 +1119,38 @@ export function SideBySide({
         </>
       )}
     </section>
+  );
+}
+
+/**
+ * The AI level (Batch 20): people pick Low, Medium, Top or Topmost, with its cost in ₹ signs, not a
+ * model's name. It starts at the cheapest; the admin decides the highest level offered.
+ */
+export function LevelPicker({
+  models,
+  value,
+  onChange,
+}: {
+  models: LevelledModel[];
+  value: string | undefined;
+  onChange: (id: string) => void;
+}) {
+  const picked = models.find((m) => m.id === value) ?? models[0];
+  if (models.length === 0) return null;
+  return (
+    <div className="flex flex-col gap-1">
+      <label className="flex flex-col gap-1 text-base font-semibold">
+        AI level
+        <select className={box} value={picked?.id ?? ''} onChange={(e) => onChange(e.target.value)}>
+          {models.map((m) => (
+            <option key={m.id} value={m.id}>
+              {m.levelName ?? m.label} {m.cost ?? ''} · {m.label}
+              {m.web === false ? ' (no web)' : ''}
+            </option>
+          ))}
+        </select>
+      </label>
+      {picked?.says !== undefined && <span className="text-sm text-pencil">{picked.says}</span>}
+    </div>
   );
 }
