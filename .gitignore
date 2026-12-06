@@ -1,0 +1,17 @@
+# what npm installs and what tools write
+node_modules/
+dist/
+coverage/
+
+# secrets and local settings never go into Git. .env.example holds the names only.
+.env
+.env.*
+!.env.example
+*.pem
+*.key
+
+# editors and the operating system
+.DS_Store
+.idea/
+.vscode/
+*.log
