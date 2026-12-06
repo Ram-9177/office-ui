@@ -56,6 +56,7 @@ atEachSize(() => {
       expect(await screen.findByRole('heading', { name: 'Settings', level: 1 })).toBeTruthy();
       expect(screen.getByText('Now: No')).toBeTruthy();
       expect(screen.getAllByText(/The usual value/).length).toBe(2);
+      expect(screen.getAllByRole('main')).toHaveLength(1);
     });
 
     it('turns a yes-no setting with one tap, and sends a number as a number', async () => {

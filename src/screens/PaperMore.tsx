@@ -172,20 +172,29 @@ export function SendOut({
     mutationFn: () => fetchFitLook(paper.id, headId, align),
     onSuccess: (address) => setLook(address),
   });
+  // Every way out leaves a line in the paper's history: show it at once.
+  const logged = () => void client.invalidateQueries({ queryKey: ['file-history', paper.id] });
   const download = useMutation({
     mutationFn: () =>
       downloadPaper(paper.id, `${paper.title}.${format}`, headId, format, reason, align),
+    onSuccess: logged,
   });
   const print = useMutation({
     mutationFn: () => printablePaper(paper.id, headId, reason, align),
-    onSuccess: (address) => setPrinting(address),
+    onSuccess: (address) => {
+      setPrinting(address);
+      logged();
+    },
   });
   const qr = useMutation({
     mutationFn: async () => {
       await recordShare(paper.id, 'qr', reason);
       return fetchPaperCode(paper.id, window.location.origin);
     },
-    onSuccess: (address) => setCode(address),
+    onSuccess: (address) => {
+      setCode(address);
+      logged();
+    },
   });
   const added = useMutation({
     mutationFn: (file: File) => addLetterhead(newHead.trim(), file),
@@ -215,7 +224,7 @@ export function SendOut({
       href={given ? href : undefined}
       target={how === 'whatsapp' ? '_blank' : undefined}
       rel="noopener noreferrer"
-      onClick={() => void recordShare(paper.id, how, reason)}
+      onClick={() => void recordShare(paper.id, how, reason).then(logged)}
     >
       {icon}
       {label}

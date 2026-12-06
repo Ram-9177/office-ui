@@ -40,7 +40,7 @@ export function ConnectionsScreen() {
     );
   }
   return (
-    <main className="mx-auto flex max-w-3xl flex-col gap-6 p-4 sm:p-6">
+    <div className="mx-auto flex max-w-3xl flex-col gap-6 p-4 sm:p-6">
       <h1 className="text-4xl font-bold">Connections</h1>
       <p className="text-lg text-muted">
         Paste a key, test it, then switch it on. A key you paste is never shown again: only its last
@@ -50,7 +50,7 @@ export function ConnectionsScreen() {
       <AiCard connections={now.data} />
       {now.data.flow !== undefined && <FlowCard connection={now.data.flow} />}
       <MoreMicrosoftCard />
-    </main>
+    </div>
   );
 }
 

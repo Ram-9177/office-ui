@@ -123,23 +123,23 @@ const who = (n: number, name: string, roles: MyRole[]): Me => ({
   roles,
 });
 
-export const ANAND = who(1, 'Anand', [
-  role(1, 'records_owner', 'Records owner', [
-    ...STAFF,
-    'office.business.manage',
-    'office.matter.manage',
-    'office.role.view',
-    'office.history.view',
-    'office.document.refile',
-    'office.draft.deleteany',
-    'office.revision.withdrawany',
-    'office.register.strike',
-    'office.legacy.manage',
-    'office.letterhead.manage',
-  ]),
-]);
+/** Sri, 6 Dec: everyone except the admin has the same work (the server's catalogue). */
+const WORK = [
+  ...STAFF,
+  'office.business.manage',
+  'office.matter.manage',
+  'office.role.view',
+  'office.history.view',
+  'office.document.refile',
+  'office.draft.deleteany',
+  'office.revision.withdrawany',
+  'office.register.strike',
+  'office.legacy.manage',
+  'office.letterhead.manage',
+];
+export const ANAND = who(1, 'Anand', [role(1, 'records_owner', 'Records owner', WORK)]);
 export const BABU = who(2, 'Babu', [
-  role(2, 'staff', 'Office staff', STAFF),
+  role(2, 'staff', 'Office staff', WORK),
   role(3, 'confidential_reader', 'Confidential room', [...ENTER, 'office.confidential.open']),
 ]);
 export const FARAH = who(8, 'Ms Farah', [
@@ -147,6 +147,7 @@ export const FARAH = who(8, 'Ms Farah', [
     ...ENTER,
     'office.business.view',
     'office.business.manage',
+    'office.business.limit',
     'office.role.view',
     'office.role.give',
     'office.history.view',
@@ -161,21 +162,10 @@ export const FARAH = who(8, 'Ms Farah', [
 ]);
 export const IYER = who(7, 'Dr Iyer', [
   role(5, 'chairman', 'Chairman', [
-    ...ENTER,
-    'office.business.view',
-    'office.matter.view',
+    ...WORK,
     'office.limited.reach',
-    'office.document.view',
     'office.confidential.open',
-    'office.register.view',
-    'office.search.use',
-    'office.mail.connect',
-    'office.mail.view',
-    'office.mail.hide',
     'office.mail.chairman',
-    'office.paper.share',
-    'office.ai.view',
-    'office.ai.connect',
   ]),
 ]);
 const PEOPLE: Record<string, Me> = { anand: ANAND, babu: BABU, farah: FARAH, iyer: IYER };
