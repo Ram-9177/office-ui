@@ -8,7 +8,7 @@ import { isAxiosError } from 'axios';
 import { FlaskConical } from 'lucide-react';
 import { lazy, Suspense, useEffect, useState, type ReactNode } from 'react';
 import { BrowserRouter, Navigate, Route, Routes } from 'react-router';
-import { fetchMe, noSignal, sentenceOf, whenRolesChange, type Me } from './api';
+import { fetchMe, noSignal, sentenceOf, signOutEverywhere, whenRolesChange, type Me } from './api';
 import { MENU, menuFor, type MenuItem } from './menu';
 import { KeepBusinesses, PeopleAndRoles } from './screens/Admin';
 import { AiConnectionsScreen } from './screens/AiConnections';
@@ -98,7 +98,7 @@ function Signed({ dev, menu }: { dev: boolean; menu: readonly MenuItem[] }) {
     <Shell
       me={me.data}
       menu={Bench === null ? menu : [...menu, ...BENCH_LINE]}
-      onChangePerson={() => session.signOut()}
+      onChangePerson={() => (dev ? session.signOut() : void signOutEverywhere())}
       changeWords={dev ? 'Pick another person' : 'Sign out'}
     >
       <Routes>

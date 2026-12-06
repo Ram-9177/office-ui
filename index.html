@@ -6,19 +6,7 @@
     <meta name="theme-color" content="#ffffff" />
     <link rel="icon" type="image/svg+xml" href="/one.svg" />
     <title>Chairman's Office</title>
-    <script>
-      // The Desk's theme before the first paint: the person's choice on this device, or light from
-      // 7 am to 7 pm and dark after. Only the choice is kept here, nothing about the person.
-      (function () {
-        var m = 'auto';
-        try {
-          m = localStorage.getItem('office-theme') || 'auto';
-        } catch (e) {}
-        var h = new Date().getHours();
-        document.documentElement.dataset.theme =
-          m === 'light' || m === 'dark' ? m : h >= 7 && h < 19 ? 'light' : 'dark';
-      })();
-    </script>
+    <script src="/theme-first.js"></script>
   </head>
   <body>
     <div id="root"></div>

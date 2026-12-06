@@ -556,6 +556,8 @@ export function usual(call: Call): Answer {
     };
   if (method === 'GET' && /^\/(documents|matters)\/[^/]+\/voice-notes$/.test(url))
     return { status: 200, data: { page: 1, pageSize: 50, total: 0, rows: [] } };
+  if (method === 'POST' && url === '/me/sign-out')
+    return { status: 200, data: { signedOut: true } };
   if (method === 'POST' && /^\/documents\/[^/]+\/seen$/.test(url))
     return { status: 200, data: { version: 1 } };
   if (method === 'POST' && url === '/dev/pass') {

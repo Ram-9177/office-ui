@@ -1604,3 +1604,16 @@ export async function fetchVoiceAudio(clipId: string): Promise<string> {
   const response = await api.get<Blob>(`/voice-clips/${clipId}/audio`, asFile);
   return URL.createObjectURL(new Blob([response.data], { type: 'audio/wav' }));
 }
+
+/**
+ * Signing out (Batch 21): the server ends every pass of this person, on every device, then this tab
+ * forgets its own. If the server cannot be reached, the tab still forgets it.
+ */
+export async function signOutEverywhere(): Promise<void> {
+  try {
+    await api.post('/me/sign-out', {});
+  } catch {
+    // Signed out here all the same.
+  }
+  session.signOut();
+}
