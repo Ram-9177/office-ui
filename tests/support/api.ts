@@ -641,6 +641,9 @@ export function usual(call: Call): Answer {
           ],
         },
       };
+    if (url === '/mail-accounts')
+      return { status: 200, data: { primary: { connected: true, tenantId: 't-1' }, rows: [] } };
+    if (url === '/mail-accounts/choices') return { status: 200, data: { primary: true, rows: [] } };
     if (url === '/ai/apps') return { status: 200, data: { apps: [], connections: [] } };
     if (url === '/ai/calls')
       return { status: 200, data: { page: 1, pageSize: 100, total: 0, rows: [] } };

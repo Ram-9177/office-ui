@@ -73,6 +73,58 @@ atEachSize(() => {
       expect(screen.queryByRole('link', { name: 'Connections' })).toBeNull();
     });
 
+    it('adds a Business’s own Microsoft account; it is switched on only after a test that works', async () => {
+      let rows: unknown[] = [];
+      office((call) => {
+        if (call.method === 'GET' && call.url === '/connections') {
+          return { status: 200, data: { microsoft, ai, providers: PROVIDERS } };
+        }
+        if (call.method === 'GET' && call.url === '/mail-accounts')
+          return { status: 200, data: { primary: { connected: true, tenantId: 't-1' }, rows } };
+        if (call.method === 'POST' && call.url === '/mail-accounts') {
+          rows = [
+            {
+              id: 'acc-1',
+              name: 'Sunrise University 365',
+              tenantId: 't-2',
+              clientId: 'c-2',
+              key: { set: true, hint: 'SECX' },
+              enabled: false,
+              check: null,
+            },
+          ];
+          return { status: 201, data: rows[0] };
+        }
+        return undefined;
+      });
+      session.signIn('pass-of-farah');
+      at('/admin/connections');
+      render(<App dev={false} />);
+      const card = await screen.findByRole('region', { name: 'More Microsoft accounts, for mail' });
+      fireEvent.change(within(card).getByLabelText('Name, as the office calls it'), {
+        target: { value: 'Sunrise University 365' },
+      });
+      fireEvent.change(within(card).getByLabelText('Its tenant id'), { target: { value: 't-2' } });
+      fireEvent.change(within(card).getByLabelText('Its client id'), { target: { value: 'c-2' } });
+      fireEvent.change(within(card).getByLabelText('Its client secret'), {
+        target: { value: SECRET },
+      });
+      fireEvent.click(within(card).getByRole('button', { name: 'Add the account' }));
+      expect(
+        await within(card).findByText(/Secret ending SECX · Off · not tested yet/),
+      ).toBeTruthy();
+      expect(sent('POST', '/mail-accounts')[0]?.body).toEqual({
+        name: 'Sunrise University 365',
+        tenantId: 't-2',
+        clientId: 'c-2',
+        secret: SECRET,
+      });
+      expect(within(card).getByLabelText<HTMLInputElement>('Its client secret').value).toBe('');
+      expect(document.body.textContent).not.toContain(SECRET);
+      const on = within(card).getByRole<HTMLButtonElement>('button', { name: 'Switch on' });
+      expect(on.disabled).toBe(true);
+    });
+
     it('pastes the Microsoft secret, sends it once, and then shows only its last four letters', async () => {
       office((call) => {
         if (call.method === 'GET' && call.url === '/connections') {

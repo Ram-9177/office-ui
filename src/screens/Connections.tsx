@@ -7,6 +7,10 @@ import {
   pickLibrary,
   saveAi,
   saveFlow,
+  addMailAccount,
+  fetchMailAccounts,
+  switchMailAccount,
+  testMailAccount,
   saveMicrosoft,
   switchConnection,
   testConnection,
@@ -45,6 +49,7 @@ export function ConnectionsScreen() {
       <MicrosoftCard connections={now.data} />
       <AiCard connections={now.data} />
       {now.data.flow !== undefined && <FlowCard connection={now.data.flow} />}
+      <MoreMicrosoftCard />
     </main>
   );
 }
@@ -432,6 +437,137 @@ function FlowCard({ connection }: { connection: Connection }) {
         Save
       </button>
       <TestAndSwitch connection={connection} />
+    </Card>
+  );
+}
+
+/**
+ * More Microsoft accounts under the office's umbrella (Batch 18). The office's own Microsoft 365 above
+ * holds the files and its mailboxes; a Business with a Microsoft 365 of its own is added here, so its
+ * mailboxes can be read too. Each is tested before it is switched on; its secret is never shown again.
+ */
+function MoreMicrosoftCard() {
+  const client = useQueryClient();
+  const list = useQuery({ queryKey: ['mail-accounts'], queryFn: fetchMailAccounts });
+  const [name, setName] = useState('');
+  const [tenantId, setTenantId] = useState('');
+  const [clientId, setClientId] = useState('');
+  const [secret, setSecret] = useState('');
+  const refresh = () => void client.invalidateQueries({ queryKey: ['mail-accounts'] });
+  const add = useMutation({
+    mutationFn: () => addMailAccount({ name, tenantId, clientId, secret }),
+    onSuccess: () => {
+      setName('');
+      setTenantId('');
+      setClientId('');
+      setSecret('');
+      refresh();
+    },
+  });
+  const test = useMutation({ mutationFn: testMailAccount, onSuccess: refresh });
+  const flip = useMutation({
+    mutationFn: ({ id, on }: { id: string; on: boolean }) => switchMailAccount(id, on),
+    onSuccess: refresh,
+  });
+  return (
+    <Card title="More Microsoft accounts, for mail">
+      <p className="text-lg text-muted">
+        For a Business with its own Microsoft 365. Its mailboxes are then read like the
+        office&rsquo;s, and its mail is shown only to that Business&rsquo;s people and the Chairman.
+        In that Microsoft account, register an app with the Mail.Read permission (given by its
+        admin) and paste its three values here.
+      </p>
+      {(list.data?.rows.length ?? 0) > 0 && (
+        <ul className="flex flex-col gap-2">
+          {list.data?.rows.map((account) => (
+            <li
+              key={account.id}
+              className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-line bg-paper px-4 py-3"
+            >
+              <div className="min-w-0">
+                <p className="text-lg font-bold">{account.name}</p>
+                <p className="text-base text-muted">
+                  Secret ending {account.key.hint ?? '—'} · {account.enabled ? 'On' : 'Off'}
+                  {account.check === null
+                    ? ' · not tested yet'
+                    : ` · ${account.check.ok ? 'tested, works' : (account.check.message ?? 'test failed')}`}
+                </p>
+              </div>
+              <div className="flex flex-wrap gap-2">
+                <button
+                  type="button"
+                  className={plain}
+                  disabled={test.isPending}
+                  onClick={() => test.mutate(account.id)}
+                >
+                  Test
+                </button>
+                <button
+                  type="button"
+                  className={account.enabled ? plain : strong}
+                  disabled={flip.isPending || (!account.enabled && account.check?.ok !== true)}
+                  onClick={() => flip.mutate({ id: account.id, on: !account.enabled })}
+                >
+                  {account.enabled ? 'Switch off' : 'Switch on'}
+                </button>
+              </div>
+            </li>
+          ))}
+        </ul>
+      )}
+      <form
+        aria-label="Add a Microsoft account"
+        className="flex flex-col gap-3"
+        onSubmit={(event) => {
+          event.preventDefault();
+          add.mutate();
+        }}
+      >
+        <label className="flex flex-col gap-1 text-lg font-semibold">
+          Name, as the office calls it
+          <input className={field} value={name} onChange={(e) => setName(e.target.value)} />
+        </label>
+        <label className="flex flex-col gap-1 text-lg font-semibold">
+          Its tenant id
+          <input
+            className={`${field} font-mono`}
+            value={tenantId}
+            onChange={(e) => setTenantId(e.target.value)}
+          />
+        </label>
+        <label className="flex flex-col gap-1 text-lg font-semibold">
+          Its client id
+          <input
+            className={`${field} font-mono`}
+            value={clientId}
+            onChange={(e) => setClientId(e.target.value)}
+          />
+        </label>
+        <label className="flex flex-col gap-1 text-lg font-semibold">
+          Its client secret
+          <input
+            className={`${field} font-mono`}
+            type="password"
+            autoComplete="off"
+            value={secret}
+            onChange={(e) => setSecret(e.target.value)}
+          />
+        </label>
+        <Said error={add.error ?? test.error ?? flip.error} />
+        <button
+          type="submit"
+          className={strong}
+          disabled={
+            add.isPending ||
+            name.trim() === '' ||
+            tenantId.trim() === '' ||
+            clientId.trim() === '' ||
+            secret.trim() === ''
+          }
+        >
+          Add the account
+        </button>
+      </form>
     </Card>
   );
 }

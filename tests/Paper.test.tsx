@@ -274,6 +274,100 @@ atEachSize((size) => {
       });
     });
 
+    it('changes the whole paper the way the person asks', async () => {
+      if (size.width < 1024) return;
+      office((call) => {
+        if (call.url === '/ai/models')
+          return {
+            status: 200,
+            data: {
+              provider: 'claude',
+              usual: 'claude-haiku-5-5',
+              models: [{ id: 'claude-haiku-5-5', label: 'Quick (Claude Haiku)', web: true }],
+            },
+          };
+        if (call.url === `/documents/${CARD.id}/improve`)
+          return {
+            status: 200,
+            data: {
+              before: ['to the registrar'],
+              after: { title: 'Lease renewal', paragraphs: ['To the Registrar.'] },
+              by: 'ai',
+              fingerprint: 'f'.repeat(64),
+            },
+          };
+        return paperAnswers(call);
+      });
+      render(<App dev={false} />);
+      fireEvent.change(await screen.findByLabelText(/What should change in the whole paper/), {
+        target: { value: '  Make it shorter  ' },
+      });
+      fireEvent.click(screen.getByRole('button', { name: 'Change the whole paper' }));
+      await screen.findByRole('region', { name: 'The paper improved' });
+      expect(calls.find((c) => c.url.endsWith('/improve'))?.body).toEqual({
+        ask: 'Make it shorter',
+      });
+    });
+
+    it('asks the AI beside the paper: where to look, the model, and the sources', async () => {
+      office((call) => {
+        if (call.url === '/ai/models')
+          return {
+            status: 200,
+            data: {
+              provider: 'claude',
+              usual: 'claude-haiku-5-5',
+              models: [
+                { id: 'claude-haiku-5-5', label: 'Quick (Claude Haiku)', web: true },
+                { id: 'old-model', label: 'Old model', web: false },
+              ],
+            },
+          };
+        if (call.url === `/documents/${CARD.id}/ask`)
+          return {
+            status: 200,
+            data: {
+              answer: 'The lease runs for three years.',
+              sources: [
+                { kind: 'web', title: 'Rent rules (made up)', url: 'https://example.org/rent' },
+                { kind: 'paper', title: 'SRU · Hostel Block DPR', id: CARD.id },
+                { kind: 'mail', title: 'Lease follow-up' },
+              ],
+              research: 'web',
+              model: 'claude-haiku-5-5',
+              sentPaper: false,
+            },
+          };
+        return paperAnswers(call);
+      });
+      render(<App dev={false} />);
+      const panel = await screen.findByRole('region', { name: 'Ask the AI' });
+      const ask = within(panel).getByRole<HTMLButtonElement>('button', { name: 'Ask' });
+      expect(ask.disabled).toBe(true);
+      // A model that cannot search the web cannot be asked to.
+      fireEvent.change(within(panel).getByLabelText('Model'), { target: { value: 'old-model' } });
+      expect(within(panel).getByLabelText<HTMLInputElement>('Deep research').disabled).toBe(true);
+      fireEvent.change(within(panel).getByLabelText('Model'), {
+        target: { value: 'claude-haiku-5-5' },
+      });
+      fireEvent.click(within(panel).getByLabelText('The web, quickly'));
+      fireEvent.change(within(panel).getByLabelText('Your question'), {
+        target: { value: 'How long does the lease run?' },
+      });
+      fireEvent.click(ask);
+      expect(await within(panel).findByText('The lease runs for three years.')).toBeTruthy();
+      expect(calls.find((c) => c.url.endsWith('/ask'))?.body).toEqual({
+        question: 'How long does the lease run?',
+        research: 'web',
+        model: 'claude-haiku-5-5',
+      });
+      const web = within(panel).getByRole('link', { name: 'Rent rules (made up)' });
+      expect(web.getAttribute('target')).toBe('_blank');
+      expect(within(panel).getByRole('link', { name: 'SRU · Hostel Block DPR' })).toBeTruthy();
+      expect(within(panel).getByText('Mail: Lease follow-up')).toBeTruthy();
+      expect(within(panel).getByText(/the paper’s words did not/)).toBeTruthy();
+    });
+
     it('downloads on the letterhead picked, and shares the app’s own link on WhatsApp', async () => {
       office((call) => {
         if (call.url === '/letterheads')

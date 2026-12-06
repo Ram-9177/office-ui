@@ -641,6 +641,10 @@ export interface MailboxRecord {
   active: boolean;
   owner: { id: string; name: string | null };
   lastSyncedAt: string | null;
+  /** Batch 18: the Microsoft account it lives in (null = the primary one), its Business, its last error. */
+  accountId?: string | null;
+  businessId?: string | null;
+  lastError?: string | null;
 }
 export interface MailAttachmentRecord {
   name: string;
@@ -678,6 +682,8 @@ export const connectMailbox = async (body: {
   address: string;
   provider: MailboxRecord['provider'];
   visibility: MailboxRecord['visibility'];
+  accountId?: string | null;
+  businessId?: string | null;
   startDate: string;
 }) => (await api.post<MailboxRecord>('/mailboxes', body)).data;
 export const disconnectMailbox = async (id: string) =>
@@ -1169,7 +1175,7 @@ export const switchConnection = async (kind: ConnectionKind, on: boolean) =>
 export interface AiModels {
   provider: string | null;
   usual: string | null;
-  models: { id: string; label: string }[];
+  models: { id: string; label: string; web?: boolean }[];
 }
 export const fetchModels = async () => (await api.get<AiModels>('/ai/models')).data;
 
@@ -1183,8 +1189,13 @@ export interface Improved {
   by: 'ai' | 'rules';
   fingerprint: string;
 }
-export const improvePaper = async (id: string, model?: string) =>
-  (await api.post<Improved>(`/documents/${id}/improve`, model === undefined ? {} : { model })).data;
+export const improvePaper = async (id: string, model?: string, ask?: string) =>
+  (
+    await api.post<Improved>(`/documents/${id}/improve`, {
+      ...(model === undefined ? {} : { model }),
+      ...(ask === undefined || ask.trim() === '' ? {} : { ask: ask.trim() }),
+    })
+  ).data;
 export const acceptImproved = async (id: string, laid: Laid, fingerprint: string, viaAi: boolean) =>
   (
     await api.post<{ version: number }>(`/documents/${id}/improve/accept`, {
@@ -1376,3 +1387,51 @@ export const fetchSettings = async () =>
   (await api.get<{ rows: OfficeSetting[] }>('/settings')).data.rows;
 export const changeOfficeSetting = async (key: string, value: number | boolean) =>
   (await api.put<{ key: string; value: number | boolean }>(`/settings/${key}`, { value })).data;
+
+// Batch 18: more Microsoft accounts under the office's umbrella, for mail.
+export interface MailAccount {
+  id: string;
+  name: string;
+  tenantId: string;
+  clientId: string;
+  key: { set: boolean; hint: string | null };
+  enabled: boolean;
+  check: { at: string; ok: boolean; message: string | null } | null;
+}
+export const fetchMailAccounts = async () =>
+  (
+    await api.get<{
+      primary: { connected: boolean; tenantId: string | null };
+      rows: MailAccount[];
+    }>('/mail-accounts')
+  ).data;
+export const addMailAccount = async (body: {
+  name: string;
+  tenantId: string;
+  clientId: string;
+  secret: string;
+}) => (await api.post<MailAccount>('/mail-accounts', body)).data;
+export const testMailAccount = async (id: string) =>
+  (await api.post<MailAccount>(`/mail-accounts/${id}/test`, {})).data;
+export const switchMailAccount = async (id: string, on: boolean) =>
+  (await api.post<MailAccount>(`/mail-accounts/${id}/switch`, { on })).data;
+export const fetchMailAccountChoices = async () =>
+  (
+    await api.get<{ primary: boolean; rows: { id: string; name: string }[] }>(
+      '/mail-accounts/choices',
+    )
+  ).data;
+
+// Batch 18: the AI beside a paper.
+export type Research = 'paper' | 'office' | 'web' | 'deep';
+export interface PaperAnswer {
+  answer: string;
+  sources: { kind: 'paper' | 'mail' | 'web'; title: string; id?: string; url?: string }[];
+  research: Research;
+  model: string;
+  sentPaper: boolean;
+}
+export const askAboutPaper = async (
+  id: string,
+  body: { question: string; research: Research; selection?: string; model?: string },
+) => (await api.post<PaperAnswer>(`/documents/${id}/ask`, body)).data;

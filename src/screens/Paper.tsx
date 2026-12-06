@@ -1,5 +1,6 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { Download, Mail, PenLine, QrCode, Send, Share2, Sparkles, Wand2 } from 'lucide-react';
+import { Link } from 'react-router';
 import { useCallback, useEffect, useRef, useState, type MouseEvent } from 'react';
 import {
   acceptImproved,
@@ -16,6 +17,8 @@ import {
   fetchModels,
   fetchPaperCode,
   improvePaper,
+  askAboutPaper,
+  type Research,
   mailPaper,
   recordShare,
   type Improved,
@@ -93,6 +96,10 @@ export function PaperDesk({
   }, []);
   const [model, setModel] = useState<string | undefined>(undefined);
   const [improved, setImproved] = useState<Improved | null>(null);
+  // What the person asks of the whole paper; empty = tidy the layout only (Batch 18).
+  const [wholeAsk, setWholeAsk] = useState('');
+  // The words selected in the paper, for the AI panel (Batch 18).
+  const [selected, setSelected] = useState('');
   const preview = useQuery({
     queryKey: ['preview', paper.id, paper.versions[0]?.n ?? 0],
     queryFn: () => fetchPreview(paper.id),
@@ -102,11 +109,10 @@ export function PaperDesk({
   const models = useQuery({
     queryKey: ['ai-models'],
     queryFn: fetchModels,
-    enabled: editable,
     staleTime: 300_000,
   });
   const improve = useMutation({
-    mutationFn: () => improvePaper(paper.id, model),
+    mutationFn: () => improvePaper(paper.id, model, wholeAsk),
     onSuccess: setImproved,
   });
 
@@ -185,6 +191,14 @@ export function PaperDesk({
 
       <SendOut paper={paper} canShare={canShare} canDownload={canDownload} canMail={canMail} />
 
+      <AskTheAi
+        paperId={paper.id}
+        models={models.data?.models ?? []}
+        usual={models.data?.usual ?? undefined}
+        selected={selected}
+        onClearSelection={() => setSelected('')}
+      />
+
       {editable && (
         <div className="mt-3 hidden flex-wrap items-end gap-3 rounded-lg border border-ruled bg-sheet p-3 lg:flex">
           {(models.data?.models.length ?? 0) > 0 && (
@@ -203,6 +217,15 @@ export function PaperDesk({
               </select>
             </label>
           )}
+          <label className="flex min-w-0 flex-1 basis-72 flex-col gap-1 text-base font-semibold">
+            What should change in the whole paper? (empty: tidy the layout only)
+            <input
+              className="min-h-11 rounded-md border-2 border-pen bg-white px-2 text-base"
+              placeholder="e.g. Make it shorter and more formal"
+              value={wholeAsk}
+              onChange={(e) => setWholeAsk(e.target.value)}
+            />
+          </label>
           <button
             type="button"
             disabled={improve.isPending}
@@ -210,7 +233,11 @@ export function PaperDesk({
             className="flex min-h-11 items-center gap-2 rounded-md bg-stamp px-4 font-bold text-sheet disabled:opacity-60"
           >
             <Wand2 className="size-5" aria-hidden="true" />
-            {improve.isPending ? 'Improving…' : 'Improve the whole paper'}
+            {improve.isPending
+              ? 'Working…'
+              : wholeAsk.trim() === ''
+                ? 'Improve the whole paper'
+                : 'Change the whole paper'}
           </button>
           <p className="max-w-md text-base text-pencil">
             Sentences, line breaks, the title and paragraphs, in the office layout. You see it
@@ -234,7 +261,13 @@ export function PaperDesk({
       )}
 
       <div className="mt-4 flex flex-wrap items-start gap-5">
-        <div className="min-w-0 flex-[999_1_560px]">
+        <div
+          className="min-w-0 flex-[999_1_560px]"
+          onMouseUp={() => {
+            const words = window.getSelection()?.toString().trim() ?? '';
+            if (words.length >= 3) setSelected(words.slice(0, 8000));
+          }}
+        >
           {view === 'exact' || kind === 'exact_only' ? (
             <ExactLook id={paper.id} title={paper.title} />
           ) : preview.isPending ? (
@@ -1265,4 +1298,206 @@ function usePresence(paperId: string, paragraph: number | null, mode: 'reading' 
     return () => clearTimeout(soon);
   }, [paragraph, mode, tell]);
   return others;
+}
+
+const RESEARCH: { key: Research; label: string; hint: string; web: boolean }[] = [
+  {
+    key: 'paper',
+    label: 'This paper',
+    hint: 'Answers from this paper only, naming its paragraphs.',
+    web: false,
+  },
+  {
+    key: 'office',
+    label: 'Office papers and mails',
+    hint: 'This paper and what the office holds on it.',
+    web: false,
+  },
+  {
+    key: 'web',
+    label: 'The web, quickly',
+    hint: 'A few web searches, with their sources.',
+    web: true,
+  },
+  {
+    key: 'deep',
+    label: 'Deep research',
+    hint: 'Many sources, a considered answer. Takes minutes.',
+    web: true,
+  },
+];
+
+/**
+ * The AI beside the paper (Batch 18): ask about it, or research from it, in the office or on the web,
+ * with the model the person picks. The AI always reads the whole paper; selected words mark the part
+ * meant. It only answers: a change goes through the paper's own tools, and the person's yes.
+ */
+function AskTheAi({
+  paperId,
+  models,
+  usual,
+  selected,
+  onClearSelection,
+}: {
+  paperId: string;
+  models: { id: string; label: string; web?: boolean }[];
+  usual: string | undefined;
+  selected: string;
+  onClearSelection: () => void;
+}) {
+  const [question, setQuestion] = useState('');
+  const [research, setResearch] = useState<Research>('paper');
+  const [model, setModel] = useState<string | undefined>(undefined);
+  const chosen = model ?? usual;
+  const canSearch = models.find((m) => m.id === chosen)?.web ?? true;
+  const ask = useMutation({
+    mutationFn: () =>
+      askAboutPaper(paperId, {
+        question: question.trim(),
+        research,
+        ...(selected === '' ? {} : { selection: selected }),
+        ...(model === undefined ? {} : { model }),
+      }),
+  });
+  if (models.length === 0) return null;
+  const answer = ask.data;
+  return (
+    <section
+      aria-label="Ask the AI"
+      className="mt-3 flex flex-col gap-3 rounded-lg border border-ruled bg-sheet p-3"
+    >
+      <h3 className="flex items-center gap-2 text-lg font-bold">
+        <Sparkles className="size-5" aria-hidden="true" />
+        Ask the AI about this paper
+      </h3>
+      {selected !== '' && (
+        <p className="text-base">
+          <span className="font-semibold">About the selected words: </span>
+          <q className="italic">
+            {selected.length > 160 ? `${selected.slice(0, 160)}…` : selected}
+          </q>{' '}
+          <button
+            type="button"
+            className="min-h-11 px-2 font-semibold underline"
+            onClick={onClearSelection}
+          >
+            Use the whole paper
+          </button>
+        </p>
+      )}
+      <form
+        className="flex flex-col gap-3"
+        onSubmit={(event) => {
+          event.preventDefault();
+          if (question.trim().length >= 2) ask.mutate();
+        }}
+      >
+        <label className="flex flex-col gap-1 text-base font-semibold">
+          Your question
+          <textarea
+            className="min-h-20 rounded-md border-2 border-pen bg-white p-2 text-base"
+            placeholder="e.g. What does this letter commit us to, and by when?"
+            value={question}
+            onChange={(e) => setQuestion(e.target.value)}
+          />
+        </label>
+        <fieldset className="flex flex-col gap-2">
+          <legend className="text-base font-semibold">Where should it look?</legend>
+          <div className="flex flex-wrap gap-2">
+            {RESEARCH.map((r) => {
+              const off = r.web && !canSearch;
+              return (
+                <label
+                  key={r.key}
+                  title={off ? 'This model cannot search the web.' : r.hint}
+                  className={`flex min-h-11 cursor-pointer items-center gap-2 rounded-md border-2 px-3 text-base ${
+                    research === r.key ? 'border-stamp bg-white font-bold' : 'border-ruled'
+                  } ${off ? 'opacity-50' : ''}`}
+                >
+                  <input
+                    type="radio"
+                    name={`research-${paperId}`}
+                    value={r.key}
+                    disabled={off}
+                    checked={research === r.key}
+                    onChange={() => setResearch(r.key)}
+                  />
+                  {r.label}
+                </label>
+              );
+            })}
+          </div>
+          <p className="text-base text-pencil">{RESEARCH.find((r) => r.key === research)?.hint}</p>
+        </fieldset>
+        <div className="flex flex-wrap items-end gap-3">
+          <label className="flex flex-col gap-1 text-base font-semibold">
+            Model
+            <select
+              className="min-h-11 rounded-md border-2 border-pen bg-white px-2 text-base"
+              value={chosen ?? ''}
+              onChange={(e) => setModel(e.target.value)}
+            >
+              {models.map((m) => (
+                <option key={m.id} value={m.id}>
+                  {m.label}
+                  {m.web === false ? ' (no web)' : ''}
+                </option>
+              ))}
+            </select>
+          </label>
+          <button
+            type="submit"
+            disabled={ask.isPending || question.trim().length < 2}
+            className="flex min-h-11 items-center gap-2 rounded-md bg-stamp px-4 font-bold text-sheet disabled:opacity-60"
+          >
+            <Sparkles className="size-5" aria-hidden="true" />
+            {ask.isPending
+              ? research === 'deep'
+                ? 'Researching… this takes minutes'
+                : 'Thinking…'
+              : 'Ask'}
+          </button>
+        </div>
+      </form>
+      <Said error={ask.error} />
+      {answer !== undefined && (
+        <div aria-live="polite" className="flex flex-col gap-2 rounded-md bg-white p-3">
+          <p className="whitespace-pre-wrap text-lg">{answer.answer}</p>
+          {!answer.sentPaper && (
+            <p className="text-base text-pencil">
+              Only your question went to the AI company; the paper&rsquo;s words did not (an admin
+              setting).
+            </p>
+          )}
+          {answer.sources.length > 0 && (
+            <ul aria-label="Sources" className="flex flex-col gap-1 text-base">
+              {answer.sources.map((src, i) => (
+                <li key={`${src.title}-${i}`}>
+                  {src.kind === 'web' && src.url !== undefined ? (
+                    <a
+                      href={src.url}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      className="underline"
+                    >
+                      {src.title}
+                    </a>
+                  ) : src.kind === 'paper' && src.id !== undefined ? (
+                    <Link to={`/documents/${src.id}`} className="underline">
+                      {src.title}
+                    </Link>
+                  ) : (
+                    <span>Mail: {src.title}</span>
+                  )}
+                </li>
+              ))}
+            </ul>
+          )}
+          <p className="text-base text-pencil">
+            Answered by {answer.model}. Check it before you rely on it.
+          </p>
+        </div>
+      )}
+    </section>
+  );
 }
