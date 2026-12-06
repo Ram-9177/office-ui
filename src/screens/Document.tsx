@@ -47,7 +47,11 @@ export function DocumentScreen({ me }: { me: Me }) {
   const can = useCan(me);
   const client = useQueryClient();
   const card = useQuery({ queryKey: ['paper', id], queryFn: () => fetchCard(id) });
-  const again = () => void client.invalidateQueries({ queryKey: ['paper', id] });
+  // An act on the paper is also a line in its history: both are fetched again.
+  const again = () => {
+    void client.invalidateQueries({ queryKey: ['paper', id] });
+    void client.invalidateQueries({ queryKey: ['file-history', id] });
+  };
   const markChecked = useMutation({ mutationFn: () => checkResearch(id), onSuccess: again });
 
   if (card.isPending) return <Loading page what="the paper" />;
@@ -69,11 +73,17 @@ export function DocumentScreen({ me }: { me: Me }) {
   return (
     <>
       <p className="text-lg">
-        <Link to={`/businesses/${paper.business.id}`} className="font-semibold underline">
+        <Link
+          to={`/businesses/${paper.business.id}`}
+          className="inline-flex min-h-11 items-center font-semibold underline"
+        >
           {paper.business.name}
         </Link>{' '}
         ›{' '}
-        <Link to={`/matters/${paper.matter.id}`} className="font-semibold underline">
+        <Link
+          to={`/matters/${paper.matter.id}`}
+          className="inline-flex min-h-11 items-center font-semibold underline"
+        >
           {paper.matter.title}
         </Link>
       </p>

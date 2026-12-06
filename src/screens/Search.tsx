@@ -140,7 +140,7 @@ export function SearchScreen({ me }: { me: Me }) {
                 <div className="flex flex-wrap items-center gap-x-4 gap-y-2">
                   <Link
                     to={`/documents/${hit.id}`}
-                    className="text-xl font-semibold text-blue hover:underline"
+                    className="inline-flex min-h-11 items-center text-xl font-semibold text-blue hover:underline"
                   >
                     {hit.title}
                   </Link>
@@ -231,7 +231,7 @@ export function SearchScreen({ me }: { me: Me }) {
                     {line.documentId !== null && (
                       <Link
                         to={`/documents/${line.documentId}`}
-                        className="text-lg font-semibold underline"
+                        className="inline-flex min-h-11 items-center text-lg font-semibold underline"
                       >
                         Open the paper
                       </Link>
@@ -468,7 +468,7 @@ function AiSearch({ initial }: { initial: string }) {
                         {cite.kind === 'paper' ? (
                           <Link
                             to={`/documents/${cite.id}`}
-                            className="font-semibold text-blue hover:underline"
+                            className="inline-flex min-h-11 items-center font-semibold text-blue hover:underline"
                           >
                             {cite.label}
                           </Link>
@@ -498,7 +498,10 @@ function AiSearch({ initial }: { initial: string }) {
                 <ul className="flex flex-col gap-1">
                   {quick.data?.rows.slice(0, 5).map((hit) => (
                     <li key={hit.id}>
-                      <Link to={`/documents/${hit.id}`} className="text-lg font-semibold underline">
+                      <Link
+                        to={`/documents/${hit.id}`}
+                        className="inline-flex min-h-11 items-center text-lg font-semibold underline"
+                      >
                         {hit.title}
                       </Link>
                     </li>
@@ -532,7 +535,7 @@ function AiSearch({ initial }: { initial: string }) {
                           <span className="mr-2 font-mono text-base font-bold">{`[${paper.ref}]`}</span>
                           <Link
                             to={`/documents/${paper.id}`}
-                            className="text-lg font-semibold underline"
+                            className="inline-flex min-h-11 items-center text-lg font-semibold underline"
                           >
                             {paper.business} · {paper.title}
                           </Link>

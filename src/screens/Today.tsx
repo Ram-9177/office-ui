@@ -39,7 +39,10 @@ export function TodayScreen({ me }: { me: Me }) {
   );
   const greeting = hour < 12 ? 'Good morning' : hour < 17 ? 'Good afternoon' : 'Good evening';
 
-  const firstName = (me.person.name ?? '').split(/\s+/)[0] ?? '';
+  // How a person is called: the first name, or the title with the name after it ("Dr Iyer").
+  const words = (me.person.name ?? '').trim().split(/\s+/);
+  const titled = /^(dr|mr|mrs|ms|prof|sri|smt|shri)\.?$/i.test(words[0] ?? '') && words.length > 1;
+  const firstName = (titled ? words.slice(0, 2).join(' ') : words[0]) ?? '';
   const data = today.data;
   const tiles: {
     id: string;
@@ -166,7 +169,7 @@ export function TodayScreen({ me }: { me: Me }) {
                   <Line key={each.id} mark={officeTime(each.openedAt)} sub="opened" urgent>
                     <Link
                       to={`/documents/${each.id}`}
-                      className="font-semibold text-blue hover:underline"
+                      className="inline-flex min-h-11 items-center font-semibold text-blue hover:underline"
                     >
                       {each.title}
                     </Link>
@@ -216,7 +219,10 @@ export function TodayScreen({ me }: { me: Me }) {
                   }
                   urgent={each.daysLeft <= 7}
                 >
-                  <Link to="/register" className="font-semibold text-blue hover:underline">
+                  <Link
+                    to="/register"
+                    className="inline-flex min-h-11 items-center font-semibold text-blue hover:underline"
+                  >
                     {each.subject}
                   </Link>
                   <br />
@@ -231,7 +237,7 @@ export function TodayScreen({ me }: { me: Me }) {
                 <Line key={each.id} mark={officeTime(each.at)}>
                   <Link
                     to={`/documents/${each.id}`}
-                    className="font-semibold text-blue hover:underline"
+                    className="inline-flex min-h-11 items-center font-semibold text-blue hover:underline"
                   >
                     {each.title}
                   </Link>
@@ -265,7 +271,7 @@ export function TodayScreen({ me }: { me: Me }) {
                 <Line key={each.id} mark={officeTime(each.at)}>
                   <Link
                     to={`/documents/${each.id}`}
-                    className="font-semibold text-blue hover:underline"
+                    className="inline-flex min-h-11 items-center font-semibold text-blue hover:underline"
                   >
                     {each.title}
                   </Link>
