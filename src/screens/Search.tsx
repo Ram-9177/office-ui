@@ -186,11 +186,17 @@ export function SearchScreen({ me }: { me: Me }) {
                 hint="Try fewer words, or another spelling. The words inside PDFs and scans are not read yet: look for those by title."
               />
             )}
-          <ul className="mt-3 flex flex-col gap-3" aria-label="Papers found">
+          <ul
+            className="mt-3 divide-y divide-line overflow-hidden rounded-2xl border border-line bg-card shadow-xs"
+            aria-label="Papers found"
+          >
             {found.data.rows.map((hit) => (
-              <li key={hit.id} className="rounded-2xl border border-line bg-card px-5 py-4">
+              <li key={hit.id} className="px-5 py-4 hover:bg-hover/60">
                 <div className="flex flex-wrap items-center gap-x-4 gap-y-2">
-                  <Link to={`/documents/${hit.id}`} className="text-xl font-bold underline">
+                  <Link
+                    to={`/documents/${hit.id}`}
+                    className="text-xl font-semibold text-blue hover:underline"
+                  >
                     {hit.title}
                   </Link>
                   <StateMark paper={hit} />

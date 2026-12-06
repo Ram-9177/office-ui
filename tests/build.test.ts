@@ -87,7 +87,8 @@ describe('what ships', { timeout: 120_000 }, () => {
     expect(built.status, built.said).toBe(0);
     expect(built.page).not.toMatch(/<script(?![^>]*\bsrc=)[^>]*>/);
     expect(built.page).toContain('<script src="/theme-first.js"></script>');
-    expect(built.has("localStorage.getItem('office-theme')")).toBe(true);
+    // Light only since 6 December: the file clears an old night choice and sets light.
+    expect(built.has("dataset.theme = 'light'")).toBe(true);
   });
 
   it('a build with no API address is refused, and says what is missing', () => {
