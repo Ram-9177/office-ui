@@ -164,166 +164,6 @@ export function PaperDesk({
         </div>
       </div>
 
-      <WorkingNow paperId={paper.id} />
-      {kind === 'tagged' && versions >= 2 && (
-        <div className="mt-3 flex flex-wrap items-end gap-3 rounded-lg border border-ruled bg-sheet p-3">
-          {newSinceLook !== null && since !== newSinceLook.version && (
-            <p role="status" className="flex flex-wrap items-center gap-2 text-lg font-semibold">
-              <History className="size-5" aria-hidden="true" />
-              Changed since you last looked (version {newSinceLook.version},{' '}
-              {officeTime(newSinceLook.at)}).
-              <button
-                type="button"
-                className="min-h-11 rounded-md bg-stamp px-4 font-bold text-sheet"
-                onClick={() => setSince(newSinceLook.version)}
-              >
-                Show only what changed
-              </button>
-            </p>
-          )}
-          <label className="flex flex-col gap-1 text-base font-semibold">
-            Mark the changes
-            <select
-              className="min-h-11 rounded-md border-2 border-pen bg-white px-2 text-base"
-              value={since === undefined ? '' : String(since)}
-              onChange={(e) => setSince(e.target.value === '' ? undefined : Number(e.target.value))}
-            >
-              <option value="">Since the last Final</option>
-              {Array.from({ length: versions - 1 }, (_, i) => versions - 1 - i).map((n) => (
-                <option key={n} value={n}>
-                  {newSinceLook?.version === n
-                    ? `Since you last looked (version ${n})`
-                    : `Since version ${n}`}
-                </option>
-              ))}
-            </select>
-          </label>
-          {since !== undefined && (
-            <p className="text-base text-pencil">
-              Marked: what changed after version {since}, up to version {versions}.
-            </p>
-          )}
-        </div>
-      )}
-      {others.length > 0 && (
-        <ul aria-label="Here now" className="mt-3 flex flex-wrap gap-2 text-base">
-          {others.map((each, i) => (
-            <li
-              key={`${each.name}-${i}`}
-              className={`flex items-center gap-2 rounded-full border-2 bg-sheet px-3 py-1 ${hue(each.name).border}`}
-            >
-              <span
-                aria-hidden="true"
-                className={`grid size-6 place-items-center rounded-full text-sm font-bold text-sheet ${hue(each.name).fill}`}
-              >
-                {initials(each.name)}
-              </span>
-              <span className="font-bold">{each.name}</span>
-              {each.role !== null && <span>· {each.role}</span>}
-              <span className="text-pencil">
-                · {each.mode === 'editing' ? 'changing' : 'reading'}
-                {each.paragraph === null ? '' : ` paragraph ${each.paragraph + 1}`}
-              </span>
-            </li>
-          ))}
-        </ul>
-      )}
-      <OpenSuggestions
-        paperId={paper.id}
-        count={preview.data?.openChanges ?? 0}
-        canAccept={canEdit && paper.room === 'working'}
-        onAccepted={onChanged}
-      />
-      {(preview.data?.summaries?.length ?? 0) > 0 && (
-        <p className="mt-3 rounded-lg border border-ruled bg-sheet p-3 text-lg">
-          <span className="font-bold">What it says: </span>
-          {preview.data?.summaries?.[0]?.summary}
-          <span className="block text-base text-pencil">
-            Version {preview.data?.summaries?.[0]?.version}
-            {preview.data?.summaries?.[0]?.tag.name
-              ? `, saved by ${preview.data.summaries[0].tag.name}`
-              : ''}
-            {preview.data?.summaries?.[0]?.tag.roleLabel
-              ? ` (${preview.data.summaries[0].tag.roleLabel})`
-              : ''}
-          </span>
-        </p>
-      )}
-
-      <SendOut
-        paper={paper}
-        canShare={canShare}
-        canDownload={canDownload}
-        canMail={canMail}
-        canAddLetterhead={canAddLetterhead}
-        model={model}
-        mailForm={(props) => <MailForm paper={paper} {...props} />}
-      />
-
-      <VoiceNotes documentId={paper.id} />
-
-      <AskTheAi
-        paperId={paper.id}
-        models={models.data?.models ?? []}
-        usual={models.data?.usual ?? undefined}
-        selected={selected}
-        onClearSelection={() => setSelected('')}
-      />
-
-      {editable && (
-        <div
-          role="group"
-          aria-label="Change the whole paper"
-          className="mt-3 hidden flex-wrap items-end gap-3 rounded-lg border border-ruled bg-sheet p-3 lg:flex"
-        >
-          <LevelPicker
-            models={models.data?.models ?? []}
-            value={model ?? models.data?.usual ?? undefined}
-            onChange={setModel}
-          />
-          <label className="flex min-w-0 flex-1 basis-72 flex-col gap-1 text-base font-semibold">
-            What should change in the whole paper? (empty: tidy the layout only)
-            <input
-              className="min-h-11 rounded-md border-2 border-pen bg-white px-2 text-base"
-              placeholder="e.g. Make it shorter and more formal"
-              value={wholeAsk}
-              onChange={(e) => setWholeAsk(e.target.value)}
-            />
-          </label>
-          <button
-            type="button"
-            disabled={improve.isPending}
-            onClick={() => improve.mutate()}
-            className="flex min-h-11 items-center gap-2 rounded-md bg-stamp px-4 font-bold text-sheet disabled:opacity-60"
-          >
-            <Wand2 className="size-5" aria-hidden="true" />
-            {improve.isPending
-              ? 'Working…'
-              : wholeAsk.trim() === ''
-                ? 'Improve the whole paper'
-                : 'Change the whole paper'}
-          </button>
-          <p className="max-w-md text-base text-pencil">
-            Sentences, line breaks, the title and paragraphs, in the office layout. You see it
-            first; nothing changes until you choose. Select words in the paper to improve only
-            those.
-          </p>
-          <Said error={improve.error} />
-        </div>
-      )}
-
-      {improved !== null && (
-        <ImprovedPanel
-          paperId={paper.id}
-          improved={improved}
-          onClose={() => setImproved(null)}
-          onSaved={() => {
-            setImproved(null);
-            onChanged();
-          }}
-        />
-      )}
-
       <div className="mt-4 flex flex-wrap items-start gap-5">
         <div
           className="min-w-0 flex-[999_1_560px]"
@@ -368,8 +208,221 @@ export function PaperDesk({
               onHere={moveHere}
             />
           )}
+          {editable && (
+            <div
+              role="group"
+              aria-label="Change the whole paper"
+              className="mt-3 hidden flex-wrap items-end gap-3 rounded-lg border border-ruled bg-sheet p-3 lg:flex"
+            >
+              <LevelPicker
+                models={models.data?.models ?? []}
+                value={model ?? models.data?.usual ?? undefined}
+                onChange={setModel}
+              />
+              <label className="flex min-w-0 flex-1 basis-72 flex-col gap-1 text-base font-semibold">
+                What should change in the whole paper? (empty: tidy the layout only)
+                <input
+                  className="min-h-11 rounded-md border-2 border-pen bg-white px-2 text-base"
+                  placeholder="e.g. Make it shorter and more formal"
+                  value={wholeAsk}
+                  onChange={(e) => setWholeAsk(e.target.value)}
+                />
+              </label>
+              <button
+                type="button"
+                disabled={improve.isPending}
+                onClick={() => improve.mutate()}
+                className="flex min-h-11 items-center gap-2 rounded-md bg-stamp px-4 font-bold text-sheet disabled:opacity-60"
+              >
+                <Wand2 className="size-5" aria-hidden="true" />
+                {improve.isPending
+                  ? 'Working…'
+                  : wholeAsk.trim() === ''
+                    ? 'Improve the whole paper'
+                    : 'Change the whole paper'}
+              </button>
+              <p className="max-w-md text-base text-pencil">
+                Sentences, line breaks, the title and paragraphs, in the office layout. You see it
+                first; nothing changes until you choose. Select words in the paper to improve only
+                those.
+              </p>
+              <Said error={improve.error} />
+            </div>
+          )}
+          {improved !== null && (
+            <ImprovedPanel
+              paperId={paper.id}
+              improved={improved}
+              onClose={() => setImproved(null)}
+              onSaved={() => {
+                setImproved(null);
+                onChanged();
+              }}
+            />
+          )}
         </div>
-        <FileHistory id={paper.id} key={paper.versions[0]?.n ?? 0} />
+
+        <aside
+          aria-label="Beside the paper"
+          className="flex min-w-0 flex-[1_1_340px] flex-col gap-4"
+        >
+          {view === 'outside' ? (
+            <>
+              <section
+                aria-label="Taken out before it leaves"
+                className="rounded-lg border border-ruled bg-sheet p-4"
+              >
+                <h3 className="font-ledger text-xl font-bold">Taken out before it leaves</h3>
+                <ul className="mt-2 text-base">
+                  <li className="border-t border-ruled py-1.5">
+                    The tags: who added what, as which role, when
+                  </li>
+                  <li className="border-t border-ruled py-1.5">
+                    Changes still marked: accepted, removed lines gone
+                  </li>
+                  <li className="border-t border-ruled py-1.5">
+                    The Final stamp and its revision number
+                  </li>
+                  <li className="border-t border-ruled py-1.5">
+                    Comments and the names saved inside the file
+                  </li>
+                </ul>
+                <p className="mt-2 text-base text-pencil">
+                  Each print, mail or share adds a line to the outward register and to this paper’s
+                  history.
+                </p>
+              </section>
+              <SendOut
+                paper={paper}
+                canShare={canShare}
+                canDownload={canDownload}
+                canMail={canMail}
+                canAddLetterhead={canAddLetterhead}
+                model={model}
+                mailForm={(props) => <MailForm paper={paper} {...props} />}
+              />
+            </>
+          ) : (
+            (canShare || canDownload || canMail) && (
+              <div className="flex flex-wrap gap-2">
+                <button
+                  type="button"
+                  onClick={() => setView('outside')}
+                  className="flex min-h-12 flex-[1_1_140px] items-center justify-center rounded-md bg-stamp px-4 font-bold text-sheet"
+                >
+                  Send out
+                </button>
+                <a
+                  href="#ask-the-ai"
+                  className="flex min-h-12 flex-[1_1_120px] items-center justify-center rounded-md border-2 border-pen px-4 font-bold text-pen hover:bg-sheet"
+                >
+                  Ask about it
+                </a>
+              </div>
+            )
+          )}
+          {(preview.data?.summaries?.length ?? 0) > 0 && (
+            <p className="mt-3 rounded-lg border border-ruled bg-sheet p-3 text-lg">
+              <span className="font-bold">What it says: </span>
+              {preview.data?.summaries?.[0]?.summary}
+              <span className="block text-base text-pencil">
+                Version {preview.data?.summaries?.[0]?.version}
+                {preview.data?.summaries?.[0]?.tag.name
+                  ? `, saved by ${preview.data.summaries[0].tag.name}`
+                  : ''}
+                {preview.data?.summaries?.[0]?.tag.roleLabel
+                  ? ` (${preview.data.summaries[0].tag.roleLabel})`
+                  : ''}
+              </span>
+            </p>
+          )}
+          <WorkingNow paperId={paper.id} />
+          {others.length > 0 && (
+            <ul aria-label="Here now" className="mt-3 flex flex-wrap gap-2 text-base">
+              {others.map((each, i) => (
+                <li
+                  key={`${each.name}-${i}`}
+                  className={`flex items-center gap-2 rounded-full border-2 bg-sheet px-3 py-1 ${hue(each.name).border}`}
+                >
+                  <span
+                    aria-hidden="true"
+                    className={`grid size-6 place-items-center rounded-full text-sm font-bold text-sheet ${hue(each.name).fill}`}
+                  >
+                    {initials(each.name)}
+                  </span>
+                  <span className="font-bold">{each.name}</span>
+                  {each.role !== null && <span>· {each.role}</span>}
+                  <span className="text-pencil">
+                    · {each.mode === 'editing' ? 'changing' : 'reading'}
+                    {each.paragraph === null ? '' : ` paragraph ${each.paragraph + 1}`}
+                  </span>
+                </li>
+              ))}
+            </ul>
+          )}
+          {kind === 'tagged' && versions >= 2 && (
+            <div className="mt-3 flex flex-wrap items-end gap-3 rounded-lg border border-ruled bg-sheet p-3">
+              {newSinceLook !== null && since !== newSinceLook.version && (
+                <p
+                  role="status"
+                  className="flex flex-wrap items-center gap-2 text-lg font-semibold"
+                >
+                  <History className="size-5" aria-hidden="true" />
+                  Changed since you last looked (version {newSinceLook.version},{' '}
+                  {officeTime(newSinceLook.at)}).
+                  <button
+                    type="button"
+                    className="min-h-11 rounded-md bg-stamp px-4 font-bold text-sheet"
+                    onClick={() => setSince(newSinceLook.version)}
+                  >
+                    Show only what changed
+                  </button>
+                </p>
+              )}
+              <label className="flex flex-col gap-1 text-base font-semibold">
+                Mark the changes
+                <select
+                  className="min-h-11 rounded-md border-2 border-pen bg-white px-2 text-base"
+                  value={since === undefined ? '' : String(since)}
+                  onChange={(e) =>
+                    setSince(e.target.value === '' ? undefined : Number(e.target.value))
+                  }
+                >
+                  <option value="">Since the last Final</option>
+                  {Array.from({ length: versions - 1 }, (_, i) => versions - 1 - i).map((n) => (
+                    <option key={n} value={n}>
+                      {newSinceLook?.version === n
+                        ? `Since you last looked (version ${n})`
+                        : `Since version ${n}`}
+                    </option>
+                  ))}
+                </select>
+              </label>
+              {since !== undefined && (
+                <p className="text-base text-pencil">
+                  Marked: what changed after version {since}, up to version {versions}.
+                </p>
+              )}
+            </div>
+          )}
+          <OpenSuggestions
+            paperId={paper.id}
+            count={preview.data?.openChanges ?? 0}
+            canAccept={canEdit && paper.room === 'working'}
+            onAccepted={onChanged}
+          />
+          <FileHistory id={paper.id} key={paper.versions[0]?.n ?? 0} />
+          <VoiceNotes documentId={paper.id} />
+          <div id="ask-the-ai" className="scroll-mt-24">
+            <AskTheAi
+              paperId={paper.id}
+              models={models.data?.models ?? []}
+              usual={models.data?.usual ?? undefined}
+              selected={selected}
+              onClearSelection={() => setSelected('')}
+            />
+          </div>
+        </aside>
       </div>
     </section>
   );
@@ -1126,7 +1179,7 @@ function FileHistory({ id }: { id: string }) {
   return (
     <aside
       aria-label="Who did what"
-      className="min-w-0 flex-[1_1_300px] rounded-sm border border-ruled bg-sheet p-4"
+      className="min-w-0 rounded-lg border border-ruled bg-sheet p-4"
     >
       <h3 className="font-ledger text-xl font-bold">Who did what</h3>
       {history.isPending ? (
