@@ -1,4 +1,4 @@
-import { ChevronDown, CloudOff, Ellipsis, LogOut, Search, UserRound, X } from 'lucide-react';
+import { ChevronDown, CloudOff, Ellipsis, LogOut, Sparkles, UserRound, X } from 'lucide-react';
 import { Fragment, useEffect, useRef, useState, type ReactNode } from 'react';
 import { Link, NavLink, useLocation, useNavigate } from 'react-router';
 import type { Me } from '../api';
@@ -268,8 +268,11 @@ export function Shell(props: {
 }
 
 /**
- * One box on every screen (Batch 17): a paper by its name, its words, its summary or its matter, every
- * version, and the mails. On a phone it is a button that opens the search screen.
+ * One box on every screen (Batch 17), asking the AI since 6 December (Sri): what is typed goes to the
+ * AI search, which works out what to look for, finds the papers (every version) and the mails the
+ * person may open, and says what each one says. The papers whose words match show at once below it
+ * while the AI thinks, so nothing is slower than before; without an AI connected, those are the answer.
+ * On a phone it is a button that opens the search screen, where the AI search comes first.
  */
 function TopSearch() {
   const navigate = useNavigate();
@@ -278,30 +281,40 @@ function TopSearch() {
     <>
       <Link
         to="/search"
-        aria-label="Find a paper or a mail"
+        aria-label="Ask the AI for a paper or a mail"
         className="ml-auto grid size-11 place-items-center rounded-xl text-muted hover:bg-hover md:hidden"
       >
-        <Search className="size-5" aria-hidden="true" />
+        <Sparkles className="size-5" aria-hidden="true" />
       </Link>
       <form
         role="search"
-        className="hidden w-full max-w-xl items-center gap-2 rounded-xl border border-edge bg-paper px-3 focus-within:border-blue focus-within:bg-card md:flex"
+        aria-label="Ask the AI"
+        className="hidden w-full max-w-xl items-center gap-2 overflow-hidden rounded-xl border border-edge bg-paper pl-3 focus-within:border-blue focus-within:bg-card md:flex"
         onSubmit={(event) => {
           event.preventDefault();
-          if (typed.trim().length >= 2)
-            void navigate(`/search?q=${encodeURIComponent(typed.trim())}`);
+          if (typed.trim().length >= 2) {
+            void navigate(`/search?ai=${encodeURIComponent(typed.trim())}`);
+            setTyped('');
+          }
         }}
       >
-        <Search className="size-4 shrink-0 text-muted" aria-hidden="true" />
+        <Sparkles className="size-4 shrink-0 text-blue" aria-hidden="true" />
         <label className="min-w-0 flex-1">
-          <span className="sr-only">Find a paper or a mail</span>
+          <span className="sr-only">Ask the AI for a paper or a mail</span>
           <input
             value={typed}
             onChange={(event) => setTyped(event.target.value)}
-            placeholder="Find a paper, a mail or a register line"
+            placeholder="Ask the AI — “the lease we sent the bank”"
             className="min-h-11 w-full bg-transparent text-base outline-none"
           />
         </label>
+        <button
+          type="submit"
+          disabled={typed.trim().length < 2}
+          className="flex min-h-11 shrink-0 items-center gap-1.5 bg-blue px-4 text-sm font-semibold text-white hover:bg-[#0f47b0] disabled:opacity-60"
+        >
+          Find
+        </button>
       </form>
     </>
   );

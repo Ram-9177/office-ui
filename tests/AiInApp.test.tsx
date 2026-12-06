@@ -47,6 +47,8 @@ atEachSize(() => {
       });
 
       render(<App dev={false} />);
+      // The AI search finds papers first; asking a question is its second way.
+      fireEvent.click(await screen.findByRole('button', { name: 'Ask a question' }));
       fireEvent.change(await screen.findByLabelText('Ask a question'), {
         target: { value: 'What is the moratorium period?' },
       });

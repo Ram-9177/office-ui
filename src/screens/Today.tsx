@@ -5,7 +5,7 @@ import {
   CalendarClock,
   FilePen,
   Inbox,
-  Search,
+  Sparkles,
   type LucideIcon,
 } from 'lucide-react';
 import { useState, type FormEvent } from 'react';
@@ -28,7 +28,7 @@ export function TodayScreen({ me }: { me: Me }) {
   const [asked, setAsked] = useState('');
   const ask = (event: FormEvent) => {
     event.preventDefault();
-    if (asked.trim().length >= 2) void navigate(`/search?q=${encodeURIComponent(asked.trim())}`);
+    if (asked.trim().length >= 2) void navigate(`/search?ai=${encodeURIComponent(asked.trim())}`);
   };
   const hour = Number(
     new Intl.DateTimeFormat('en-GB', {
@@ -115,7 +115,7 @@ export function TodayScreen({ me }: { me: Me }) {
           onSubmit={ask}
           className="mt-5 flex items-center gap-2 rounded-2xl border border-line bg-card p-2 pl-4 shadow-xs focus-within:border-blue"
         >
-          <Search className="size-5 shrink-0 text-muted" aria-hidden="true" />
+          <Sparkles className="size-5 shrink-0 text-blue" aria-hidden="true" />
           <label className="min-w-0 flex-1">
             <span className="sr-only">Ask for any paper, mail or promise</span>
             <input
@@ -125,7 +125,8 @@ export function TodayScreen({ me }: { me: Me }) {
               className="min-h-11 w-full bg-transparent text-lg outline-none"
             />
           </label>
-          <button type="submit" className={strong}>
+          <button type="submit" className={`${strong} flex items-center gap-2`}>
+            <Sparkles className="size-4" aria-hidden="true" />
             Find
           </button>
         </form>
