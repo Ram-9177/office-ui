@@ -289,7 +289,7 @@ function TopSearch() {
             value={typed}
             onChange={(event) => setTyped(event.target.value)}
             placeholder="Find a paper or a mail"
-            className="min-h-10 w-full bg-transparent text-base outline-none"
+            className="min-h-11 w-full bg-transparent text-base outline-none"
           />
         </label>
       </form>

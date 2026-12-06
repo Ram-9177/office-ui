@@ -566,9 +566,19 @@ export interface Preview {
   /** What each version says, newest first, where summarised. */
   summaries?: { version: number; summary: string; tag: Tag }[];
   paragraphs: PreviewParagraph[];
+  /** Batch 19: the version this person last read here, and when. */
+  lastSeen?: { version: number; at: string } | null;
 }
-export const fetchPreview = async (id: string) =>
-  (await api.get<Preview>(`/documents/${id}/preview`)).data;
+/** The paper's words; `since` marks only what changed after that version (Batch 19). */
+export const fetchPreview = async (id: string, since?: number) =>
+  (
+    await api.get<Preview>(`/documents/${id}/preview`, {
+      params: since === undefined ? {} : { since },
+    })
+  ).data;
+/** Says this person has now read the paper up to this version. */
+export const markSeen = async (id: string, version: number) =>
+  (await api.post<{ version: number }>(`/documents/${id}/seen`, { version })).data;
 
 /** The paper as it prints, as a PDF the screen shows: an address of bytes held in this tab only. */
 export async function fetchExactLook(id: string): Promise<string> {
@@ -923,9 +933,13 @@ export interface PrintLookup {
   newerFinalExists: boolean;
   scans: PrintScanRecord[];
 }
-export const printRevision = async (id: string, refNo?: string | null) =>
-  (await api.post<PrintRecord>(`/revisions/${id}/print`, refNo === undefined ? {} : { refNo }))
-    .data;
+export const printRevision = async (id: string, reason: Reason, refNo?: string | null) =>
+  (
+    await api.post<PrintRecord>(
+      `/revisions/${id}/print`,
+      refNo === undefined ? { reason } : { reason, refNo },
+    )
+  ).data;
 export const savePrintPdf = async (printId: string, fallback: string) =>
   save(await api.get<Blob>(`/prints/${printId}/content`, asFile), fallback);
 export const lookupPrint = async (code: string) =>
@@ -975,7 +989,7 @@ export interface ParagraphDiff {
   after: string | null;
 }
 export interface VersionCompare {
-  from: { ref: string; label: string; at: string };
+  from: { ref: string; label: string; at: string; paper?: { id: string; title: string } | null };
   to: { ref: string; label: string; at: string };
   summary: { same: number; added: number; removed: number; changed: number };
   paragraphs: ParagraphDiff[];
@@ -990,8 +1004,22 @@ export const openForEdit = async (id: string) =>
   ).data;
 export const fetchDocumentChanges = async (id: string) =>
   (await api.get<DocumentChanges>(`/documents/${id}/changes`, { params: ALL })).data;
-export const compareDocumentVersions = async (id: string, from: string, to: string) =>
-  (await api.get<VersionCompare>(`/documents/${id}/compare`, { params: { from, to } })).data;
+export const compareDocumentVersions = async (
+  id: string,
+  from: string,
+  to: string,
+  fromDoc?: string,
+) =>
+  (
+    await api.get<VersionCompare>(`/documents/${id}/compare`, {
+      params: fromDoc === undefined ? { from, to } : { from, to, fromDoc },
+    })
+  ).data;
+/** Asks the AI about the two sides of a comparison (Batch 19). It only advises. */
+export const askAboutTwo = async (
+  id: string,
+  body: { from: string; to: string; fromDoc?: string; question?: string; model?: string },
+) => (await api.post<{ answer: string; model: string }>(`/documents/${id}/compare/ask`, body)).data;
 
 // Development only: the test bench.
 export interface BenchClock {
@@ -1238,19 +1266,83 @@ export const addLetterhead = async (name: string, file: File) =>
 export const retireLetterhead = async (id: string) => api.post(`/letterheads/${id}/retire`);
 
 /** Downloads the paper clean, inside a letterhead or plain; the server writes the download down. */
+/** Why a paper leaves (Batch 19): a reason from the office's list and a short note. */
+export interface Reason {
+  pick: string;
+  note: string;
+}
+export const reasonIsGiven = (reason: Reason) =>
+  reason.pick !== '' && reason.note.trim().length >= 3;
+export const fetchShareReasons = async () =>
+  (await api.get<{ reasons: string[] }>('/share-reasons')).data.reasons;
+
+export type Align = 'left' | 'center' | 'right' | 'justify';
+export interface FitPlan {
+  paragraphs: string[];
+  align: (Align | null)[];
+  by: 'ai' | 'rules';
+  model?: string;
+  note: string | null;
+}
+/** How each paragraph should sit on the page: by the AI when it may, else the office's rules. */
+export const fetchFitPlan = async (id: string, useAi: boolean, model?: string) =>
+  (
+    await api.post<FitPlan>(`/documents/${id}/fit-plan`, {
+      useAi,
+      ...(model === undefined ? {} : { model }),
+    })
+  ).data;
+/** The paper as it will print, on the letterhead picked, as a PDF held in this tab. */
+export async function fetchFitLook(
+  id: string,
+  letterheadId: string | null,
+  align: (Align | null)[] | null,
+): Promise<string> {
+  const response = await api.post<Blob>(
+    `/documents/${id}/fit-look`,
+    { letterheadId, align },
+    asFile,
+  );
+  return URL.createObjectURL(new Blob([response.data], { type: 'application/pdf' }));
+}
+
 export const downloadPaper = async (
   id: string,
   fallback: string,
   letterheadId: string | null,
   format: 'pdf' | 'docx',
+  reason: Reason,
+  align: (Align | null)[] | null = null,
 ) =>
   save(
-    await api.post<Blob>(`/documents/${id}/download`, { letterheadId, format }, asFile),
+    await api.post<Blob>(
+      `/documents/${id}/download`,
+      { letterheadId, format, reason, align },
+      asFile,
+    ),
     fallback,
   );
 
-export const recordShare = async (id: string, how: 'mail' | 'whatsapp' | 'qr' | 'link') =>
-  api.post(`/documents/${id}/shared`, { how });
+/** The PDF to print, recorded as printed with its reason; given back to the screen to print. */
+export async function printablePaper(
+  id: string,
+  letterheadId: string | null,
+  reason: Reason,
+  align: (Align | null)[] | null,
+): Promise<string> {
+  const response = await api.post<Blob>(
+    `/documents/${id}/download`,
+    { letterheadId, format: 'pdf', reason, align, printing: true },
+    asFile,
+  );
+  return URL.createObjectURL(new Blob([response.data], { type: 'application/pdf' }));
+}
+
+export const recordShare = async (
+  id: string,
+  how: 'mail' | 'whatsapp' | 'qr' | 'link',
+  reason: Reason,
+) => api.post(`/documents/${id}/shared`, { how, reason });
 
 /** The QR code of the app's own link to a paper, as a picture held in this tab. */
 export async function fetchPaperCode(id: string, origin: string): Promise<string> {
@@ -1269,6 +1361,8 @@ export const mailPaper = async (
     letterheadId: string | null;
     format: 'pdf' | 'docx';
     requestKey: string;
+    reason: Reason;
+    align?: (Align | null)[] | null;
   },
 ) =>
   (
@@ -1435,3 +1529,66 @@ export const askAboutPaper = async (
   id: string,
   body: { question: string; research: Research; selection?: string; model?: string },
 ) => (await api.post<PaperAnswer>(`/documents/${id}/ask`, body)).data;
+
+// Batch 19: voice notes, in the language spoken.
+export interface VoiceSettings {
+  on: boolean;
+  provider: 'claude' | 'openai' | 'gemini' | null;
+  why: string | null;
+  mostMinutes: number;
+  languages: { code: string; name: string }[];
+}
+export const fetchVoiceSettings = async () =>
+  (await api.get<VoiceSettings>('/voice/settings')).data;
+export interface Heard {
+  clipId: string | null;
+  seconds: number;
+  language: string;
+  text: string;
+  english: string | null;
+}
+/** Sends a recording (WAV, made in this browser) to be heard by the office's AI. */
+export const hearVoice = async (
+  ask: {
+    for: 'note' | 'dictate' | 'ask';
+    documentId?: string;
+    matterId?: string;
+    language: string;
+  },
+  wav: Blob,
+) =>
+  (
+    await api.post<Heard>('/voice/hear', wav, {
+      params: ask,
+      headers: { 'Content-Type': 'application/octet-stream' },
+      timeout: 180_000,
+    })
+  ).data;
+export interface VoiceNote {
+  id: string;
+  clipId: string;
+  by: { id: string; name: string | null };
+  role: string;
+  roleLabel: string;
+  language: string;
+  languageName: string;
+  text: string;
+  english: string | null;
+  seconds: number;
+  at: string;
+}
+const notesOf = (on: { documentId?: string; matterId?: string }) =>
+  on.documentId !== undefined
+    ? `/documents/${on.documentId}/voice-notes`
+    : `/matters/${on.matterId ?? ''}/voice-notes`;
+export const fetchVoiceNotes = async (on: { documentId?: string; matterId?: string }) =>
+  (await api.get<Page<VoiceNote>>(notesOf(on), { params: { page: 1, pageSize: 50 } })).data;
+export const keepVoiceNote = async (
+  on: { documentId?: string; matterId?: string },
+  body: { clipId: string; text: string; english: string | null },
+) => (await api.post<{ id: string; at: string }>(notesOf(on), body)).data;
+/** A note's sound, as an address held in this tab. */
+export async function fetchVoiceAudio(clipId: string): Promise<string> {
+  const response = await api.get<Blob>(`/voice-clips/${clipId}/audio`, asFile);
+  return URL.createObjectURL(new Blob([response.data], { type: 'audio/wav' }));
+}

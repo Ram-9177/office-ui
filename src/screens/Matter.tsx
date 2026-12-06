@@ -1,3 +1,4 @@
+import { VoiceNotes } from './PaperMore';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { ChevronRight, FileText } from 'lucide-react';
 import { useState } from 'react';
@@ -113,6 +114,8 @@ export function MatterScreen({ me }: { me: Me }) {
           </ul>
         </section>
       ))}
+
+      {can('office.document.view') && <VoiceNotes matterId={it.id} />}
 
       {it.state === 'open' && can('office.inbox.view') && (
         <p className="mt-8">

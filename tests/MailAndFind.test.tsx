@@ -3,7 +3,7 @@ import { beforeEach, describe, expect, it } from 'vitest';
 import { api, type Connection, type FoundByAi, type Preview } from '../src/api';
 import { App } from '../src/App';
 import { session } from '../src/session';
-import { DRAFT_CARD, fakeApi, no, usual, type Answer, type Call } from './support/api';
+import { DRAFT_CARD, fakeApi, no, usual, type Answer, type Call, giveReason } from './support/api';
 import { atEachSize } from './support/sizes';
 
 /** Batch 17: mail through Power Automate, who is working now, closing notes, summaries, find it for me. */
@@ -177,6 +177,7 @@ atEachSize(() => {
     it('sends the paper by mail through the office flow, and says the register line', async () => {
       office(paper);
       render(<App dev={false} />);
+      await giveReason(screen, fireEvent);
       fireEvent.click(await screen.findByRole('button', { name: 'Send by mail' }));
       const form = screen.getByRole('form', { name: 'Send by mail' });
       fireEvent.change(within(form).getByLabelText(/^To/), {
@@ -193,6 +194,8 @@ atEachSize(() => {
         format: 'pdf',
         letterheadId: null,
         requestKey: expect.stringMatching(/^[0-9a-f-]{36}$/) as unknown,
+        reason: { pick: 'To the bank', note: 'SBI Guntur, loan file' },
+        align: null,
       });
       // Every mail acted on is on the paper, a failed one too.
       expect(
@@ -210,6 +213,7 @@ atEachSize(() => {
           : paper(call),
       );
       render(<App dev={false} />);
+      await giveReason(screen, fireEvent);
       fireEvent.click(await screen.findByRole('button', { name: 'Send by mail' }));
       const form = screen.getByRole('form', { name: 'Send by mail' });
       fireEvent.change(within(form).getByLabelText(/^To/), {
@@ -279,6 +283,7 @@ atEachSize(() => {
           : paper(call),
       );
       render(<App dev={false} />);
+      await giveReason(screen, fireEvent);
       fireEvent.click(await screen.findByRole('button', { name: 'Send by mail' }));
       const form = screen.getByRole('form', { name: 'Send by mail' });
       fireEvent.change(within(form).getByLabelText(/^To/), {

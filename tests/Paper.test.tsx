@@ -3,7 +3,7 @@ import { beforeEach, describe, expect, it } from 'vitest';
 import { api, type Preview, type Today } from '../src/api';
 import { App } from '../src/App';
 import { session } from '../src/session';
-import { DRAFT_CARD, fakeApi, no, usual, type Answer, type Call } from './support/api';
+import { DRAFT_CARD, fakeApi, giveReason, no, usual, type Answer, type Call } from './support/api';
 import { atEachSize } from './support/sizes';
 
 /** Batch 17: reading a paper inside the app, its own history, and the morning page. */
@@ -390,19 +390,87 @@ atEachSize((size) => {
       const pick = await screen.findByLabelText('Letterhead');
       await within(pick).findByRole('option', { name: 'Made-up Trust' });
       fireEvent.change(pick, { target: { value: 'lh-1' } });
-      fireEvent.click(screen.getByRole('button', { name: 'Download' }));
+      // Nothing leaves before the reason is given.
+      const out = screen.getByRole('region', { name: 'Send it out' });
+      expect(within(out).getByRole('button', { name: 'Download' })).toHaveProperty(
+        'disabled',
+        true,
+      );
+      expect(within(out).getByRole('button', { name: 'Print' })).toHaveProperty('disabled', true);
+      expect(within(out).getByText(/Pick why it is going out/)).toBeTruthy();
+      await giveReason(screen, fireEvent);
+      fireEvent.click(within(out).getByRole('button', { name: 'Download' }));
       await new Promise((r) => setTimeout(r, 0));
       expect(calls.find((c) => c.url.endsWith('/download'))?.body).toEqual({
         letterheadId: 'lh-1',
         format: 'pdf',
+        reason: { pick: 'To the bank', note: 'SBI Guntur, loan file' },
+        align: null,
       });
-      const whatsapp = screen.getByRole('link', { name: 'WhatsApp' });
+      const whatsapp = within(out).getByRole('link', { name: 'WhatsApp' });
       expect(decodeURIComponent(whatsapp.getAttribute('href') ?? '')).toContain(
         `/documents/${CARD.id}`,
       );
       fireEvent.click(whatsapp);
       await new Promise((r) => setTimeout(r, 0));
-      expect(calls.find((c) => c.url.endsWith('/shared'))?.body).toEqual({ how: 'whatsapp' });
+      expect(calls.find((c) => c.url.endsWith('/shared'))?.body).toEqual({
+        how: 'whatsapp',
+        reason: { pick: 'To the bank', note: 'SBI Guntur, loan file' },
+      });
+    });
+
+    it('fits the paper to the letterhead: the plan can be changed line by line, seen, then printed as seen', async () => {
+      office((call) => {
+        if (call.url === '/letterheads')
+          return {
+            status: 200,
+            data: {
+              rows: [{ id: 'lh-1', name: 'Made-up Trust', addedAt: '2026-11-11T03:00:00.000Z' }],
+            },
+          };
+        if (call.url === `/documents/${CARD.id}/fit-plan`)
+          return {
+            status: 200,
+            data: {
+              paragraphs: ['To the Registrar', '', 'The rent is 2,40,000 a month.'],
+              align: ['center', null, 'justify'],
+              by: 'rules',
+              note: null,
+            },
+          };
+        if (call.url === `/documents/${CARD.id}/fit-look`)
+          return { status: 200, data: new Blob(['%PDF']) };
+        if (call.url === `/documents/${CARD.id}/download`)
+          return { status: 201, data: new Blob(['%PDF']) };
+        return paperAnswers(call);
+      });
+      render(<App dev={false} />);
+      const out = await screen.findByRole('region', { name: 'Send it out' });
+      const pick = within(out).getByLabelText('Letterhead');
+      await within(pick).findByRole('option', { name: 'Made-up Trust' });
+      fireEvent.change(pick, { target: { value: 'lh-1' } });
+      fireEvent.click(within(out).getByLabelText('Fit and align by the office’s rules'));
+      const plan = await within(out).findByRole('list', { name: 'Each paragraph’s place' });
+      expect(calls.find((c) => c.url.endsWith('/fit-plan'))?.body).toEqual({ useAi: false });
+      // The empty paragraph is not offered; the first becomes left, by the person's choice.
+      expect(within(plan).getAllByRole('combobox')).toHaveLength(2);
+      fireEvent.change(within(plan).getByLabelText('Paragraph 1'), { target: { value: 'left' } });
+      fireEvent.click(within(out).getByRole('button', { name: 'See how it prints' }));
+      expect(await within(out).findByTitle('How it will print')).toBeTruthy();
+      expect(calls.find((c) => c.url.endsWith('/fit-look'))?.body).toEqual({
+        letterheadId: 'lh-1',
+        align: ['left', null, 'justify'],
+      });
+      await giveReason(screen, fireEvent);
+      fireEvent.click(within(out).getByRole('button', { name: 'Print' }));
+      expect(await within(out).findByTitle('Printing')).toBeTruthy();
+      expect(calls.find((c) => c.url.endsWith('/download'))?.body).toEqual({
+        letterheadId: 'lh-1',
+        format: 'pdf',
+        reason: { pick: 'To the bank', note: 'SBI Guntur, loan file' },
+        align: ['left', null, 'justify'],
+        printing: true,
+      });
     });
   });
 

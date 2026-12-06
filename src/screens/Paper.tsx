@@ -1,5 +1,5 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { Download, Mail, PenLine, QrCode, Send, Share2, Sparkles, Wand2 } from 'lucide-react';
+import { History, PenLine, Send, Sparkles, Wand2 } from 'lucide-react';
 import { Link } from 'react-router';
 import { useCallback, useEffect, useRef, useState, type MouseEvent } from 'react';
 import {
@@ -7,20 +7,16 @@ import {
   askAiToRewriteWith,
   changeParagraph,
   closeEditing,
-  downloadPaper,
-  fetchLetterheads,
   fetchEditing,
   sayHere,
   type HereNow,
   fetchMails,
   acceptChanges,
   fetchModels,
-  fetchPaperCode,
   improvePaper,
   askAboutPaper,
   type Research,
   mailPaper,
-  recordShare,
   type Improved,
   fetchExactLook,
   fetchFileHistory,
@@ -28,7 +24,11 @@ import {
   type PaperCard,
   type PreviewParagraph,
   type Tag,
+  markSeen,
+  type Align,
+  type Reason,
 } from '../api';
+import { SendOut, VoiceButton, VoiceNotes } from './PaperMore';
 import { officeTime } from '../time';
 import { Failed, Loading } from '../ui/states';
 import { Said } from '../ui/words';
@@ -73,6 +73,7 @@ export function PaperDesk({
   canShare = false,
   canDownload = false,
   canMail = false,
+  canAddLetterhead = false,
   onChanged,
 }: {
   paper: PaperCard;
@@ -80,6 +81,7 @@ export function PaperDesk({
   canShare?: boolean;
   canDownload?: boolean;
   canMail?: boolean;
+  canAddLetterhead?: boolean;
   onChanged: () => void;
 }) {
   const [view, setView] = useState<View>('inside');
@@ -100,10 +102,28 @@ export function PaperDesk({
   const [wholeAsk, setWholeAsk] = useState('');
   // The words selected in the paper, for the AI panel (Batch 18).
   const [selected, setSelected] = useState('');
+  // Batch 19: which changes are marked: since the last Final (as the server decides), since this
+  // person last looked, or since a version they pick.
+  const [since, setSince] = useState<number | undefined>(undefined);
   const preview = useQuery({
-    queryKey: ['preview', paper.id, paper.versions[0]?.n ?? 0],
-    queryFn: () => fetchPreview(paper.id),
+    queryKey: ['preview', paper.id, paper.versions[0]?.n ?? 0, since],
+    queryFn: () => fetchPreview(paper.id, since),
   });
+  // Where this person stood before this visit: kept from the first answer, as the server moves it on.
+  const [lastSeen, setLastSeen] = useState<{ version: number; at: string } | null | undefined>(
+    undefined,
+  );
+  const versions = preview.data?.versions ?? 0;
+  useEffect(() => {
+    // Only a fresh answer counts: one remembered from an earlier visit says where the person stood then.
+    if (preview.data === undefined || since !== undefined || !preview.isFetchedAfterMount) return;
+    setLastSeen((was) => (was === undefined ? (preview.data.lastSeen ?? null) : was));
+    if (preview.data.versions > 0 && preview.data.kind === 'tagged') {
+      void markSeen(paper.id, preview.data.versions).catch(() => undefined);
+    }
+  }, [preview.data, preview.isFetchedAfterMount, since, paper.id]);
+  const newSinceLook =
+    lastSeen !== undefined && lastSeen !== null && lastSeen.version < versions ? lastSeen : null;
   const kind = preview.data?.kind;
   const editable = canEdit && paper.room === 'working' && paper.ext.toLowerCase() === 'docx';
   const models = useQuery({
@@ -144,6 +164,46 @@ export function PaperDesk({
       </div>
 
       <WorkingNow paperId={paper.id} />
+      {kind === 'tagged' && versions >= 2 && (
+        <div className="mt-3 flex flex-wrap items-end gap-3 rounded-lg border border-ruled bg-sheet p-3">
+          {newSinceLook !== null && since !== newSinceLook.version && (
+            <p role="status" className="flex flex-wrap items-center gap-2 text-lg font-semibold">
+              <History className="size-5" aria-hidden="true" />
+              Changed since you last looked (version {newSinceLook.version},{' '}
+              {officeTime(newSinceLook.at)}).
+              <button
+                type="button"
+                className="min-h-11 rounded-md bg-stamp px-4 font-bold text-sheet"
+                onClick={() => setSince(newSinceLook.version)}
+              >
+                Show only what changed
+              </button>
+            </p>
+          )}
+          <label className="flex flex-col gap-1 text-base font-semibold">
+            Mark the changes
+            <select
+              className="min-h-11 rounded-md border-2 border-pen bg-white px-2 text-base"
+              value={since === undefined ? '' : String(since)}
+              onChange={(e) => setSince(e.target.value === '' ? undefined : Number(e.target.value))}
+            >
+              <option value="">Since the last Final</option>
+              {Array.from({ length: versions - 1 }, (_, i) => versions - 1 - i).map((n) => (
+                <option key={n} value={n}>
+                  {newSinceLook?.version === n
+                    ? `Since you last looked (version ${n})`
+                    : `Since version ${n}`}
+                </option>
+              ))}
+            </select>
+          </label>
+          {since !== undefined && (
+            <p className="text-base text-pencil">
+              Marked: what changed after version {since}, up to version {versions}.
+            </p>
+          )}
+        </div>
+      )}
       {others.length > 0 && (
         <ul aria-label="Here now" className="mt-3 flex flex-wrap gap-2 text-base">
           {others.map((each, i) => (
@@ -189,7 +249,17 @@ export function PaperDesk({
         </p>
       )}
 
-      <SendOut paper={paper} canShare={canShare} canDownload={canDownload} canMail={canMail} />
+      <SendOut
+        paper={paper}
+        canShare={canShare}
+        canDownload={canDownload}
+        canMail={canMail}
+        canAddLetterhead={canAddLetterhead}
+        model={model}
+        mailForm={(props) => <MailForm paper={paper} {...props} />}
+      />
+
+      <VoiceNotes documentId={paper.id} />
 
       <AskTheAi
         paperId={paper.id}
@@ -390,160 +460,6 @@ function ImprovedPanel({
 const asItIs = (ext: string) =>
   ext.toLowerCase() === 'docx' ? 'Word' : `the file as it is (.${ext.toLowerCase()})`;
 
-function SendOut({
-  paper,
-  canShare,
-  canDownload,
-  canMail,
-}: {
-  paper: PaperCard;
-  canShare: boolean;
-  canDownload: boolean;
-  canMail: boolean;
-}) {
-  const heads = useQuery({
-    queryKey: ['letterheads'],
-    queryFn: fetchLetterheads,
-    enabled: canDownload || canMail,
-  });
-  const [mailing, setMailing] = useState(false);
-  const [head, setHead] = useState('');
-  const [format, setFormat] = useState<'pdf' | 'docx'>('pdf');
-  const [code, setCode] = useState<string | null>(null);
-  const download = useMutation({
-    mutationFn: () =>
-      downloadPaper(paper.id, `${paper.title}.${format}`, head === '' ? null : head, format),
-  });
-  const qr = useMutation({
-    mutationFn: () => fetchPaperCode(paper.id, window.location.origin),
-    onSuccess: (address) => {
-      setCode(address);
-      void recordShare(paper.id, 'qr');
-    },
-  });
-  useEffect(
-    () => () => {
-      if (code !== null) URL.revokeObjectURL(code);
-    },
-    [code],
-  );
-  if (!canShare && !canDownload && !canMail) return null;
-  const link = `${window.location.origin}/documents/${paper.id}`;
-  const words = `${paper.title}: ${link}`;
-  const button =
-    'flex min-h-11 items-center gap-2 rounded-md border-2 border-pen bg-sheet px-3 font-bold';
-
-  return (
-    <div className="mt-3 flex flex-wrap items-end gap-3">
-      {canDownload && (
-        <>
-          <label className="flex flex-col gap-1 text-base font-semibold">
-            Letterhead
-            <select
-              className="min-h-11 rounded-md border-2 border-pen bg-white px-2 text-base"
-              value={head}
-              onChange={(e) => setHead(e.target.value)}
-            >
-              <option value="">No letterhead</option>
-              {heads.data?.map((each) => (
-                <option key={each.id} value={each.id}>
-                  {each.name}
-                </option>
-              ))}
-            </select>
-          </label>
-          <label className="flex flex-col gap-1 text-base font-semibold">
-            As
-            <select
-              className="min-h-11 rounded-md border-2 border-pen bg-white px-2 text-base"
-              value={format}
-              onChange={(e) => setFormat(e.target.value === 'docx' ? 'docx' : 'pdf')}
-            >
-              <option value="pdf">PDF</option>
-              <option value="docx">{asItIs(paper.ext)}</option>
-            </select>
-          </label>
-          <button
-            type="button"
-            className={button}
-            disabled={download.isPending}
-            onClick={() => download.mutate()}
-          >
-            <Download className="size-5" aria-hidden="true" />
-            {download.isPending ? 'Making it…' : 'Download'}
-          </button>
-        </>
-      )}
-      {canShare && (
-        <>
-          <a
-            className={button}
-            href={`https://wa.me/?text=${encodeURIComponent(words)}`}
-            target="_blank"
-            rel="noopener noreferrer"
-            onClick={() => void recordShare(paper.id, 'whatsapp')}
-          >
-            <Share2 className="size-5" aria-hidden="true" />
-            WhatsApp
-          </a>
-          <a
-            className={button}
-            href={`mailto:?subject=${encodeURIComponent(paper.title)}&body=${encodeURIComponent(`${words}\n\nOpen it in the Chairman’s Office app; you will be asked to sign in.`)}`}
-            onClick={() => void recordShare(paper.id, 'mail')}
-          >
-            <Mail className="size-5" aria-hidden="true" />
-            Mail
-          </a>
-          <button
-            type="button"
-            className={button}
-            disabled={qr.isPending}
-            onClick={() => qr.mutate()}
-          >
-            <QrCode className="size-5" aria-hidden="true" />
-            QR code
-          </button>
-        </>
-      )}
-      {canMail && (
-        <button
-          type="button"
-          className={button}
-          aria-expanded={mailing}
-          onClick={() => setMailing((open) => !open)}
-        >
-          <Send className="size-5" aria-hidden="true" />
-          Send by mail
-        </button>
-      )}
-      <Said error={download.error ?? qr.error} />
-      {mailing && (
-        <MailForm
-          paper={paper}
-          letterheadId={head === '' ? null : head}
-          letterhead={heads.data?.find((each) => each.id === head)?.name ?? null}
-          format={format}
-          onClose={() => setMailing(false)}
-        />
-      )}
-      {code !== null && (
-        <figure className="flex w-full flex-wrap items-center gap-4 rounded-lg border border-ruled bg-sheet p-3">
-          <img
-            src={code}
-            alt={`QR code of the app’s link to ${paper.title}`}
-            className="size-40 bg-white p-2"
-          />
-          <figcaption className="max-w-md text-base">
-            Scanning it opens this paper in the app. Whoever scans it signs in, and sees it only if
-            their role allows.
-            <span className="mt-1 block break-all text-pencil">{link}</span>
-          </figcaption>
-        </figure>
-      )}
-    </div>
-  );
-}
-
 /**
  * Mail the paper from the office mailbox through the office's Power Automate flow (Batch 17). The
  * clean file goes, inside the letterhead picked above, and the outward register gets its line.
@@ -553,12 +469,16 @@ function MailForm({
   letterheadId,
   letterhead,
   format,
+  reason,
+  align,
   onClose,
 }: {
   paper: PaperCard;
   letterheadId: string | null;
   letterhead: string | null;
   format: 'pdf' | 'docx';
+  reason: Reason;
+  align: (Align | null)[] | null;
   onClose: () => void;
 }) {
   const client = useQueryClient();
@@ -582,6 +502,8 @@ function MailForm({
         letterheadId,
         format,
         requestKey: clickKey,
+        reason,
+        align,
       }),
     onSettled: () => {
       // The next click is a new mail.
@@ -1135,6 +1057,12 @@ function ParagraphTool({
               onChange={(e) => setWords(e.target.value)}
             />
           </label>
+          <VoiceButton
+            purpose="dictate"
+            documentId={paperId}
+            label={kind === 'change' ? 'Say the new wording' : 'Say the paragraph'}
+            onHeard={(heard) => setWords(heard.text)}
+          />
           <div className="flex flex-wrap gap-2">
             <button
               type="button"
@@ -1401,6 +1329,12 @@ function AskTheAi({
             onChange={(e) => setQuestion(e.target.value)}
           />
         </label>
+        <VoiceButton
+          purpose="ask"
+          documentId={paperId}
+          label="Ask by voice"
+          onHeard={(heard) => setQuestion(heard.text)}
+        />
         <fieldset className="flex flex-col gap-2">
           <legend className="text-base font-semibold">Where should it look?</legend>
           <div className="flex flex-wrap gap-2">

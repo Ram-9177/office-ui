@@ -6,7 +6,6 @@ import {
   changeTags,
   checkResearch,
   codeOf,
-  compareDocumentVersions,
   fetchCard,
   fetchDocumentChanges,
   makeOutwardCopy,
@@ -27,6 +26,8 @@ import {
   type PaperCard,
   type PrintRecord,
   type Revision,
+  reasonIsGiven,
+  type Reason,
 } from '../api';
 import { officeDay, officeTime, officeToday } from '../time';
 import { ResearchCheckMark, RevisionMark, revisionWords, roomWords, StateMark } from '../ui/marks';
@@ -34,6 +35,7 @@ import { useCan, useLists } from '../ui/role';
 import { Failed, Loading, NoSignal } from '../ui/states';
 import { Line } from './Register';
 import { PaperDesk } from './Paper';
+import { NO_REASON, ReasonPicker, SideBySide } from './PaperMore';
 import { Card, field, plain, Said, sizeWords, stampButton, strong } from '../ui/words';
 
 /**
@@ -128,6 +130,7 @@ export function DocumentScreen({ me }: { me: Me }) {
         canShare={can('office.paper.share')}
         canDownload={can('office.copy.make')}
         canMail={can('office.submission.record')}
+        canAddLetterhead={can('office.letterhead.manage')}
         onChanged={() => {
           again();
           void client.invalidateQueries({ queryKey: ['file-history', paper.id] });
@@ -187,7 +190,19 @@ export function DocumentScreen({ me }: { me: Me }) {
         </section>
       )}
 
-      <WhoChangedWhat key={paper.versions[0]?.n ?? 0} paper={paper} />
+      <WhoChangedWhat
+        key={paper.versions[0]?.n ?? 0}
+        paper={paper}
+        canBringIn={
+          can('office.document.edit') &&
+          paper.room === 'working' &&
+          paper.ext.toLowerCase() === 'docx'
+        }
+        onChanged={() => {
+          again();
+          void client.invalidateQueries({ queryKey: ['file-history', paper.id] });
+        }}
+      />
 
       <section aria-label="Versions" className="mt-10">
         <h2 className="text-2xl">Versions</h2>
@@ -269,7 +284,15 @@ function OpenToEdit({ paper, onDone }: { paper: PaperCard; onDone: () => void })
 }
 
 /** Shows Word tracked changes, editing sessions, and side-by-side / stacked version comparisons. */
-function WhoChangedWhat({ paper }: { paper: PaperCard }) {
+function WhoChangedWhat({
+  paper,
+  canBringIn,
+  onChanged,
+}: {
+  paper: PaperCard;
+  canBringIn: boolean;
+  onChanged: () => void;
+}) {
   const [authorFilter, setAuthorFilter] = useState<string>('all');
   const latest = paper.versions[0]?.n ?? 0;
   const changes = useQuery({
@@ -277,25 +300,6 @@ function WhoChangedWhat({ paper }: { paper: PaperCard }) {
     queryKey: ['paper-changes', paper.id, latest],
     queryFn: () => fetchDocumentChanges(paper.id),
   });
-  const options: { ref: string; label: string }[] = [
-    ...paper.versions.map((v) => ({ ref: `v${v.n}`, label: `v${v.n}` })),
-    ...paper.revisions
-      .filter((r) => r.withdrawn === null)
-      .map((r) => ({ ref: `rev:${r.id}`, label: `Rev ${r.label}` })),
-    ...(paper.room === 'working' ? [{ ref: 'working', label: 'Working file' }] : []),
-  ];
-  // By default: the version before the newest, against the working file (or the newest version).
-  const newestRef = paper.room === 'working' ? 'working' : `v${latest}`;
-  const oldestRef =
-    latest >= 2 ? `v${latest - 1}` : (options.find((o) => o.ref !== newestRef)?.ref ?? newestRef);
-  const [fromRef, setFromRef] = useState(oldestRef);
-  const [toRef, setToRef] = useState(newestRef);
-  const compare = useQuery({
-    queryKey: ['paper-compare', paper.id, latest, fromRef, toRef],
-    queryFn: () => compareDocumentVersions(paper.id, fromRef, toRef),
-    enabled: paper.versions.length >= 2 || paper.revisions.length >= 1,
-  });
-
   const tracked = changes.data?.tracked;
   const sessions = changes.data?.sessions.rows ?? [];
 
@@ -389,79 +393,9 @@ function WhoChangedWhat({ paper }: { paper: PaperCard }) {
         </Card>
       )}
 
-      {options.length >= 2 && (
-        <Card title="Compare two versions">
-          <div className="grid gap-3 md:grid-cols-2">
-            <label className="flex flex-col gap-1 text-lg font-semibold">
-              From
-              <select
-                className={field}
-                value={fromRef}
-                onChange={(event) => setFromRef(event.target.value)}
-              >
-                {options.map((opt) => (
-                  <option key={opt.ref} value={opt.ref}>
-                    {opt.label}
-                  </option>
-                ))}
-              </select>
-            </label>
-            <label className="flex flex-col gap-1 text-lg font-semibold">
-              To
-              <select
-                className={field}
-                value={toRef}
-                onChange={(event) => setToRef(event.target.value)}
-              >
-                {options.map((opt) => (
-                  <option key={opt.ref} value={opt.ref}>
-                    {opt.label}
-                  </option>
-                ))}
-              </select>
-            </label>
-          </div>
-          {compare.data !== undefined && (
-            <div className="mt-3 flex flex-col gap-3">
-              <p className="text-base text-muted">
-                {compare.data.summary.changed} changed · {compare.data.summary.added} added ·{' '}
-                {compare.data.summary.removed} removed · Editors:{' '}
-                <span className="font-semibold text-ink">
-                  {compare.data.sessionEditors.join(', ')}
-                </span>
-              </p>
-              <ul className="flex flex-col gap-2">
-                {compare.data.paragraphs.map((d) => (
-                  <li
-                    key={d.index}
-                    className="rounded-xl border border-line bg-paper p-4 text-base"
-                  >
-                    <p className="mb-1 text-sm font-bold uppercase tracking-wide text-muted">
-                      Paragraph {d.index} · {d.kind}
-                    </p>
-                    {d.before !== null && d.kind !== 'same' && (
-                      <p className="rounded-lg bg-red-tint px-3 py-2 text-red line-through">
-                        {d.before}
-                      </p>
-                    )}
-                    {d.after !== null && (
-                      <p
-                        className={
-                          d.kind === 'same'
-                            ? ''
-                            : 'mt-1 rounded-lg bg-green-tint px-3 py-2 font-semibold text-green'
-                        }
-                      >
-                        {d.after}
-                      </p>
-                    )}
-                  </li>
-                ))}
-              </ul>
-            </div>
-          )}
-        </Card>
-      )}
+      <Card title="Compare">
+        <SideBySide paper={paper} canBringIn={canBringIn} onChanged={onChanged} />
+      </Card>
 
       {sessions.length > 0 && (
         <Card title="Recent editing sessions">
@@ -657,14 +591,18 @@ function RevisionLine(props: { me: Me; revision: Revision; title: string; onDone
     mutationFn: () => makeOutwardCopy(revision.id, props.title),
     onSuccess: (name) => setMade(name),
   });
+  const [printReason, setPrintReason] = useState<Reason>(NO_REASON);
+  const [askingWhy, setAskingWhy] = useState(false);
   const print = useMutation({
     mutationFn: async () => {
-      const created = await printRevision(revision.id);
+      const created = await printRevision(revision.id, printReason);
       await savePrintPdf(created.id, created.fileName);
       return created;
     },
     onSuccess: (created) => {
       setPrinted(created);
+      setAskingWhy(false);
+      setPrintReason(NO_REASON);
       props.onDone();
     },
   });
@@ -706,11 +644,11 @@ function RevisionLine(props: { me: Me; revision: Revision; title: string; onDone
           <button
             type="button"
             className={`${plain} flex items-center justify-center gap-2`}
-            disabled={print.isPending}
-            onClick={() => print.mutate()}
+            aria-expanded={askingWhy}
+            onClick={() => setAskingWhy((open) => !open)}
           >
             <Printer className="size-5" aria-hidden="true" />
-            {print.isPending ? 'Preparing print…' : 'Print with a code'}
+            Print with a code
           </button>
         )}
         {revision.current && can('office.copy.make') && (
@@ -724,6 +662,20 @@ function RevisionLine(props: { me: Me; revision: Revision; title: string; onDone
           </button>
         )}
       </div>
+      {askingWhy && (
+        <div className="mt-3 flex flex-col gap-3 rounded-xl border border-line bg-paper p-4">
+          <ReasonPicker value={printReason} onChange={setPrintReason} />
+          <button
+            type="button"
+            className={`${strong} flex items-center justify-center gap-2 self-start`}
+            disabled={!reasonIsGiven(printReason) || print.isPending}
+            onClick={() => print.mutate()}
+          >
+            <Printer className="size-5" aria-hidden="true" />
+            {print.isPending ? 'Preparing print…' : 'Print it'}
+          </button>
+        </div>
+      )}
       {printed !== null && (
         <p role="status" className="mt-3 text-lg font-semibold text-green">
           Printed as “{printed.fileName}” ({printed.pageCount} page

@@ -532,6 +532,32 @@ export function usual(call: Call): Answer {
       },
     };
   }
+  // Batch 19: the office's reasons, voice, and the last look.
+  if (method === 'GET' && url === '/share-reasons')
+    return {
+      status: 200,
+      data: { reasons: ['To the bank', 'For signature', 'For our records', 'Other'] },
+    };
+  if (method === 'GET' && url === '/voice/settings')
+    return {
+      status: 200,
+      data: {
+        on: true,
+        provider: 'gemini',
+        why: null,
+        mostMinutes: 5,
+        languages: [
+          { code: 'auto', name: 'Any (found by itself)' },
+          { code: 'te', name: 'Telugu' },
+          { code: 'hi', name: 'Hindi' },
+          { code: 'en', name: 'English' },
+        ],
+      },
+    };
+  if (method === 'GET' && /^\/(documents|matters)\/[^/]+\/voice-notes$/.test(url))
+    return { status: 200, data: { page: 1, pageSize: 50, total: 0, rows: [] } };
+  if (method === 'POST' && /^\/documents\/[^/]+\/seen$/.test(url))
+    return { status: 200, data: { version: 1 } };
   if (method === 'POST' && url === '/dev/pass') {
     return { status: 200, data: { pass: `pass-of-${(call.body as { person: string }).person}` } };
   }
@@ -649,4 +675,19 @@ export function usual(call: Call): Answer {
       return { status: 200, data: { page: 1, pageSize: 100, total: 0, rows: [] } };
   }
   return no(404, 'NOT_FOUND', 'There is nothing at this address.');
+}
+
+/** Gives why the paper is going out, as every download, print, mail and share now asks (Batch 19). */
+export async function giveReason(
+  screen: typeof import('@testing-library/react').screen,
+  fireEvent: typeof import('@testing-library/react').fireEvent,
+) {
+  const where = await screen.findByRole('region', { name: 'Send it out' });
+  const { within } = await import('@testing-library/react');
+  await within(where).findByRole('option', { name: 'To the bank' });
+  fireEvent.change(within(where).getByLabelText('Reason'), { target: { value: 'To the bank' } });
+  fireEvent.change(within(where).getByLabelText('A short note: to whom, or for what'), {
+    target: { value: 'SBI Guntur, loan file' },
+  });
+  return where;
 }
