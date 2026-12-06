@@ -423,6 +423,30 @@ atEachSize((size) => {
       });
     });
 
+    it('a download shows at once in "Who did what", without opening the paper again', async () => {
+      office((call) => {
+        if (call.url === `/documents/${CARD.id}/download`)
+          return {
+            status: 201,
+            data: new Blob(['%PDF']),
+            headers: { 'content-disposition': 'attachment; filename="x.pdf"' },
+          };
+        return paperAnswers(call);
+      });
+      render(<App dev={false} />);
+      await screen.findByRole('complementary', { name: 'Who did what' });
+      const asked = () =>
+        calls.filter((c) => c.method === 'GET' && c.url === `/documents/${CARD.id}/history`).length;
+      fireEvent.click(await screen.findByRole('button', { name: 'Send out' }));
+      await giveReason(screen, fireEvent);
+      const before = asked();
+      const out = screen.getByRole('region', { name: 'Send it out' });
+      fireEvent.click(within(out).getByRole('button', { name: 'Download' }));
+      for (let i = 0; i < 20 && asked() === before; i += 1)
+        await new Promise((r) => setTimeout(r, 10));
+      expect(asked()).toBeGreaterThan(before);
+    });
+
     it('fits the paper to the letterhead: the plan can be changed line by line, seen, then printed as seen', async () => {
       office((call) => {
         if (call.url === '/letterheads')
@@ -512,8 +536,11 @@ atEachSize((size) => {
       at('/');
       session.signIn('pass-of-iyer');
       render(<App dev={false} />);
+      // A title is part of how a person is called: "Dr Iyer", never "Dr" alone.
       expect(
-        await screen.findByRole('heading', { name: /^Good (morning|afternoon|evening)(, \S+)?$/ }),
+        await screen.findByRole('heading', {
+          name: /^Good (morning|afternoon|evening), Dr Iyer$/,
+        }),
       ).toBeTruthy();
       expect(await screen.findByText('Reply on the land survey')).toBeTruthy();
       expect(screen.getByText('in 4 days')).toBeTruthy();

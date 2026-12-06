@@ -60,15 +60,34 @@ describe('the dev page exists only in development', () => {
 
 atEachSize(() => {
   describe('the menu comes from what the role in use may do, never from its name', () => {
-    it('office staff: the Businesses and the Inbox, and nothing of keeping the list', async () => {
-      session.signIn('pass-of-babu');
-      render(<App dev={false} />);
-
-      expect(await screen.findByRole('link', { name: 'Inbox' })).toBeTruthy();
-      expect(line('Businesses')).toBeTruthy();
-      for (const name of ['Keep the list', 'People and roles', 'History', 'Test bench']) {
-        expect(line(name), name).toBeNull();
+    it('office staff, the records owner and the Chairman have the same lines (Sri, 6 Dec)', async () => {
+      const lines = ['Inbox', 'Businesses', 'Keep the list', 'People and roles', 'History'];
+      for (const pass of ['pass-of-babu', 'pass-of-anand', 'pass-of-iyer']) {
+        session.signIn(pass);
+        const shown = render(<App dev={false} />);
+        expect(await screen.findByRole('link', { name: 'Inbox' }), pass).toBeTruthy();
+        for (const name of lines) expect(line(name), `${pass} · ${name}`).toBeTruthy();
+        // The admin's own work is the admin's alone.
+        for (const name of ['Logins', 'Connections', 'Settings'])
+          expect(line(name), `${pass} · ${name}`).toBeNull();
+        shown.unmount();
       }
+    });
+
+    it('only the admin limits a Business to named people', async () => {
+      at('/admin/businesses');
+      session.signIn('pass-of-anand');
+      const first = render(<App dev={false} />);
+      expect(
+        await screen.findByRole('heading', { name: 'Keep the list of Businesses' }),
+      ).toBeTruthy();
+      expect(screen.queryByLabelText('Only the people named may see it')).toBeNull();
+      first.unmount();
+      session.signIn('pass-of-farah');
+      render(<App dev={false} />);
+      expect(await screen.findAllByLabelText('Only the people named may see it')).not.toHaveLength(
+        0,
+      );
     });
 
     it('the records owner: every line; the admin: no Inbox, because the admin does not read the papers', async () => {

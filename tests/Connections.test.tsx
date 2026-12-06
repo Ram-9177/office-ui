@@ -101,6 +101,7 @@ atEachSize(() => {
       at('/admin/connections');
       render(<App dev={false} />);
       const card = await screen.findByRole('region', { name: 'More Microsoft accounts, for mail' });
+      expect(screen.getAllByRole('main')).toHaveLength(1);
       fireEvent.change(within(card).getByLabelText('Name, as the office calls it'), {
         target: { value: 'Sunrise University 365' },
       });

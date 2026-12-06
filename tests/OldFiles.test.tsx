@@ -164,11 +164,15 @@ atEachSize(() => {
       ).toBe(true);
     });
 
-    it('office staff have no Old files line', async () => {
+    it('office staff have an Old files line (Sri, 6 Dec); the admin has none', async () => {
       session.signIn('pass-of-babu');
       at('/');
+      const first = render(<App dev={false} />);
+      expect(await screen.findByRole('link', { name: 'Old files' })).toBeTruthy();
+      first.unmount();
+      session.signIn('pass-of-farah');
       render(<App dev={false} />);
-      expect(await screen.findByRole('link', { name: 'Inbox' })).toBeTruthy();
+      expect(await screen.findByRole('link', { name: 'People and roles' })).toBeTruthy();
       expect(screen.queryByRole('link', { name: 'Old files' })).toBeNull();
     });
   });

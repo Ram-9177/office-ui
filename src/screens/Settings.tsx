@@ -19,7 +19,7 @@ export function SettingsScreen() {
     );
   }
   return (
-    <main className="mx-auto flex max-w-3xl flex-col gap-6 p-4 sm:p-6">
+    <div className="mx-auto flex max-w-3xl flex-col gap-6 p-4 sm:p-6">
       <h1 className="text-4xl font-bold">Settings</h1>
       <p className="text-lg text-muted">
         The limits and choices the office&rsquo;s rules use. A change holds from now on and is
@@ -28,7 +28,7 @@ export function SettingsScreen() {
       {now.data.map((setting) => (
         <SettingCard key={setting.key} setting={setting} />
       ))}
-    </main>
+    </div>
   );
 }
 
