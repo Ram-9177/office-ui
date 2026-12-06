@@ -524,6 +524,27 @@ atEachSize((size) => {
       expect(screen.queryByRole('region', { name: 'Left open by you' })).toBeNull();
     });
 
+    it('counts in its tiles every line the server counted, not only the lines it lists (6 Dec)', async () => {
+      office((call) =>
+        call.url === '/today'
+          ? {
+              status: 200,
+              data: {
+                ...TODAY,
+                totals: { cameIn: 37, changed: 12, wentOut: 9, fallsDue: 14, fallsDueThisWeek: 5 },
+              },
+            }
+          : undefined,
+      );
+      at('/');
+      session.signIn('pass-of-iyer');
+      render(<App dev={false} />);
+      const tiles = await screen.findByRole('list', { name: 'At a glance' });
+      expect(within(tiles).getByText('37')).toBeTruthy();
+      expect(within(tiles).getByText('5')).toBeTruthy();
+      expect(within(tiles).getByText('14 in the next 30 days')).toBeTruthy();
+    });
+
     it('reminds the person of a paper they left open without a closing note', async () => {
       office((call) =>
         call.url === '/today'

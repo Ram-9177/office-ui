@@ -55,15 +55,17 @@ export function TodayScreen({ me }: { me: Me }) {
           {
             id: 'falls-due',
             label: 'Falls due this week',
-            count: data.fallsDue.filter((each) => each.daysLeft <= 7).length,
-            note: `${data.fallsDue.length} in the next 30 days`,
+            count:
+              data.totals?.fallsDueThisWeek ??
+              data.fallsDue.filter((each) => each.daysLeft <= 7).length,
+            note: `${data.totals?.fallsDue ?? data.fallsDue.length} in the next 30 days`,
             icon: CalendarClock,
             tone: 'text-amber bg-amber-tint',
           },
           {
             id: 'came-in',
             label: 'Came in',
-            count: data.cameIn.length,
+            count: data.totals?.cameIn ?? data.cameIn.length,
             note: 'in the last two days',
             icon: ArrowDownLeft,
             tone: 'text-blue bg-blue-tint',
@@ -71,7 +73,7 @@ export function TodayScreen({ me }: { me: Me }) {
           {
             id: 'went-out',
             label: 'Went out',
-            count: data.wentOut.length,
+            count: data.totals?.wentOut ?? data.wentOut.length,
             note: 'in the office’s name this week',
             icon: ArrowUpRight,
             tone: 'text-green bg-green-tint',
@@ -79,7 +81,7 @@ export function TodayScreen({ me }: { me: Me }) {
           {
             id: 'changed',
             label: 'Changed',
-            count: data.changed.length,
+            count: data.totals?.changed ?? data.changed.length,
             note: 'papers in the last two days',
             icon: FilePen,
             tone: 'text-stamp bg-stamp-tint',

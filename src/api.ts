@@ -602,6 +602,14 @@ export const askAiToRewrite = async (id: string, passage: string, ask: string) =
 
 export interface Today {
   at: string;
+  /** How many in all (6 Dec): the lists hold the newest few. Absent from an older server. */
+  totals?: {
+    cameIn: number;
+    changed: number;
+    wentOut: number;
+    fallsDue: number;
+    fallsDueThisWeek: number;
+  };
   /** Papers the person opened to work on and left without a closing note. */
   leftOpen?: { id: string; title: string; openedAt: string }[];
   fallsDue: {
