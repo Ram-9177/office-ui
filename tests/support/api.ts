@@ -684,8 +684,12 @@ export async function giveReason(
   screen: typeof import('@testing-library/react').screen,
   fireEvent: typeof import('@testing-library/react').fireEvent,
 ) {
-  const where = await screen.findByRole('region', { name: 'Send it out' });
+  // Since 6 December the paper is read first; Send out turns to the paper as it goes out.
   const { within } = await import('@testing-library/react');
+  if (screen.queryByRole('region', { name: 'Send it out' }) === null) {
+    fireEvent.click(await screen.findByRole('button', { name: 'Send out' }));
+  }
+  const where = await screen.findByRole('region', { name: 'Send it out' });
   await within(where).findByRole('option', { name: 'To the bank' });
   fireEvent.change(within(where).getByLabelText('Reason'), { target: { value: 'To the bank' } });
   fireEvent.change(within(where).getByLabelText('A short note: to whom, or for what'), {

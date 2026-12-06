@@ -390,6 +390,7 @@ atEachSize((size) => {
         return paperAnswers(call);
       });
       render(<App dev={false} />);
+      fireEvent.click(await screen.findByRole('button', { name: 'Send out' }));
       const pick = await screen.findByLabelText('Letterhead');
       await within(pick).findByRole('option', { name: 'Made-up Trust' });
       fireEvent.change(pick, { target: { value: 'lh-1' } });
@@ -448,6 +449,7 @@ atEachSize((size) => {
         return paperAnswers(call);
       });
       render(<App dev={false} />);
+      fireEvent.click(await screen.findByRole('button', { name: 'Send out' }));
       const out = await screen.findByRole('region', { name: 'Send it out' });
       const pick = within(out).getByLabelText('Letterhead');
       await within(pick).findByRole('option', { name: 'Made-up Trust' });
