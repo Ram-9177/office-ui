@@ -265,6 +265,12 @@ export interface Version {
   savedAt: string;
   savedBy: { id: string; name: string | null } | null;
   note: string | null;
+  /** Batch 17: how it came, the role it was saved as, the Microsoft account Word used. */
+  how?: string | null;
+  role?: string | null;
+  wordAccount?: string | null;
+  /** Batch 17: what this version says, in a line or two; empty until summarised. */
+  summary?: string | null;
 }
 export interface PrintRecord {
   id: string;
@@ -481,14 +487,159 @@ export interface SearchHit {
   /** Where the words were found inside the file. The matching words stand between ⟦ and ⟧. */
   snippet: string | null;
   updatedAt: string;
+  /** What the paper says, in a few sentences (Batch 17). */
+  summary?: string | null;
+  /** Every version whose words matched, newest first (Batch 17). */
+  versions?: {
+    n: number;
+    savedAt: string;
+    by: string | null;
+    role: string | null;
+    summary: string | null;
+    snippet: string | null;
+  }[];
 }
 export interface SearchResults extends Page<SearchHit> {
   q: string;
   register: { total: number; rows: RegisterLine[] };
-  mail?: { total: number; rows: MailMessageRecord[] };
+  mail?: { total: number; page?: number; pageSize?: number; rows: MailMessageRecord[] };
 }
-export const fetchSearch = async (q: string, page: number) =>
-  (await api.get<SearchResults>('/search', { params: { q, page, pageSize: 20 } })).data;
+export const fetchSearch = async (
+  q: string,
+  page: number,
+  options: { exact?: boolean; mailPage?: number } = {},
+) =>
+  (
+    await api.get<SearchResults>('/search', {
+      params: {
+        q,
+        page,
+        pageSize: 20,
+        ...(options.exact === true ? { exact: 'true' } : {}),
+        ...(options.mailPage === undefined || options.mailPage <= 1
+          ? {}
+          : { mailPage: options.mailPage }),
+      },
+    })
+  ).data;
+
+// Batch 17: each paper's own history, the preview with tags, the morning page.
+export interface FileHistoryLine {
+  at: string;
+  who: { id: string; name: string } | null;
+  role: { key: string; label: string } | null;
+  what: string;
+  wordAccount: string | null;
+  note: string | null;
+}
+export const fetchFileHistory = async (id: string, page = 1) =>
+  (
+    await api.get<Page<FileHistoryLine>>(`/documents/${id}/history`, {
+      params: { page, pageSize: 50 },
+    })
+  ).data;
+
+export interface Tag {
+  name: string | null;
+  role: string | null;
+  roleLabel: string | null;
+  at: string;
+  how: string | null;
+  wordAccount: string | null;
+  version: number;
+}
+export interface PreviewParagraph {
+  index: number | null;
+  text: string;
+  status: 'same' | 'added' | 'changed' | 'removed';
+  runs: { text: string; change: 'same' | 'added' | 'removed' }[];
+  by: Tag;
+}
+export interface Preview {
+  kind: 'tagged' | 'exact_only' | 'none';
+  sinceVersion: number | null;
+  versions: number;
+  /** The newest version as it goes out: suggestions nobody accepted left out. */
+  outside?: string[];
+  /** Suggestions still open in the newest version; they do not go out until accepted. */
+  openChanges?: number;
+  /** What each version says, newest first, where summarised. */
+  summaries?: { version: number; summary: string; tag: Tag }[];
+  paragraphs: PreviewParagraph[];
+  /** Batch 19: the version this person last read here, and when. */
+  lastSeen?: { version: number; at: string } | null;
+}
+/** The paper's words; `since` marks only what changed after that version (Batch 19). */
+export const fetchPreview = async (id: string, since?: number) =>
+  (
+    await api.get<Preview>(`/documents/${id}/preview`, {
+      params: since === undefined ? {} : { since },
+    })
+  ).data;
+/** Says this person has now read the paper up to this version. */
+export const markSeen = async (id: string, version: number) =>
+  (await api.post<{ version: number }>(`/documents/${id}/seen`, { version })).data;
+
+/** The paper as it prints, as a PDF the screen shows: an address of bytes held in this tab only. */
+export async function fetchExactLook(id: string): Promise<string> {
+  const response = await api.get<Blob>(`/documents/${id}/pdf`, { responseType: 'blob' });
+  return URL.createObjectURL(new Blob([response.data], { type: 'application/pdf' }));
+}
+
+export const changeParagraph = async (
+  id: string,
+  body: {
+    op: 'replace' | 'add' | 'remove';
+    index: number;
+    expected: string;
+    text?: string;
+    viaAi?: boolean;
+  },
+) => (await api.post<{ version: number }>(`/documents/${id}/paragraphs`, body)).data;
+
+export const askAiToRewrite = async (id: string, passage: string, ask: string) =>
+  (await api.post<{ suggestion: string }>(`/documents/${id}/ai-rewrite`, { passage, ask })).data;
+
+export interface Today {
+  at: string;
+  /** Papers the person opened to work on and left without a closing note. */
+  leftOpen?: { id: string; title: string; openedAt: string }[];
+  fallsDue: {
+    id: string;
+    number: string;
+    party: string;
+    subject: string;
+    due: string;
+    direction: string;
+    daysLeft: number;
+  }[];
+  cameIn: {
+    id: string;
+    title: string;
+    party: string | null;
+    at: string;
+    by: string | null;
+    business: string;
+  }[];
+  changed: {
+    id: string;
+    title: string;
+    final: string | null;
+    at: string;
+    by: string | null;
+    role: string | null;
+    how: string | null;
+  }[];
+  wentOut: {
+    id: string;
+    number: string;
+    party: string;
+    subject: string;
+    at: string;
+    by: string | null;
+  }[];
+}
+export const fetchToday = async () => (await api.get<Today>('/today')).data;
 
 // Batch 9: mail integration.
 export interface MailboxRecord {
@@ -500,6 +651,10 @@ export interface MailboxRecord {
   active: boolean;
   owner: { id: string; name: string | null };
   lastSyncedAt: string | null;
+  /** Batch 18: the Microsoft account it lives in (null = the primary one), its Business, its last error. */
+  accountId?: string | null;
+  businessId?: string | null;
+  lastError?: string | null;
 }
 export interface MailAttachmentRecord {
   name: string;
@@ -537,6 +692,8 @@ export const connectMailbox = async (body: {
   address: string;
   provider: MailboxRecord['provider'];
   visibility: MailboxRecord['visibility'];
+  accountId?: string | null;
+  businessId?: string | null;
   startDate: string;
 }) => (await api.post<MailboxRecord>('/mailboxes', body)).data;
 export const disconnectMailbox = async (id: string) =>
@@ -776,9 +933,13 @@ export interface PrintLookup {
   newerFinalExists: boolean;
   scans: PrintScanRecord[];
 }
-export const printRevision = async (id: string, refNo?: string | null) =>
-  (await api.post<PrintRecord>(`/revisions/${id}/print`, refNo === undefined ? {} : { refNo }))
-    .data;
+export const printRevision = async (id: string, reason: Reason, refNo?: string | null) =>
+  (
+    await api.post<PrintRecord>(
+      `/revisions/${id}/print`,
+      refNo === undefined ? { reason } : { reason, refNo },
+    )
+  ).data;
 export const savePrintPdf = async (printId: string, fallback: string) =>
   save(await api.get<Blob>(`/prints/${printId}/content`, asFile), fallback);
 export const lookupPrint = async (code: string) =>
@@ -828,7 +989,7 @@ export interface ParagraphDiff {
   after: string | null;
 }
 export interface VersionCompare {
-  from: { ref: string; label: string; at: string };
+  from: { ref: string; label: string; at: string; paper?: { id: string; title: string } | null };
   to: { ref: string; label: string; at: string };
   summary: { same: number; added: number; removed: number; changed: number };
   paragraphs: ParagraphDiff[];
@@ -843,8 +1004,22 @@ export const openForEdit = async (id: string) =>
   ).data;
 export const fetchDocumentChanges = async (id: string) =>
   (await api.get<DocumentChanges>(`/documents/${id}/changes`, { params: ALL })).data;
-export const compareDocumentVersions = async (id: string, from: string, to: string) =>
-  (await api.get<VersionCompare>(`/documents/${id}/compare`, { params: { from, to } })).data;
+export const compareDocumentVersions = async (
+  id: string,
+  from: string,
+  to: string,
+  fromDoc?: string,
+) =>
+  (
+    await api.get<VersionCompare>(`/documents/${id}/compare`, {
+      params: fromDoc === undefined ? { from, to } : { from, to, fromDoc },
+    })
+  ).data;
+/** Asks the AI about the two sides of a comparison (Batch 19). It only advises. */
+export const askAboutTwo = async (
+  id: string,
+  body: { from: string; to: string; fromDoc?: string; question?: string; model?: string },
+) => (await api.post<{ answer: string; model: string }>(`/documents/${id}/compare/ask`, body)).data;
 
 // Development only: the test bench.
 export interface BenchClock {
@@ -881,3 +1056,564 @@ export const fetchTwins = async () =>
   (await api.get<Page<TwinGroup>>('/twins', { params: { page: 1, pageSize: 50 } })).data;
 export const mergeTwins = async (keepId: string, asideIds: string[]) =>
   (await api.post<{ putAside: string[] }>('/twins/merge', { keepId, asideIds })).data;
+
+// People (5 December 2026): the admin adds a person with a login and roles, and keeps them up to date.
+export interface PersonRow {
+  id: string;
+  name: string;
+  email: string | null;
+  leftAt: string | null;
+  login: { name: string; on: boolean } | null;
+}
+export interface RoleWanted {
+  role: string;
+  businessId: string | null;
+  startsAt?: string;
+  endsAt?: string;
+}
+export interface PersonCard {
+  id: string;
+  name: string;
+  email: string | null;
+  department: { id: string; name: string | null } | null;
+  leftAt: string | null;
+  login: LoginState | null;
+  roles: {
+    assignmentId: string;
+    role: string;
+    label: string;
+    business: { id: string; code: string | null; name: string | null } | null;
+    startsAt: string | null;
+    endsAt: string | null;
+    live: boolean;
+  }[];
+}
+export const fetchPeopleList = async (q: string, show: 'here' | 'all') =>
+  (
+    await api.get<Page<PersonRow>>('/people', {
+      params: { ...ALL, show, ...(q === '' ? {} : { q }) },
+    })
+  ).data;
+export const fetchDepartments = async () =>
+  (await api.get<{ rows: { id: string; name: string }[] }>('/departments')).data;
+export const fetchPerson = async (id: string) => (await api.get<PersonCard>(`/people/${id}`)).data;
+export const addPerson = async (body: {
+  name: string;
+  email: string | null;
+  departmentId: string | null;
+  login: string | null;
+  roles: RoleWanted[];
+}) =>
+  (
+    await api.post<{
+      id: string;
+      name: string;
+      login: (LoginState & { temporaryPassword: string }) | null;
+    }>('/people', body)
+  ).data;
+export const changePerson = async (
+  id: string,
+  body: { name?: string; email?: string | null; departmentId?: string | null },
+) => (await api.patch<PersonCard>(`/people/${id}`, body)).data;
+export const personLeaves = async (id: string) =>
+  (await api.post<PersonCard>(`/people/${id}/leave`)).data;
+export const personReturns = async (id: string) =>
+  (await api.post<PersonCard>(`/people/${id}/return`)).data;
+export const giveRoleWithDates = async (body: RoleWanted & { userId: string }) =>
+  (await api.post<RoleRow>('/roles', body)).data;
+
+// Batch 16: set up the office and connect Microsoft 365 and AI from the app.
+export interface SetupState {
+  setUp: boolean;
+  officeName: string | null;
+}
+export const setupState = async () => (await api.get<SetupState>('/setup')).data;
+export const setUpOffice = async (body: {
+  token: string;
+  organisation: { name: string };
+  office: { name: string };
+  admin: { name: string; login: string; password: string };
+}) => (await api.post<{ officeName: string; login: string }>('/setup', body)).data;
+
+export type ConnectionKind = 'microsoft' | 'ai' | 'flow';
+export type AiProviderKey = 'claude' | 'openai' | 'gemini';
+/** What the app may know of a pasted key: never the key, only that one is there and its last four letters. */
+export interface ConnectionKey {
+  set: boolean;
+  opens: boolean;
+  hint: string | null;
+  setAt: string | null;
+  expiresOn: string | null;
+  daysLeft: number | null;
+}
+export interface Connection {
+  kind: ConnectionKind;
+  enabled: boolean;
+  settings: {
+    tenantId?: string;
+    clientId?: string;
+    siteUrl?: string;
+    siteName?: string;
+    driveId?: string;
+    driveName?: string;
+    provider?: AiProviderKey;
+    model?: string;
+  };
+  key: ConnectionKey;
+  check: { at: string; ok: boolean; message: string | null } | null;
+  updatedAt: string | null;
+}
+export interface Connections {
+  microsoft: Connection;
+  ai: Connection;
+  /** Power Automate: the flow that sends the office's mail (Batch 17). */
+  flow?: Connection;
+  providers: { key: AiProviderKey; name: string; defaultModel: string }[];
+}
+export interface Library {
+  id: string;
+  name: string;
+}
+export const fetchConnections = async () => (await api.get<Connections>('/connections')).data;
+export const saveMicrosoft = async (body: {
+  tenantId?: string;
+  clientId?: string;
+  clientSecret?: string;
+  secretExpiresOn?: string | null;
+}) => (await api.put<Connection>('/connections/microsoft', body)).data;
+export const findSite = async (siteUrl: string) =>
+  (
+    await api.post<{ connection: Connection; libraries: Library[] }>(
+      '/connections/microsoft/site',
+      { siteUrl },
+    )
+  ).data;
+export const pickLibrary = async (driveId: string) =>
+  (await api.put<Connection>('/connections/microsoft/library', { driveId })).data;
+export const saveAi = async (body: { provider: AiProviderKey; model?: string; apiKey?: string }) =>
+  (await api.put<Connection>('/connections/ai', body)).data;
+export const saveFlow = async (address: string) =>
+  (await api.put<Connection>('/connections/flow', { address })).data;
+export const testConnection = async (kind: ConnectionKind) =>
+  (await api.post<Connection>(`/connections/${kind}/test`, {})).data;
+export const switchConnection = async (kind: ConnectionKind, on: boolean) =>
+  (await api.post<Connection>(`/connections/${kind}/switch`, { on })).data;
+
+// Batch 17: one-click layout, models, letterheads, the download and sharing the app's own link.
+/** Batch 20: a model as people pick it, by its level. */
+export interface LevelledModel {
+  id: string;
+  label: string;
+  web?: boolean;
+  level?: 'low' | 'medium' | 'top' | 'topmost';
+  levelName?: string;
+  says?: string;
+  cost?: string;
+}
+export interface AiModels {
+  provider: string | null;
+  /** The cheapest model: used when nobody picks a level. */
+  usual: string | null;
+  models: LevelledModel[];
+  mostLevel?: 'low' | 'medium' | 'top' | 'topmost';
+}
+export const fetchModels = async () => (await api.get<AiModels>('/ai/models')).data;
+
+export interface Laid {
+  title: string | null;
+  paragraphs: string[];
+}
+export interface Improved {
+  before: string[];
+  after: Laid;
+  by: 'ai' | 'rules';
+  fingerprint: string;
+}
+export const improvePaper = async (id: string, model?: string, ask?: string) =>
+  (
+    await api.post<Improved>(`/documents/${id}/improve`, {
+      ...(model === undefined ? {} : { model }),
+      ...(ask === undefined || ask.trim() === '' ? {} : { ask: ask.trim() }),
+    })
+  ).data;
+export const acceptImproved = async (id: string, laid: Laid, fingerprint: string, viaAi: boolean) =>
+  (
+    await api.post<{ version: number }>(`/documents/${id}/improve/accept`, {
+      laid,
+      fingerprint,
+      viaAi,
+    })
+  ).data;
+export const askAiToRewriteWith = async (
+  id: string,
+  passage: string,
+  ask: string,
+  model?: string,
+) =>
+  (
+    await api.post<{ suggestion: string }>(`/documents/${id}/ai-rewrite`, {
+      passage,
+      ask,
+      ...(model === undefined ? {} : { model }),
+    })
+  ).data;
+
+export interface Letterhead {
+  id: string;
+  name: string;
+  addedAt: string;
+  retiredAt?: string | null;
+}
+export const fetchLetterheads = async () =>
+  (await api.get<{ rows: Letterhead[] }>('/letterheads')).data.rows;
+export const fetchKeptLetterheads = async () =>
+  (await api.get<{ rows: Letterhead[] }>('/letterheads/kept')).data.rows;
+export const addLetterhead = async (name: string, file: File) =>
+  (
+    await api.post<Letterhead>('/letterheads', file, {
+      params: { name, file: file.name },
+      headers: { 'Content-Type': 'application/octet-stream' },
+    })
+  ).data;
+export const retireLetterhead = async (id: string) => api.post(`/letterheads/${id}/retire`);
+
+/** Downloads the paper clean, inside a letterhead or plain; the server writes the download down. */
+/** Why a paper leaves (Batch 19): a reason from the office's list and a short note. */
+export interface Reason {
+  pick: string;
+  note: string;
+}
+export const reasonIsGiven = (reason: Reason) =>
+  reason.pick !== '' && reason.note.trim().length >= 3;
+export const fetchShareReasons = async () =>
+  (await api.get<{ reasons: string[] }>('/share-reasons')).data.reasons;
+
+export type Align = 'left' | 'center' | 'right' | 'justify';
+export interface FitPlan {
+  paragraphs: string[];
+  align: (Align | null)[];
+  by: 'ai' | 'rules';
+  model?: string;
+  note: string | null;
+}
+/** How each paragraph should sit on the page: by the AI when it may, else the office's rules. */
+export const fetchFitPlan = async (id: string, useAi: boolean, model?: string) =>
+  (
+    await api.post<FitPlan>(`/documents/${id}/fit-plan`, {
+      useAi,
+      ...(model === undefined ? {} : { model }),
+    })
+  ).data;
+/** The paper as it will print, on the letterhead picked, as a PDF held in this tab. */
+export async function fetchFitLook(
+  id: string,
+  letterheadId: string | null,
+  align: (Align | null)[] | null,
+): Promise<string> {
+  const response = await api.post<Blob>(
+    `/documents/${id}/fit-look`,
+    { letterheadId, align },
+    asFile,
+  );
+  return URL.createObjectURL(new Blob([response.data], { type: 'application/pdf' }));
+}
+
+export const downloadPaper = async (
+  id: string,
+  fallback: string,
+  letterheadId: string | null,
+  format: 'pdf' | 'docx',
+  reason: Reason,
+  align: (Align | null)[] | null = null,
+) =>
+  save(
+    await api.post<Blob>(
+      `/documents/${id}/download`,
+      { letterheadId, format, reason, align },
+      asFile,
+    ),
+    fallback,
+  );
+
+/** The PDF to print, recorded as printed with its reason; given back to the screen to print. */
+export async function printablePaper(
+  id: string,
+  letterheadId: string | null,
+  reason: Reason,
+  align: (Align | null)[] | null,
+): Promise<string> {
+  const response = await api.post<Blob>(
+    `/documents/${id}/download`,
+    { letterheadId, format: 'pdf', reason, align, printing: true },
+    asFile,
+  );
+  return URL.createObjectURL(new Blob([response.data], { type: 'application/pdf' }));
+}
+
+export const recordShare = async (
+  id: string,
+  how: 'mail' | 'whatsapp' | 'qr' | 'link',
+  reason: Reason,
+) => api.post(`/documents/${id}/shared`, { how, reason });
+
+/** The QR code of the app's own link to a paper, as a picture held in this tab. */
+export async function fetchPaperCode(id: string, origin: string): Promise<string> {
+  const response = await api.get<Blob>(`/documents/${id}/qr`, { ...asFile, params: { origin } });
+  return URL.createObjectURL(new Blob([response.data], { type: 'image/png' }));
+}
+
+// Batch 17: mail through the office's Power Automate flow.
+export const mailPaper = async (
+  id: string,
+  body: {
+    to: string[];
+    receiver: string;
+    subject: string;
+    message: string;
+    letterheadId: string | null;
+    format: 'pdf' | 'docx';
+    requestKey: string;
+    reason: Reason;
+    align?: (Align | null)[] | null;
+  },
+) =>
+  (
+    await api.post<{ sent: boolean; register?: string; error?: string; code?: string }>(
+      `/documents/${id}/mail`,
+      body,
+    )
+  ).data;
+
+// Batch 17: who is working on a paper now, and the note they leave when they finish.
+export interface WorkingNow {
+  sessionId: string;
+  name: string;
+  role: string | null;
+  since: string;
+  mine: boolean;
+}
+export interface ClosingNote {
+  name: string;
+  role: string | null;
+  note: string;
+  at: string;
+  mine: boolean;
+}
+export const fetchEditing = async (id: string) =>
+  (await api.get<{ rows: WorkingNow[]; notes?: ClosingNote[] }>(`/documents/${id}/editing`)).data;
+
+/** Accepts every open suggestion of the paper, as the person saw them. */
+export const acceptChanges = async (id: string, seen: number) =>
+  (
+    await api.post<{ version: number; accepted: number }>(`/documents/${id}/accept-changes`, {
+      seen,
+    })
+  ).data;
+
+/** Live presence: "I am here, on this paragraph"; the answer is everyone else here. */
+export interface HereNow {
+  name: string;
+  role: string | null;
+  paragraph: number | null;
+  mode: 'reading' | 'editing';
+  since: string;
+}
+export const sayHere = async (
+  id: string,
+  paragraph: number | null,
+  mode: 'reading' | 'editing',
+  gone = false,
+) =>
+  (
+    await api.post<{ others: HereNow[] }>(`/documents/${id}/here`, {
+      paragraph,
+      mode,
+      ...(gone ? { gone: true } : {}),
+    })
+  ).data.others;
+
+/** Every mail sent or tried for a paper, newest first. */
+export interface MailSend {
+  to: string;
+  receiver: string;
+  subject: string;
+  letterhead: string | null;
+  format: string;
+  sent: boolean;
+  message: string | null;
+  register: string | null;
+  by: string;
+  role: string | null;
+  at: string;
+}
+export const fetchMails = async (id: string) =>
+  (await api.get<{ rows: MailSend[] }>(`/documents/${id}/mails`)).data.rows;
+export const closeEditing = async (id: string, note: string) =>
+  api.post(`/documents/${id}/close-edit`, { note });
+
+// Batch 17: the search that thinks.
+export interface FoundByAi {
+  question: string;
+  lookedFor: string[];
+  by: 'ai' | 'search';
+  answer: string | null;
+  papers: {
+    /** The short number the answer uses for it: P1, P2. */
+    ref: string;
+    id: string;
+    title: string;
+    business: string;
+    room: string;
+    final: string | null;
+    summary: string | null;
+    readByAi: boolean;
+  }[];
+  mails: {
+    ref: string;
+    id: string;
+    subject: string;
+    sender: string;
+    sentAt: string;
+    summary: string | null;
+  }[];
+}
+export const findWithAi = async (question: string, model?: string) =>
+  (await api.post<FoundByAi>('/ai/find', model ? { question, model } : { question })).data;
+
+// The office's settings (law 10): the limits and choices its rules use.
+export interface OfficeSetting {
+  key: string;
+  label: string;
+  kind: 'yes-no' | 'number';
+  value: number | boolean;
+  usual: number | boolean;
+  set: boolean;
+}
+export const fetchSettings = async () =>
+  (await api.get<{ rows: OfficeSetting[] }>('/settings')).data.rows;
+export const changeOfficeSetting = async (key: string, value: number | boolean) =>
+  (await api.put<{ key: string; value: number | boolean }>(`/settings/${key}`, { value })).data;
+
+// Batch 18: more Microsoft accounts under the office's umbrella, for mail.
+export interface MailAccount {
+  id: string;
+  name: string;
+  tenantId: string;
+  clientId: string;
+  key: { set: boolean; hint: string | null };
+  enabled: boolean;
+  check: { at: string; ok: boolean; message: string | null } | null;
+}
+export const fetchMailAccounts = async () =>
+  (
+    await api.get<{
+      primary: { connected: boolean; tenantId: string | null };
+      rows: MailAccount[];
+    }>('/mail-accounts')
+  ).data;
+export const addMailAccount = async (body: {
+  name: string;
+  tenantId: string;
+  clientId: string;
+  secret: string;
+}) => (await api.post<MailAccount>('/mail-accounts', body)).data;
+export const testMailAccount = async (id: string) =>
+  (await api.post<MailAccount>(`/mail-accounts/${id}/test`, {})).data;
+export const switchMailAccount = async (id: string, on: boolean) =>
+  (await api.post<MailAccount>(`/mail-accounts/${id}/switch`, { on })).data;
+export const fetchMailAccountChoices = async () =>
+  (
+    await api.get<{ primary: boolean; rows: { id: string; name: string }[] }>(
+      '/mail-accounts/choices',
+    )
+  ).data;
+
+// Batch 18: the AI beside a paper.
+export type Research = 'paper' | 'office' | 'web' | 'deep';
+export interface PaperAnswer {
+  answer: string;
+  sources: { kind: 'paper' | 'mail' | 'web'; title: string; id?: string; url?: string }[];
+  research: Research;
+  model: string;
+  sentPaper: boolean;
+}
+export const askAboutPaper = async (
+  id: string,
+  body: { question: string; research: Research; selection?: string; model?: string },
+) => (await api.post<PaperAnswer>(`/documents/${id}/ask`, body)).data;
+
+// Batch 19: voice notes, in the language spoken.
+export interface VoiceSettings {
+  on: boolean;
+  provider: 'claude' | 'openai' | 'gemini' | null;
+  why: string | null;
+  mostMinutes: number;
+  languages: { code: string; name: string }[];
+}
+export const fetchVoiceSettings = async () =>
+  (await api.get<VoiceSettings>('/voice/settings')).data;
+export interface Heard {
+  clipId: string | null;
+  seconds: number;
+  language: string;
+  text: string;
+  english: string | null;
+}
+/** Sends a recording (WAV, made in this browser) to be heard by the office's AI. */
+export const hearVoice = async (
+  ask: {
+    for: 'note' | 'dictate' | 'ask';
+    documentId?: string;
+    matterId?: string;
+    language: string;
+  },
+  wav: Blob,
+) =>
+  (
+    await api.post<Heard>('/voice/hear', wav, {
+      params: ask,
+      headers: { 'Content-Type': 'application/octet-stream' },
+      timeout: 180_000,
+    })
+  ).data;
+export interface VoiceNote {
+  id: string;
+  clipId: string;
+  by: { id: string; name: string | null };
+  role: string;
+  roleLabel: string;
+  language: string;
+  languageName: string;
+  text: string;
+  english: string | null;
+  seconds: number;
+  at: string;
+}
+const notesOf = (on: { documentId?: string; matterId?: string }) =>
+  on.documentId !== undefined
+    ? `/documents/${on.documentId}/voice-notes`
+    : `/matters/${on.matterId ?? ''}/voice-notes`;
+export const fetchVoiceNotes = async (on: { documentId?: string; matterId?: string }) =>
+  (await api.get<Page<VoiceNote>>(notesOf(on), { params: { page: 1, pageSize: 50 } })).data;
+export const keepVoiceNote = async (
+  on: { documentId?: string; matterId?: string },
+  body: { clipId: string; text: string; english: string | null },
+) => (await api.post<{ id: string; at: string }>(notesOf(on), body)).data;
+/** A note's sound, as an address held in this tab. */
+export async function fetchVoiceAudio(clipId: string): Promise<string> {
+  const response = await api.get<Blob>(`/voice-clips/${clipId}/audio`, asFile);
+  return URL.createObjectURL(new Blob([response.data], { type: 'audio/wav' }));
+}
+
+/**
+ * Signing out (Batch 21): the server ends every pass of this person, on every device, then this tab
+ * forgets its own. If the server cannot be reached, the tab still forgets it.
+ */
+export async function signOutEverywhere(): Promise<void> {
+  try {
+    await api.post('/me/sign-out', {});
+  } catch {
+    // Signed out here all the same.
+  }
+  session.signOut();
+}

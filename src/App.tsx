@@ -1,9 +1,14 @@
+import { LetterheadsScreen } from './screens/Letterheads';
+import { SettingsScreen } from './screens/Settings';
+import { TodayScreen } from './screens/Today';
+import { ConnectionsScreen } from './screens/Connections';
+import { SetupScreen } from './screens/Setup';
 import { QueryClient, QueryClientProvider, useQuery } from '@tanstack/react-query';
 import { isAxiosError } from 'axios';
 import { FlaskConical } from 'lucide-react';
 import { lazy, Suspense, useEffect, useState, type ReactNode } from 'react';
 import { BrowserRouter, Navigate, Route, Routes } from 'react-router';
-import { fetchMe, noSignal, sentenceOf, whenRolesChange, type Me } from './api';
+import { fetchMe, noSignal, sentenceOf, signOutEverywhere, whenRolesChange, type Me } from './api';
 import { MENU, menuFor, type MenuItem } from './menu';
 import { KeepBusinesses, PeopleAndRoles } from './screens/Admin';
 import { AiConnectionsScreen } from './screens/AiConnections';
@@ -20,6 +25,7 @@ import { SsoCallback } from './screens/screens';
 import { SignIn, SignInForm } from './screens/SignIn';
 import { OldFiles } from './screens/OldFiles';
 import { Logins, MySignIn } from './screens/Logins';
+import { People, PersonScreen } from './screens/People';
 import { session, useSession } from './session';
 import { Shell } from './shell/Shell';
 import { useRole } from './ui/role';
@@ -60,7 +66,7 @@ function Signed({ dev, menu }: { dev: boolean; menu: readonly MenuItem[] }) {
       <button
         type="button"
         onClick={() => session.signOut()}
-        className="mx-auto block min-h-14 rounded-xl border-2 border-muted px-6 text-lg font-semibold hover:bg-card"
+        className="mx-auto block min-h-11 rounded-xl border border-line px-6 text-lg font-semibold hover:bg-card"
       >
         Pick another person
       </button>
@@ -92,11 +98,12 @@ function Signed({ dev, menu }: { dev: boolean; menu: readonly MenuItem[] }) {
     <Shell
       me={me.data}
       menu={Bench === null ? menu : [...menu, ...BENCH_LINE]}
-      onChangePerson={() => session.signOut()}
+      onChangePerson={() => (dev ? session.signOut() : void signOutEverywhere())}
       changeWords={dev ? 'Pick another person' : 'Sign out'}
     >
       <Routes>
         <Route index element={<Home me={me.data} menu={menu} />} />
+        <Route path="/businesses" element={<BusinessesScreen />} />
         <Route path="/businesses/:id" element={<BusinessScreen me={me.data} />} />
         <Route path="/matters/:id" element={<MatterScreen me={me.data} />} />
         <Route path="/documents/:id" element={<DocumentScreen me={me.data} />} />
@@ -107,10 +114,15 @@ function Signed({ dev, menu }: { dev: boolean; menu: readonly MenuItem[] }) {
         <Route path="/search" element={<SearchScreen me={me.data} />} />
         <Route path="/admin/businesses" element={<KeepBusinesses />} />
         <Route path="/admin/roles" element={<PeopleAndRoles me={me.data} />} />
+        <Route path="/admin/people" element={<People me={me.data} />} />
+        <Route path="/admin/people/:id" element={<PersonScreen me={me.data} />} />
         <Route path="/history" element={<HistoryScreen />} />
         <Route path="/old-files" element={<OldFiles />} />
+        <Route path="/letterheads" element={<LetterheadsScreen />} />
+        <Route path="/admin/settings" element={<SettingsScreen />} />
         <Route path="/admin/logins" element={<Logins me={me.data} />} />
         <Route path="/ai" element={<AiConnectionsScreen me={me.data} />} />
+        <Route path="/admin/connections" element={<ConnectionsScreen />} />
         <Route path="/me/signin" element={<MySignIn />} />
         {__OFFICE_DEV_SERVER__ && Bench !== null && (
           <Route
@@ -136,6 +148,8 @@ function Signed({ dev, menu }: { dev: boolean; menu: readonly MenuItem[] }) {
 function Home({ me, menu }: { me: Me; menu: readonly MenuItem[] }) {
   const role = useRole(me);
   const permissions = role?.permissions ?? [];
+  // The morning page first, for everyone who reads the office's papers (Batch 17).
+  if (permissions.includes('office.document.view')) return <TodayScreen me={me} />;
   if (permissions.includes('office.business.view')) return <BusinessesScreen />;
   const first = menuFor(menu, permissions).find((item) => item.to !== '/');
   if (first === undefined) {
@@ -199,6 +213,7 @@ export function App({
           )}
           <Route path="/sso-callback" element={<SsoCallback />} />
           <Route path="/signin" element={<SignInForm dev={dev} />} />
+          <Route path="/setup" element={<SetupScreen />} />
           <Route path="*" element={<Signed dev={dev} menu={menu} />} />
         </Routes>
       </BrowserRouter>

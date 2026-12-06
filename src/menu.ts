@@ -7,8 +7,12 @@ import {
   KeyRound,
   Inbox,
   LibraryBig,
+  PlugZap,
   Mail,
   Search,
+  SlidersHorizontal,
+  Stamp,
+  Sun,
   UsersRound,
   type LucideIcon,
 } from 'lucide-react';
@@ -27,7 +31,8 @@ export interface MenuItem {
  * permissions, never from the name of a role. Each step adds the line of the screen it builds.
  */
 export const MENU: readonly MenuItem[] = [
-  { label: 'Businesses', to: '/', permission: 'office.business.view', icon: LibraryBig },
+  { label: 'Today', to: '/', permission: 'office.document.view', icon: Sun },
+  { label: 'Businesses', to: '/businesses', permission: 'office.business.view', icon: LibraryBig },
   { label: 'Search', to: '/search', permission: 'office.search.use', icon: Search },
   { label: 'Inbox', to: '/inbox', permission: 'office.inbox.view', icon: Inbox },
   { label: 'Mail', to: '/mail', permission: 'office.mail.view', icon: Mail },
@@ -40,13 +45,31 @@ export const MENU: readonly MenuItem[] = [
   },
   {
     label: 'People and roles',
-    to: '/admin/roles',
+    to: '/admin/people',
     permission: 'office.role.view',
     icon: UsersRound,
   },
   { label: 'Old files', to: '/old-files', permission: 'office.legacy.manage', icon: Archive },
+  {
+    label: 'Letterheads',
+    to: '/letterheads',
+    permission: 'office.letterhead.manage',
+    icon: Stamp,
+  },
   { label: 'Logins', to: '/admin/logins', permission: 'office.login.manage', icon: KeyRound },
-  { label: 'AI doors', to: '/ai', permission: 'office.ai.view', icon: Bot },
+  { label: 'AI apps', to: '/ai', permission: 'office.ai.manage', icon: Bot },
+  {
+    label: 'Connections',
+    to: '/admin/connections',
+    permission: 'office.connection.manage',
+    icon: PlugZap,
+  },
+  {
+    label: 'Settings',
+    to: '/admin/settings',
+    permission: 'office.setting.manage',
+    icon: SlidersHorizontal,
+  },
   { label: 'History', to: '/history', permission: 'office.history.view', icon: History },
 ];
 

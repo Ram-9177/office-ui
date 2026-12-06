@@ -102,7 +102,9 @@ atEachSize(() => {
       fireEvent.change(code, { target: { value: '123 456' } });
       fireEvent.click(screen.getByRole('button', { name: 'Sign in' }));
 
-      expect(await screen.findByRole('heading', { name: 'Businesses' })).toBeTruthy();
+      expect(
+        await screen.findByRole('heading', { name: /^Good (morning|afternoon|evening)$/ }),
+      ).toBeTruthy();
       expect(sent('/signin')[1]?.body).toEqual({
         login: 'babu',
         password: 'monsoon over the godavari',
@@ -138,7 +140,9 @@ atEachSize(() => {
       type('The new password again', 'monsoon over the godavari');
       fireEvent.click(save);
 
-      expect(await screen.findByRole('heading', { name: 'Businesses' })).toBeTruthy();
+      expect(
+        await screen.findByRole('heading', { name: /^Good (morning|afternoon|evening)$/ }),
+      ).toBeTruthy();
       expect(sent('/signin/first')[0]?.body).toEqual({
         login: 'babu',
         password: 'abcd-efgh-jkmn',
@@ -146,13 +150,31 @@ atEachSize(() => {
       });
     });
 
-    it('signing out forgets the pass and goes back to the sign-in', async () => {
+    it('signing out ends the pass on the server, forgets it here, and goes back to the sign-in', async () => {
       session.signIn('pass-of-babu');
       at('/');
       render(<App dev={false} />);
 
       fireEvent.click(await screen.findByRole('button', { name: 'Sign out' }));
 
+      expect(
+        await screen.findByRole('heading', { name: 'Sign in to the Chairman’s Office' }),
+      ).toBeTruthy();
+      expect(session.get().pass).toBeNull();
+      // Every pass of this person ends on the server too, on every device.
+      expect(sent('/me/sign-out')).toHaveLength(1);
+    });
+
+    it('signs out here even when the server cannot be reached', async () => {
+      office((call) =>
+        call.url === '/me/sign-out'
+          ? { status: 503, data: { error: 'Away', code: 'AWAY' } }
+          : undefined,
+      );
+      session.signIn('pass-of-babu');
+      at('/');
+      render(<App dev={false} />);
+      fireEvent.click(await screen.findByRole('button', { name: 'Sign out' }));
       expect(
         await screen.findByRole('heading', { name: 'Sign in to the Chairman’s Office' }),
       ).toBeTruthy();

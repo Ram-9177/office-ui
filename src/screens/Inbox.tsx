@@ -102,7 +102,7 @@ export function InboxScreen({ me }: { me: Me }) {
 
   return (
     <>
-      <h1 className="font-display text-4xl">Inbox</h1>
+      <h1 className="text-4xl font-bold">Inbox</h1>
       <p className="mt-2 max-w-2xl text-lg text-muted">
         Everything new lands here first. Check the title and the tags, then file it. The same file
         is never taken twice.
@@ -128,7 +128,7 @@ export function InboxScreen({ me }: { me: Me }) {
                 }}
               />
             </label>
-            <label className="flex min-h-14 items-center gap-3 text-lg">
+            <label className="flex min-h-11 items-center gap-3 text-lg">
               <input
                 type="checkbox"
                 className="size-6 shrink-0"
@@ -150,8 +150,8 @@ export function InboxScreen({ me }: { me: Me }) {
           </Card>
           <Card title="Saved from Word or Excel?">
             <p className="text-base text-muted">
-              A file saved straight into the shared Microsoft account shows here after a look or
-              background sync tick.
+              A file saved straight into the office's Microsoft account shows here within a minute.
+              The app looks by itself; press below to look now.
             </p>
             <div className="flex flex-wrap gap-3">
               <button
@@ -161,7 +161,7 @@ export function InboxScreen({ me }: { me: Me }) {
                 onClick={() => look.mutate()}
               >
                 <RefreshCw className="size-6" aria-hidden="true" />
-                Look in the shared account
+                Look in the Microsoft account
               </button>
               <button
                 type="button"
@@ -169,7 +169,7 @@ export function InboxScreen({ me }: { me: Me }) {
                 disabled={sync.isPending || look.isPending}
                 onClick={() => sync.mutate()}
               >
-                Run sync tick
+                Bring in Word saves now
               </button>
             </div>
             {syncStatus.data !== undefined && syncStatus.data.rooms.length > 0 && (
@@ -217,7 +217,7 @@ export function InboxScreen({ me }: { me: Me }) {
       {waiting.data?.rows.length === 0 && <Empty title="Nothing is waiting. The Inbox is clear." />}
       <ul className="mt-3 flex flex-col gap-4">
         {waiting.data?.rows.map((arrival) => (
-          <li key={arrival.id} className="rounded-2xl border-2 border-line bg-card p-5">
+          <li key={arrival.id} className="rounded-2xl border border-line bg-card p-5">
             <div className="flex flex-wrap items-start gap-x-4 gap-y-2">
               <div className="min-w-0 flex-1 basis-64">
                 <p className="text-xl font-bold break-words">{arrival.name}</p>
@@ -357,7 +357,7 @@ function AttachScanForm({
         />
       </label>
       {match.data !== undefined && (
-        <div className="rounded-xl border-2 border-line bg-paper p-4 text-base">
+        <div className="rounded-xl border border-line bg-paper p-4 text-base">
           <p className="font-semibold">
             Matches “{match.data.document.title}” · Rev {match.data.revision.label} (
             {match.data.business.code} · {match.data.matter.title ?? 'Matter'})
@@ -370,7 +370,7 @@ function AttachScanForm({
           )}
         </div>
       )}
-      <label className="flex min-h-14 items-center gap-3 text-lg">
+      <label className="flex min-h-11 items-center gap-3 text-lg">
         <input
           type="checkbox"
           className="size-6 shrink-0"
@@ -553,7 +553,7 @@ function FilingForm(props: {
           {rooms.map((each) => (
             <label
               key={each.key}
-              className={`flex min-h-14 cursor-pointer items-start gap-3 rounded-xl border-2 px-4 py-3 ${room === each.key ? 'border-ink bg-paper' : 'border-line'}`}
+              className={`flex min-h-11 cursor-pointer items-start gap-3 rounded-xl border-2 px-4 py-3 ${room === each.key ? 'border-ink bg-paper' : 'border-line'}`}
             >
               <input
                 type="radio"
@@ -625,7 +625,7 @@ function FilingForm(props: {
       </div>
 
       <details className="lg:col-span-2">
-        <summary className="min-h-14 cursor-pointer py-3 text-lg font-semibold">
+        <summary className="min-h-11 cursor-pointer py-3 text-lg font-semibold">
           It is not an office paper: remove it
         </summary>
         <div className="mt-2 flex flex-col gap-3">

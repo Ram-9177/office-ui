@@ -1,38 +1,92 @@
 @import 'tailwindcss';
 
+/* The Desk's night theme is chosen by data-theme on <html>, not by the operating system. */
+@custom-variant dark (&:where([data-theme='dark'], [data-theme='dark'] *));
+
 /*
- * The office's colours and type, in one place. The look is the plan's own: a ledger. The page is the
- * pale green of ledger paper, a card is a sheet laid on it, and text is ink. Working drafts are pencil
- * (the muted tone); what is stamped Final is ink, and the stamp itself is the one purple on the page.
- * A colour never says a thing alone: the words beside it say draft, final, superseded or withdrawn.
+ * The office's colours and type, in one place. Since 5 December they follow ONE Desk as it runs on
+ * desk.smru.edu.in (Sri's ruling): a light grey page with white cards and a slim white rail by day, the
+ * same in deep slate by night, blue for what you can press, the Desk's soft tints for states. The theme
+ * is light from 7 am to 7 pm and dark after, unless the person picks one (index.html sets it before the
+ * first paint). A colour never says a thing alone: the words say Draft, Final, Withdrawn.
  *
  * No font is fetched from another site: this app holds the office's papers, and tells nobody outside
- * who opened it. The faces are the ones already on the PC.
+ * who opened it. Inter is used where the PC has it, else the system face.
  */
 @theme {
-  --color-paper: #e6efe0;
-  --color-card: #fafcf6;
-  --color-ink: #17223d;
-  --color-muted: #4f564c;
-  --color-line: #cfdcc7;
-  --color-night: #17223d;
-  --color-dusk: #c9d6c2;
-  --color-green: #1b5e36;
-  --color-green-tint: #dcefe0;
-  --color-amber: #854a0e;
-  --color-amber-tint: #fbeed3;
-  --color-red: #a8322a;
-  --color-red-tint: #f9e3df;
-  --color-blue: #1e4b8f;
-  --color-blue-tint: #e3ebf7;
-  /* The stamp. It marks what is Final, and the button that makes it so. Nothing else is purple. */
-  --color-accent: #5a2b88;
-  --color-accent-tint: #efe6f7;
-  --font-sans: system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif;
-  --font-display: 'Iowan Old Style', 'Palatino Linotype', Palatino, 'Book Antiqua', Georgia, serif;
-  --font-mono: ui-monospace, 'Cascadia Mono', 'Segoe UI Mono', Consolas, monospace;
+  --color-paper: #f5f6f8;
+  --color-card: #ffffff;
+  --color-ink: #101828;
+  --color-muted: #5d6679;
+  --color-line: #e4e7ec;
+  --color-hover: #f2f4f7;
+  --color-night: #101828;
+  --color-dusk: #475467;
+  --color-green: #067647;
+  --color-green-tint: #ecfdf3;
+  --color-amber: #b54708;
+  --color-amber-tint: #fffaeb;
+  --color-red: #b42318;
+  --color-red-tint: #fef3f2;
+  --color-blue: #1d4ed8;
+  --color-blue-tint: #eef2ff;
+  --color-edge: #e4e7ec;
+  /* What you can press, and the Final stamp. */
+  --color-accent: #1d4ed8;
+  --color-accent-tint: #eef2ff;
+  --font-sans: Inter, system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif;
+  --font-display: Inter, system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif;
+  --font-mono: 'JetBrains Mono', ui-monospace, 'Cascadia Mono', Consolas, monospace;
+  /* The Desk's type sizes: tighter than before, nothing under 12 px. */
+  --text-sm: 0.8125rem;
+  --text-base: 0.875rem;
+  --text-lg: 0.9375rem;
+  --text-xl: 1.0625rem;
+  --text-2xl: 1.25rem;
+  --text-3xl: 1.5rem;
+  --text-4xl: 1.75rem;
+  /*
+   * The ledger (Batch 17): how a paper is read inside the office. Ruled green paper, a white sheet on it,
+   * blue-black pen, graphite for who did what, the violet of the stamp pad, the red margin rule. Only the
+   * reading screens use it; the working screens keep the Desk's look. A paper stays a paper by night.
+   */
+  --color-ledger: #e6efe0;
+  --color-sheet: #fafcf6;
+  --color-pen: #17223d;
+  --color-pencil: #555b52;
+  --color-stamp: #5a2b88;
+  --color-stamp-tint: #ebddf7;
+  --color-rule: #a3352a;
+  --color-ruled: #c9d4c2;
+  --font-ledger: Georgia, 'Bookman Old Style', 'Times New Roman', serif;
+  --font-stamp: 'Arial Narrow', 'Roboto Condensed', 'Helvetica Neue', Arial, sans-serif;
+  /* The Desk's corners: 10 px for controls, 14 px for cards. */
   --radius-xl: 10px;
   --radius-2xl: 14px;
+}
+
+/* The night theme: the same names, the Desk's dark values. */
+:root[data-theme='dark'] {
+  color-scheme: dark;
+  --color-paper: #0f131b;
+  --color-card: #171c26;
+  --color-ink: #e8ebf1;
+  --color-muted: #9aa3b2;
+  --color-line: #2a3140;
+  --color-hover: #1f2531;
+  --color-night: #2b3448;
+  --color-dusk: #aeb6c4;
+  --color-green: #4ade80;
+  --color-green-tint: #14291e;
+  --color-amber: #f5b453;
+  --color-amber-tint: #362a14;
+  --color-red: #ff8a80;
+  --color-red-tint: #3a1d1d;
+  --color-blue: #7ea5ff;
+  --color-blue-tint: #1c2742;
+  --color-edge: #2a3140;
+  --color-accent: #7ea5ff;
+  --color-accent-tint: #1c2742;
 }
 
 @layer base {
@@ -46,7 +100,7 @@
   h2 {
     font-family: var(--font-display);
     font-weight: 700;
-    letter-spacing: -0.01em;
+    letter-spacing: -0.02em;
   }
 
   /*
@@ -70,8 +124,7 @@
     border-radius: 6px;
     padding: 0.15em 0.6em;
     color: var(--color-accent);
-    font-family: var(--font-display);
-    font-weight: 700;
+    font-weight: 800;
     letter-spacing: 0.04em;
     transform: rotate(-2deg);
     white-space: nowrap;

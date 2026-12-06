@@ -7,6 +7,7 @@ import {
   disconnectMailbox,
   fetchBusinesses,
   fetchMail,
+  fetchMailAccountChoices,
   fetchMailboxes,
   fetchMailNotices,
   fetchMatters,
@@ -82,7 +83,7 @@ export function MailScreen({ me }: { me: Me }) {
 
   return (
     <>
-      <h1 className="font-display text-4xl font-bold">Mail</h1>
+      <h1 className="text-4xl font-bold font-bold">Mail</h1>
       <p className="mt-2 max-w-2xl text-lg text-muted">
         Connected office mailboxes sync messages from their start date onward. Personal folders are
         never read, and the mailbox owner can hide any private message.
@@ -139,7 +140,7 @@ export function MailScreen({ me }: { me: Me }) {
                 return (
                   <li
                     key={box.id}
-                    className="flex flex-wrap items-center justify-between gap-3 rounded-xl border-2 border-line bg-paper px-4 py-3"
+                    className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-line bg-paper px-4 py-3"
                   >
                     <div className="min-w-0">
                       <p className="font-mono text-lg font-bold break-all">{box.address}</p>
@@ -154,7 +155,15 @@ export function MailScreen({ me }: { me: Me }) {
                         >
                           {box.active ? 'Connected' : 'Disconnected'}
                         </span>
+                        {box.lastSyncedAt !== null && box.lastSyncedAt !== undefined && (
+                          <span>· Read {officeTime(box.lastSyncedAt)}</span>
+                        )}
                       </p>
+                      {box.lastError && (
+                        <p role="alert" className="mt-1 text-base font-semibold text-red">
+                          {box.lastError}
+                        </p>
+                      )}
                     </div>
                     {isOwner && box.active && can('office.mail.connect') && (
                       <div className="flex flex-wrap items-center gap-2">
@@ -231,7 +240,7 @@ export function MailScreen({ me }: { me: Me }) {
         {mails.data !== undefined && mails.data.rows.length > 0 && (
           <ul className="mt-4 flex flex-col gap-4">
             {mails.data.rows.map((msg) => (
-              <li key={msg.id} className="rounded-2xl border-2 border-line bg-card p-5">
+              <li key={msg.id} className="rounded-2xl border border-line bg-card p-5">
                 <div className="flex flex-wrap items-start justify-between gap-3">
                   <div>
                     <div className="flex flex-wrap items-center gap-2">
@@ -306,12 +315,32 @@ export function MailScreen({ me }: { me: Me }) {
 
 function ConnectMailboxForm({ canChairman, onDone }: { canChairman: boolean; onDone: () => void }) {
   const [address, setAddress] = useState('');
-  const [provider, setProvider] = useState<MailboxRecord['provider']>('standin');
+  const [provider, setProvider] = useState<MailboxRecord['provider']>(
+    __OFFICE_DEV_SERVER__ ? 'standin' : 'microsoft',
+  );
+  const [accountId, setAccountId] = useState('');
+  const [businessId, setBusinessId] = useState('');
+  const accounts = useQuery({
+    queryKey: ['mail-account-choices'],
+    queryFn: fetchMailAccountChoices,
+  });
+  const businesses = useQuery({
+    queryKey: ['businesses', 'open'],
+    queryFn: () => fetchBusinesses('open'),
+  });
   const [visibility, setVisibility] = useState<MailboxRecord['visibility']>('office');
   const [startDate, setStartDate] = useState('2026-12-01');
 
   const connect = useMutation({
-    mutationFn: () => connectMailbox({ address, provider, visibility, startDate }),
+    mutationFn: () =>
+      connectMailbox({
+        address,
+        provider,
+        visibility,
+        startDate,
+        accountId: accountId === '' ? null : accountId,
+        businessId: businessId === '' ? null : businessId,
+      }),
     onSuccess: () => {
       setAddress('');
       onDone();
@@ -340,16 +369,44 @@ function ConnectMailboxForm({ canChairman, onDone }: { canChairman: boolean; onD
         </label>
         <div className="grid gap-3 sm:grid-cols-2">
           <label className="flex flex-col gap-1 text-lg font-semibold">
-            Provider
+            Microsoft account
             <select
               className={field}
-              value={provider}
-              onChange={(event) => setProvider(event.target.value as MailboxRecord['provider'])}
+              value={provider === 'standin' ? 'standin' : accountId}
+              onChange={(event) => {
+                if (event.target.value === 'standin') {
+                  setProvider('standin');
+                  setAccountId('');
+                } else {
+                  setProvider('microsoft');
+                  setAccountId(event.target.value);
+                }
+              }}
             >
-              <option value="standin">Local / test mailbox</option>
-              <option value="microsoft">Microsoft 365</option>
-              <option value="gmail">Google Workspace</option>
-              <option value="imap">IMAP server</option>
+              <option value="">The office&rsquo;s own Microsoft 365</option>
+              {accounts.data?.rows.map((account) => (
+                <option key={account.id} value={account.id}>
+                  {account.name}
+                </option>
+              ))}
+              {__OFFICE_DEV_SERVER__ && (
+                <option value="standin">Practice mailbox (no Microsoft)</option>
+              )}
+            </select>
+          </label>
+          <label className="flex flex-col gap-1 text-lg font-semibold">
+            Whose mail is it?
+            <select
+              className={field}
+              value={businessId}
+              onChange={(event) => setBusinessId(event.target.value)}
+            >
+              <option value="">The office&rsquo;s</option>
+              {businesses.data?.rows.map((business) => (
+                <option key={business.id} value={business.id}>
+                  {business.code} · {business.name}
+                </option>
+              ))}
             </select>
           </label>
           <label className="flex flex-col gap-1 text-lg font-semibold">
@@ -375,6 +432,11 @@ function ConnectMailboxForm({ canChairman, onDone }: { canChairman: boolean; onD
             onChange={(event) => setStartDate(event.target.value)}
           />
         </label>
+        <p className="text-base text-muted">
+          A personal Gmail is not read directly: in Gmail, open Settings → Forwarding and forward
+          its mail (or only some of it, with a filter) to a mailbox of the office&rsquo;s Microsoft
+          account, then connect that mailbox here.
+        </p>
         <Said error={connect.error} />
         <button
           type="submit"

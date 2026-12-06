@@ -30,7 +30,7 @@ export function OldFiles() {
   };
   return (
     <>
-      <h1 className="font-display text-4xl">Old files</h1>
+      <h1 className="text-4xl font-bold">Old files</h1>
       <p className="mt-2 max-w-2xl text-lg text-muted">
         Copy the old folders into the Legacy library as they are. Here the app lists every file,
         reads its words (scans by OCR), and lets you file it properly. Nothing is renamed or lost.
@@ -170,7 +170,7 @@ function Listed({
         {found.data?.rows.map((paper) => (
           <li
             key={paper.id}
-            className="flex items-center gap-3 rounded-xl border-2 border-line bg-card px-4 py-2"
+            className="flex items-center gap-3 rounded-xl border border-line bg-card px-4 py-2"
           >
             <input
               type="checkbox"
@@ -361,7 +361,7 @@ function TwinCard({ group, onDone }: { group: TwinGroup; onDone: () => void }) {
     onSuccess: onDone,
   });
   return (
-    <li className="rounded-2xl border-2 border-line bg-card px-5 py-4">
+    <li className="rounded-2xl border border-line bg-card px-5 py-4">
       <fieldset>
         <legend className="text-lg font-bold">Keep which one?</legend>
         {group.papers.map((paper) => (

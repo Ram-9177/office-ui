@@ -1,9 +1,9 @@
 import { useMutation, useQuery } from '@tanstack/react-query';
 import { Sparkles } from 'lucide-react';
-import { useState, type ReactNode } from 'react';
+import { useEffect, useState, type ReactNode } from 'react';
 import { Link, useSearchParams } from 'react-router';
-import { askOffice, fetchSearch, noSignal, sentenceOf, type Me } from '../api';
-import { officeDay } from '../time';
+import { askOffice, fetchSearch, findWithAi, noSignal, sentenceOf, type Me } from '../api';
+import { officeDay, officeTime } from '../time';
 import { roomWords, StateMark } from '../ui/marks';
 import { useCan } from '../ui/role';
 import { Empty, Failed, Loading, NoSignal } from '../ui/states';
@@ -31,32 +31,49 @@ export function SearchScreen({ me }: { me: Me }) {
   const [params, setParams] = useSearchParams();
   const q = (params.get('q') ?? '').trim();
   const page = Math.max(1, Number(params.get('page') ?? '1') || 1);
+  const exact = params.get('exact') === 'true';
+  const mailPage = Math.max(1, Number(params.get('mailPage') ?? '1') || 1);
   const [typed, setTyped] = useState(q);
+  const [exactTyped, setExactTyped] = useState(exact);
+  // The box at the top of every screen leads here with what was typed in it.
+  useEffect(() => setTyped(q), [q]);
   const [question, setQuestion] = useState('');
   const ask = useMutation({
     mutationFn: () => askOffice(question.trim()),
   });
   const found = useQuery({
-    queryKey: ['search', q, page],
-    queryFn: () => fetchSearch(q, page),
+    queryKey: ['search', q, page, exact, mailPage],
+    queryFn: () => fetchSearch(q, page, { exact, mailPage }),
     enabled: q.length >= 2,
   });
   const pages = Math.max(1, Math.ceil((found.data?.total ?? 0) / 20));
-  const goTo = (next: number) => setParams({ q, page: String(next) });
+  const kept = (more: Record<string, string>) => ({
+    q,
+    ...(exact ? { exact: 'true' } : {}),
+    ...more,
+  });
+  const goTo = (next: number) => setParams(kept({ page: String(next) }));
+  const goToMail = (next: number) =>
+    setParams(kept({ page: String(page), mailPage: String(next) }));
 
   return (
     <>
-      <h1 className="font-display text-4xl">Search</h1>
+      <h1 className="text-4xl font-bold">Search</h1>
       <p className="mt-2 max-w-2xl text-lg text-muted">
-        Looks in the titles, the tags and the words inside Word, Excel, PowerPoint and text files,
-        and in the registers. Put a phrase in “quotes” to find it exactly.
+        Looks in the names, the tags, the summaries and the words of every version of every paper,
+        in the registers and in the mails. Tick “Exact words only” to find the words letter for
+        letter.
       </p>
       <form
         role="search"
         className="mt-5 flex flex-wrap items-end gap-3"
         onSubmit={(event) => {
           event.preventDefault();
-          setParams(typed.trim() === '' ? {} : { q: typed.trim() });
+          setParams(
+            typed.trim() === ''
+              ? {}
+              : { q: typed.trim(), ...(exactTyped ? { exact: 'true' } : {}) },
+          );
         }}
       >
         <label className="flex min-w-0 flex-1 basis-64 flex-col gap-1 text-lg font-semibold">
@@ -68,10 +85,21 @@ export function SearchScreen({ me }: { me: Me }) {
             onChange={(event) => setTyped(event.target.value)}
           />
         </label>
+        <label className="flex min-h-11 items-center gap-2 text-lg">
+          <input
+            type="checkbox"
+            className="size-6"
+            checked={exactTyped}
+            onChange={(event) => setExactTyped(event.target.checked)}
+          />
+          Exact words only
+        </label>
         <button type="submit" className={strong} disabled={typed.trim().length < 2}>
           Search
         </button>
       </form>
+
+      {can('office.search.use') && <FindForMe />}
 
       {can('office.search.use') && (
         <div className="mt-6 max-w-4xl">
@@ -107,7 +135,7 @@ export function SearchScreen({ me }: { me: Me }) {
             </form>
             <Said error={ask.error} />
             {ask.data !== undefined && (
-              <div className="rounded-xl border-2 border-line bg-paper p-4">
+              <div className="rounded-xl border border-line bg-paper p-4">
                 <p className="text-lg font-semibold text-ink">{ask.data.answer}</p>
                 {ask.data.citations.length > 0 && (
                   <ul className="mt-3 flex flex-col gap-1.5 text-base">
@@ -160,7 +188,7 @@ export function SearchScreen({ me }: { me: Me }) {
             )}
           <ul className="mt-3 flex flex-col gap-3" aria-label="Papers found">
             {found.data.rows.map((hit) => (
-              <li key={hit.id} className="rounded-2xl border-2 border-line bg-card px-5 py-4">
+              <li key={hit.id} className="rounded-2xl border border-line bg-card px-5 py-4">
                 <div className="flex flex-wrap items-center gap-x-4 gap-y-2">
                   <Link to={`/documents/${hit.id}`} className="text-xl font-bold underline">
                     {hit.title}
@@ -175,8 +203,33 @@ export function SearchScreen({ me }: { me: Me }) {
                   {' · changed '}
                   {officeDay(hit.updatedAt.slice(0, 10))}
                 </p>
+                {hit.summary !== undefined && hit.summary !== null && (
+                  <p className="mt-2 text-lg">{hit.summary}</p>
+                )}
                 {hit.snippet !== null && (
                   <p className="mt-2 text-lg break-words">… {marked(hit.snippet)} …</p>
+                )}
+                {hit.versions !== undefined && hit.versions.length > 0 && (
+                  <details className="mt-2">
+                    <summary className="min-h-11 cursor-pointer text-lg font-semibold">
+                      Found in {hit.versions.length} version{hit.versions.length === 1 ? '' : 's'}
+                    </summary>
+                    <ul className="mt-1 flex flex-col gap-2">
+                      {hit.versions.map((version) => (
+                        <li key={version.n} className="rounded-xl bg-paper px-4 py-2 text-base">
+                          <b>Version {version.n}</b> · {officeTime(version.savedAt)}
+                          {version.by !== null && ` · ${version.by}`}
+                          {version.role !== null && ` · ${version.role}`}
+                          {version.summary !== null && (
+                            <span className="block">{version.summary}</span>
+                          )}
+                          {version.snippet !== null && (
+                            <span className="block break-words">… {marked(version.snippet)} …</span>
+                          )}
+                        </li>
+                      ))}
+                    </ul>
+                  </details>
                 )}
               </li>
             ))}
@@ -211,7 +264,7 @@ export function SearchScreen({ me }: { me: Me }) {
               </h2>
               <ul className="mt-3 flex flex-col gap-3">
                 {found.data.register.rows.map((line) => (
-                  <li key={line.id} className="rounded-2xl border-2 border-line bg-card px-5 py-3">
+                  <li key={line.id} className="rounded-2xl border border-line bg-card px-5 py-3">
                     <p className="text-lg">
                       <span
                         className={`font-mono font-bold ${line.struck !== null ? 'line-through' : ''}`}
@@ -254,7 +307,7 @@ export function SearchScreen({ me }: { me: Me }) {
               </h2>
               <ul className="mt-3 flex flex-col gap-3">
                 {found.data.mail.rows.map((mail) => (
-                  <li key={mail.id} className="rounded-2xl border-2 border-line bg-card px-5 py-3">
+                  <li key={mail.id} className="rounded-2xl border border-line bg-card px-5 py-3">
                     <p className="text-xl font-bold text-ink">{mail.subject}</p>
                     <p className="mt-1 text-base text-muted">
                       From <span className="font-semibold text-ink">{mail.sender}</span> ·{' '}
@@ -272,10 +325,184 @@ export function SearchScreen({ me }: { me: Me }) {
                   </li>
                 ))}
               </ul>
+              {found.data.mail.total >
+                (found.data.mail.pageSize ?? found.data.mail.rows.length) && (
+                <p className="mt-4 flex flex-wrap items-center gap-3 text-lg">
+                  <button
+                    type="button"
+                    className={plain}
+                    disabled={mailPage <= 1}
+                    onClick={() => goToMail(mailPage - 1)}
+                  >
+                    Earlier mails
+                  </button>
+                  Mails page {mailPage} of{' '}
+                  {Math.ceil(found.data.mail.total / (found.data.mail.pageSize ?? 10))}
+                  <button
+                    type="button"
+                    className={plain}
+                    disabled={
+                      mailPage >=
+                      Math.ceil(found.data.mail.total / (found.data.mail.pageSize ?? 10))
+                    }
+                    onClick={() => goToMail(mailPage + 1)}
+                  >
+                    More mails
+                  </button>
+                </p>
+              )}
             </section>
           )}
         </>
       )}
     </>
   );
+}
+
+/**
+ * Find it for me (Batch 17): say in your own words what you need. The AI works out what to look for,
+ * the app finds the papers (every version) and mails you may open, and the AI answers with a summary
+ * of each. A Confidential paper is listed for you but never sent to the AI.
+ */
+function FindForMe() {
+  const [question, setQuestion] = useState('');
+  const [asked, setAsked] = useState('');
+  const find = useMutation({ mutationFn: (q: string) => findWithAi(q) });
+  // The plain search answers in a fraction of a second: its papers show at once, while the AI thinks.
+  const quick = useQuery({
+    queryKey: ['search', asked, 1, false, 1],
+    // Any of the question's words: a question in a person's own words rarely holds all of them.
+    queryFn: () => fetchSearch(anyOf(asked), 1),
+    enabled: asked.length >= 2,
+  });
+  const data = find.data;
+  return (
+    <div className="mt-6 max-w-4xl">
+      <Card title="Find it for me">
+        <p className="text-base text-muted">
+          Say what you need, as you would to your secretary. The app thinks what to look for, finds
+          the papers and mails, and tells you what each one says.
+        </p>
+        <form
+          className="flex flex-wrap items-end gap-3"
+          onSubmit={(event) => {
+            event.preventDefault();
+            const q = question.trim();
+            if (q.length >= 2) {
+              setAsked(q);
+              find.mutate(q);
+            }
+          }}
+        >
+          <label className="flex min-w-0 flex-1 basis-64 flex-col gap-1 text-lg font-semibold">
+            What do you need?
+            <input
+              className={field}
+              placeholder="e.g. Everything on the girls' hostel at Chebrolu"
+              value={question}
+              onChange={(event) => setQuestion(event.target.value)}
+            />
+          </label>
+          <button
+            type="submit"
+            className={`${strong} flex items-center gap-2`}
+            disabled={find.isPending || question.trim().length < 2}
+          >
+            <Sparkles className="size-5" aria-hidden="true" />
+            {find.isPending ? 'Looking…' : 'Find it'}
+          </button>
+        </form>
+        <Said error={find.error} />
+        {find.isPending && (quick.data?.rows.length ?? 0) > 0 && (
+          <section aria-label="Found at once" className="flex flex-col gap-2" aria-live="polite">
+            <p className="text-base text-muted">
+              Found at once; the AI is reading them and the mails now.
+            </p>
+            <ul className="flex flex-col gap-1">
+              {quick.data?.rows.slice(0, 5).map((hit) => (
+                <li key={hit.id}>
+                  <Link to={`/documents/${hit.id}`} className="text-lg font-semibold underline">
+                    {hit.title}
+                  </Link>
+                </li>
+              ))}
+            </ul>
+          </section>
+        )}
+        {data !== undefined && (
+          <div className="flex flex-col gap-4" aria-live="polite">
+            <p className="text-base text-muted">
+              Looked for: {data.lookedFor.map((each) => `“${each}”`).join(', ')}
+              {data.by === 'search' ? ' (the AI is off: a plain search)' : ''}.
+            </p>
+            {data.answer !== null && (
+              <p className="rounded-xl border border-line bg-paper p-4 text-lg font-semibold text-ink">
+                {data.answer}
+              </p>
+            )}
+            {data.papers.length === 0 && data.mails.length === 0 && (
+              <p className="text-lg">Nothing open to you matches. Try other words.</p>
+            )}
+            {data.papers.length > 0 && (
+              <section aria-label="Papers found">
+                <h3 className="text-xl font-bold">Papers</h3>
+                <ul className="mt-2 flex flex-col gap-2">
+                  {data.papers.map((paper) => (
+                    <li key={paper.id} className="rounded-xl border border-line bg-card px-4 py-3">
+                      <span className="mr-2 font-mono text-base font-bold">{`[${paper.ref}]`}</span>
+                      <Link
+                        to={`/documents/${paper.id}`}
+                        className="text-lg font-semibold underline"
+                      >
+                        {paper.business} · {paper.title}
+                      </Link>
+                      <span className="text-base text-muted">
+                        {' '}
+                        · {roomWords(paper.room)}
+                        {paper.final !== null ? ` · Final ${paper.final}` : ''}
+                      </span>
+                      {paper.summary !== null && <p className="mt-1 text-base">{paper.summary}</p>}
+                      {!paper.readByAi && paper.room === 'confidential' && (
+                        <p className="mt-1 text-base text-muted">
+                          Confidential: not read by the AI.
+                        </p>
+                      )}
+                    </li>
+                  ))}
+                </ul>
+              </section>
+            )}
+            {data.mails.length > 0 && (
+              <section aria-label="Mails found">
+                <h3 className="text-xl font-bold">Mails</h3>
+                <ul className="mt-2 flex flex-col gap-2">
+                  {data.mails.map((mail) => (
+                    <li key={mail.id} className="rounded-xl border border-line bg-card px-4 py-3">
+                      <p className="text-lg font-semibold">
+                        <span className="mr-2 font-mono text-base font-bold">{`[${mail.ref}]`}</span>
+                        {mail.subject}
+                      </p>
+                      <p className="text-base text-muted">
+                        From {mail.sender} · {officeDay(mail.sentAt)}
+                      </p>
+                      {mail.summary !== null && <p className="mt-1 text-base">{mail.summary}</p>}
+                    </li>
+                  ))}
+                </ul>
+              </section>
+            )}
+          </div>
+        )}
+      </Card>
+    </div>
+  );
+}
+
+/** The longer words of a question, joined so that any of them finds a paper. */
+function anyOf(question: string): string {
+  const words = question
+    .toLowerCase()
+    .split(/[^\p{L}\p{N}]+/u)
+    .filter((w) => w.length >= 4);
+  return words.length === 0 ? question : [...new Set(words)].slice(0, 8).join(' or ');
 }

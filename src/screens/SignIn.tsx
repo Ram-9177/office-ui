@@ -1,7 +1,7 @@
-import { useMutation } from '@tanstack/react-query';
+import { useMutation, useQuery } from '@tanstack/react-query';
 import { useState } from 'react';
 import { Link, Navigate, useNavigate, useSearchParams } from 'react-router';
-import { codeOf, noSignal, sentenceOf, signInFirst, signInWith } from '../api';
+import { codeOf, noSignal, sentenceOf, setupState, signInFirst, signInWith } from '../api';
 import { insideOffice } from '../menu';
 import { session } from '../session';
 import { field, strong } from '../ui/words';
@@ -23,6 +23,8 @@ export function SignInForm({ dev }: { dev: boolean }) {
   const [newPassword, setNewPassword] = useState('');
   const [again, setAgain] = useState('');
   const [said, setSaid] = useState<string | null>(null);
+  // Batch 16: a server whose office is not set up yet says so here, before anyone types.
+  const setup = useQuery({ queryKey: ['setup'], queryFn: setupState });
 
   const done = (pass: string) => {
     session.signIn(pass);
@@ -64,9 +66,14 @@ export function SignInForm({ dev }: { dev: boolean }) {
   return (
     <main className="mx-auto flex min-h-dvh max-w-xl flex-col justify-center p-6">
       <p className="font-display text-xl text-muted">Chairman&rsquo;s Office</p>
-      <h1 className="mt-1 font-display text-4xl tracking-tight">
+      <h1 className="mt-1 text-4xl font-bold tracking-tight">
         {step === 'change' ? 'Choose your own password' : 'Sign in to the Chairman’s Office'}
       </h1>
+      {setup.data?.setUp === false && (
+        <p role="status" className="mt-4 rounded-xl bg-paper px-4 py-3 text-lg font-semibold">
+          This office is not set up yet. Open the setup link you were given.
+        </p>
+      )}
       <form
         className="mt-6 flex flex-col gap-4"
         onSubmit={(event) => {
@@ -158,7 +165,7 @@ export function SignInForm({ dev }: { dev: boolean }) {
         {step !== 'password' && (
           <button
             type="button"
-            className="min-h-14 text-lg font-semibold underline"
+            className="min-h-11 text-lg font-semibold underline"
             onClick={() => {
               setStep('password');
               setPassword('');

@@ -3,7 +3,7 @@ import { beforeEach, describe, expect, it } from 'vitest';
 import { api } from '../src/api';
 import { App } from '../src/App';
 import { session } from '../src/session';
-import { fakeApi, PAPER, usual, type Answer, type Call } from './support/api';
+import { fakeApi, PAPER, SRU, usual, type Answer, type Call } from './support/api';
 import { atEachSize } from './support/sizes';
 
 const at = (address: string) => window.history.replaceState(null, '', address);
@@ -147,6 +147,68 @@ atEachSize(() => {
       });
       fireEvent.click(screen.getByRole('button', { name: 'Connect mailbox' }));
       await waitFor(() => expect(sent('POST', '/mailboxes')).toBeDefined());
+    });
+
+    it('connects a Business mailbox under its own Microsoft account, and says why a mailbox stopped', async () => {
+      at('/mail');
+      session.signIn('pass-of-babu');
+      office((call) => {
+        if (call.method === 'GET' && call.url === '/mailboxes')
+          return {
+            status: 200,
+            data: {
+              page: 1,
+              pageSize: 100,
+              total: 1,
+              rows: [
+                {
+                  id: 'mb-2',
+                  address: 'accounts@sru.example',
+                  provider: 'microsoft',
+                  visibility: 'office',
+                  startDate: '2026-12-01',
+                  active: true,
+                  owner: { id: 'person-2', name: 'Babu' },
+                  lastSyncedAt: '2026-12-04T06:00:00.000Z',
+                  accountId: 'acc-sru',
+                  businessId: SRU.id,
+                  lastError: 'Microsoft refused the sign-in: ask the admin to test the account.',
+                },
+              ],
+            },
+          };
+        if (call.method === 'GET' && call.url === '/mail-accounts/choices')
+          return {
+            status: 200,
+            data: { primary: true, rows: [{ id: 'acc-sru', name: 'Sunrise University 365' }] },
+          };
+        if (call.method === 'POST' && call.url === '/mailboxes') return { status: 201, data: {} };
+        return undefined;
+      });
+      render(<App dev={false} />);
+      expect(
+        await screen.findByText(
+          'Microsoft refused the sign-in: ask the admin to test the account.',
+        ),
+      ).toBeTruthy();
+      expect(screen.getByText(/A personal Gmail is not read directly/)).toBeTruthy();
+      await screen.findByRole('option', { name: 'Sunrise University 365' });
+      await screen.findByRole('option', { name: `SRU · ${SRU.name}` });
+      fireEvent.change(screen.getByLabelText('Microsoft account'), {
+        target: { value: 'acc-sru' },
+      });
+      fireEvent.change(screen.getByLabelText('Whose mail is it?'), { target: { value: SRU.id } });
+      fireEvent.change(screen.getByLabelText('Email address'), {
+        target: { value: 'accounts@sru.example' },
+      });
+      fireEvent.click(screen.getByRole('button', { name: 'Connect mailbox' }));
+      await waitFor(() => expect(sent('POST', '/mailboxes')).toBeDefined());
+      expect(sent('POST', '/mailboxes')?.body).toMatchObject({
+        address: 'accounts@sru.example',
+        provider: 'microsoft',
+        accountId: 'acc-sru',
+        businessId: SRU.id,
+      });
     });
   });
 });

@@ -31,7 +31,7 @@ export default function DevPage() {
       <p className="inline-block rounded-full bg-amber-tint px-4 py-1 text-base font-semibold text-amber">
         Development only
       </p>
-      <h1 className="mt-4 font-display text-4xl tracking-tight">Pick a made-up person</h1>
+      <h1 className="mt-4 text-4xl font-bold tracking-tight">Pick a made-up person</h1>
       <p className="mt-3 text-lg text-muted">
         This page stands in for signing in. Nobody here is real. Reloading the page brings you back
         here: the pass is kept in memory only. To try the real sign-in, give a person a login as the
@@ -69,7 +69,7 @@ export default function DevPage() {
                   type="button"
                   disabled={pick.isPending}
                   onClick={() => pick.mutate(person.key)}
-                  className="min-h-14 w-full rounded-xl border-2 border-muted bg-card px-4 text-lg font-semibold hover:border-ink hover:bg-white disabled:opacity-60"
+                  className="min-h-11 w-full rounded-xl border border-line bg-card px-4 text-lg font-semibold hover:border-ink hover:bg-white disabled:opacity-60"
                 >
                   {person.name}
                 </button>

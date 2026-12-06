@@ -1,4 +1,4 @@
-import { fireEvent, render, screen, waitFor } from '@testing-library/react';
+import { fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { beforeEach, describe, expect, it } from 'vitest';
 import { api } from '../src/api';
 import { App } from '../src/App';
@@ -114,8 +114,12 @@ atEachSize(() => {
       render(<App dev={false} />);
 
       expect(await screen.findByText('Word tracked changes (2)')).toBeTruthy();
-      expect(screen.getByText('Compare two versions')).toBeTruthy();
-      expect(screen.getByText(/1 changed · 1 added · 0 removed/)).toBeTruthy();
+      const sides = screen.getByRole('region', { name: 'Side by side' });
+      expect(
+        await within(sides).findByText(/1 changed · 1 only on the right · 0 only on the left/),
+      ).toBeTruthy();
+      expect(within(sides).getByText('We request 9.5 crore.')).toBeTruthy();
+      expect(within(sides).getByText('We request 10.2 crore.')).toBeTruthy();
 
       fireEvent.click(screen.getByRole('button', { name: 'Ravi (1)' }));
       expect(screen.queryByText(/Deleted|Added · Lakshmi/)).toBeNull();

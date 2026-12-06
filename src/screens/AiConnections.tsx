@@ -60,10 +60,11 @@ export function AiConnectionsScreen({ me }: { me: Me }) {
 
   return (
     <>
-      <h1 className="font-display text-4xl font-bold">AI doors</h1>
+      <h1 className="text-4xl font-bold">AI apps</h1>
       <p className="mt-2 max-w-2xl text-lg text-muted">
-        One controlled door (<code className="font-mono font-bold">POST /mcp</code>) for approved AI
-        tools. Confidential room papers, stamping, deletion, and role changes are always blocked.
+        The outside AI apps the office allows, such as Claude, and what each asked. They may only
+        find and read papers: never the Confidential room, and they never stamp, delete, send or
+        change a role.
       </p>
 
       {apps.isPending && <Loading what="AI apps and connections" />}
@@ -94,7 +95,7 @@ export function AiConnectionsScreen({ me }: { me: Me }) {
                   return (
                     <li
                       key={app.id}
-                      className="flex flex-wrap items-center justify-between gap-3 rounded-xl border-2 border-line bg-paper px-4 py-3"
+                      className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-line bg-paper px-4 py-3"
                     >
                       <div>
                         <p className="text-xl font-bold">{app.name}</p>
@@ -195,7 +196,7 @@ export function AiConnectionsScreen({ me }: { me: Me }) {
               return (
                 <li
                   key={conn.id}
-                  className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border-2 border-line bg-card px-5 py-3"
+                  className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-line bg-card px-5 py-3"
                 >
                   <div>
                     <p className="text-lg font-bold">
@@ -230,14 +231,17 @@ export function AiConnectionsScreen({ me }: { me: Me }) {
         <h2 className="text-2xl font-bold">Recent AI tool calls</h2>
         {calls.isPending && <Loading what="the call log" />}
         {calls.data !== undefined && calls.data.rows.length === 0 && (
-          <Empty title="No AI calls yet." hint="Every MCP tool call is recorded here." />
+          <Empty
+            title="No AI calls yet."
+            hint="Every question an AI app asks is written down here."
+          />
         )}
         {calls.data !== undefined && calls.data.rows.length > 0 && (
           <ul className="mt-3 flex max-w-5xl flex-col gap-2">
             {calls.data.rows.map((call) => (
               <li
                 key={call.id}
-                className="flex flex-wrap items-center justify-between gap-3 rounded-xl border-2 border-line bg-card px-4 py-3 text-base"
+                className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-line bg-card px-4 py-3 text-base"
               >
                 <div>
                   <span className="font-mono font-bold">{call.toolName}</span> ·{' '}

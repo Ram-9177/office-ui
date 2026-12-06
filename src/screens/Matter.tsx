@@ -1,3 +1,4 @@
+import { VoiceNotes } from './PaperMore';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { ChevronRight, FileText } from 'lucide-react';
 import { useState } from 'react';
@@ -54,7 +55,7 @@ export function MatterScreen({ me }: { me: Me }) {
   return (
     <>
       <p className="text-lg">
-        <Link to="/" className="font-semibold underline">
+        <Link to="/businesses" className="font-semibold underline">
           Businesses
         </Link>{' '}
         ›{' '}
@@ -62,7 +63,7 @@ export function MatterScreen({ me }: { me: Me }) {
           {it.business.name}
         </Link>
       </p>
-      <h1 className="mt-2 font-display text-4xl">{it.title}</h1>
+      <h1 className="mt-2 text-4xl font-bold">{it.title}</h1>
       <p className="mt-1 text-lg text-muted">
         {it.kind === 'standing' ? 'A standing Matter: it never ends.' : 'A project Matter.'}
       </p>
@@ -95,7 +96,7 @@ export function MatterScreen({ me }: { me: Me }) {
               <li key={paper.id}>
                 <Link
                   to={`/documents/${paper.id}`}
-                  className="flex min-h-14 flex-wrap items-center gap-x-4 gap-y-2 rounded-2xl border-2 border-line bg-card px-5 py-3 hover:border-ink"
+                  className="flex min-h-11 flex-wrap items-center gap-x-4 gap-y-2 rounded-2xl border border-line bg-card px-5 py-3 hover:border-ink"
                 >
                   <FileText className="size-7 shrink-0 text-muted" aria-hidden="true" />
                   <span className="min-w-0 flex-1 basis-56">
@@ -113,6 +114,8 @@ export function MatterScreen({ me }: { me: Me }) {
           </ul>
         </section>
       ))}
+
+      {can('office.document.view') && <VoiceNotes matterId={it.id} />}
 
       {it.state === 'open' && can('office.inbox.view') && (
         <p className="mt-8">

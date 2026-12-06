@@ -45,7 +45,7 @@ atEachSize(() => {
 
       render(<App dev={false} />);
       expect(await screen.findByText(/Synced: inbox/)).toBeTruthy();
-      fireEvent.click(screen.getByRole('button', { name: 'Run sync tick' }));
+      fireEvent.click(screen.getByRole('button', { name: 'Bring in Word saves now' }));
       await waitFor(() => expect(sent('POST', '/sync/tick')).toBeTruthy());
       expect(await screen.findByText(/1 new in the Inbox/)).toBeTruthy();
     });

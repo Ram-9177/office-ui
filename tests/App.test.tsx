@@ -29,7 +29,7 @@ describe('the dev page exists only in development', () => {
     expect(screen.queryByRole('textbox')).toBeNull();
   });
 
-  it('outside development its address shows no dev page, and nothing is asked of the server', async () => {
+  it('outside development its address shows no dev page, and the server is asked only whether the office is set up', async () => {
     at('/dev');
     render(<App dev={false} />);
 
@@ -37,7 +37,10 @@ describe('the dev page exists only in development', () => {
       await screen.findByRole('heading', { name: 'Sign in to the Chairman’s Office' }),
     ).toBeTruthy();
     expect(screen.queryByText(/made-up/i)).toBeNull();
-    expect(calls).toEqual([]);
+    // The one call: whether the office is set up yet (Batch 16), asked without a pass. Nothing of the dev page.
+    expect(calls.map((call) => [call.method, call.url, call.pass])).toEqual([
+      ['GET', '/setup', undefined],
+    ]);
   });
 
   it('with no pass, every address leads to it; picking a person signs them in', async () => {
@@ -48,7 +51,9 @@ describe('the dev page exists only in development', () => {
     expect(window.location.pathname).toBe('/dev');
     fireEvent.click(await screen.findByRole('button', { name: 'Babu' }));
 
-    expect(await screen.findByRole('heading', { name: 'Businesses' })).toBeTruthy();
+    expect(
+      await screen.findByRole('heading', { name: /^Good (morning|afternoon|evening)$/ }),
+    ).toBeTruthy();
     expect(calls.find((call) => call.url === '/me')?.pass).toBe('pass-of-babu');
   });
 });
@@ -132,6 +137,7 @@ atEachSize(() => {
   describe('the Businesses a person sees', () => {
     it('each with its short code and its name; a limited one a keeper cannot enter is not a link', async () => {
       session.signIn('pass-of-farah');
+      at('/businesses');
       render(<App dev={false} />);
 
       expect(await screen.findByText('Sunrise University')).toBeTruthy();
@@ -152,6 +158,7 @@ atEachSize(() => {
         call.url === '/businesses' ? no(403, 'NOT_ALLOWED', 'You are not allowed.') : usual(call),
       );
       session.signIn('pass-of-babu');
+      at('/businesses');
       render(<App dev={false} />);
 
       expect(await screen.findByText('The Businesses could not be loaded.')).toBeTruthy();
@@ -164,6 +171,7 @@ atEachSize(() => {
           : usual(call),
       );
       session.signIn('pass-of-babu');
+      at('/businesses');
       render(<App dev={false} />);
 
       expect(await screen.findByText('No Business is open to you yet.')).toBeTruthy();

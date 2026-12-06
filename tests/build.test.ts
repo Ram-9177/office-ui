@@ -49,6 +49,7 @@ function build(given: Record<string, string>) {
       : '';
 
   return {
+    page: run.status === 0 ? readFileSync(path.join(out, 'index.html'), 'utf8') : '',
     status: run.status,
     said: `${run.stdout}${run.stderr}`,
     devOnlyFound: DEV_ONLY.filter((words) => shipped.includes(words)),
@@ -80,6 +81,14 @@ describe('what ships', { timeout: 120_000 }, () => {
       expect(built.devOnlyFound).toEqual([]);
     },
   );
+
+  it('the page has no script of its own inline, so the browser may refuse any script not ours (Batch 21)', () => {
+    const built = build({ VITE_API_URL: API });
+    expect(built.status, built.said).toBe(0);
+    expect(built.page).not.toMatch(/<script(?![^>]*\bsrc=)[^>]*>/);
+    expect(built.page).toContain('<script src="/theme-first.js"></script>');
+    expect(built.has("localStorage.getItem('office-theme')")).toBe(true);
+  });
 
   it('a build with no API address is refused, and says what is missing', () => {
     // An empty value here also overrules an address in a .env file on the laptop.
