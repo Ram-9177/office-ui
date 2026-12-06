@@ -112,7 +112,7 @@ function Signed({ dev, menu }: { dev: boolean; menu: readonly MenuItem[] }) {
         <Route path="/mail" element={<MailScreen me={me.data} />} />
         <Route path="/register" element={<RegisterScreen me={me.data} />} />
         <Route path="/search" element={<SearchScreen me={me.data} />} />
-        <Route path="/admin/businesses" element={<KeepBusinesses />} />
+        <Route path="/admin/businesses" element={<KeepBusinesses me={me.data} />} />
         <Route path="/admin/roles" element={<PeopleAndRoles me={me.data} />} />
         <Route path="/admin/people" element={<People me={me.data} />} />
         <Route path="/admin/people/:id" element={<PersonScreen me={me.data} />} />

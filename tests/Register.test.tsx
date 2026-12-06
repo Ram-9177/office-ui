@@ -119,7 +119,7 @@ atEachSize(() => {
       ).toBeTruthy();
     });
 
-    it('whoever wrote a line may strike it with a reason; another person’s line is the records owner’s to strike', async () => {
+    it('a line is struck with a reason; anyone but the admin may strike any line (Sri, 6 Dec)', async () => {
       office((call) =>
         call.method === 'POST' && call.url === `/register/${LINE.id}/strike`
           ? { status: 200, data: LINE }
@@ -139,10 +139,10 @@ atEachSize(() => {
           reason: 'Entered twice',
         }),
       );
-      // Suresh wrote the outward line: Babu is not offered to strike it.
+      // Suresh wrote the outward line: Babu may strike it too.
       fireEvent.click(screen.getByRole('button', { name: 'Outward: what went out' }));
       await screen.findByText('OUT/2026-27/0002');
-      expect(screen.queryByText('Strike this line')).toBeNull();
+      expect(screen.getByText('Strike this line')).toBeTruthy();
       first.unmount();
 
       session.signIn('pass-of-anand');
@@ -175,14 +175,13 @@ atEachSize(() => {
       expect(screen.queryByText('Add their number or the proof')).toBeNull();
     });
 
-    it('the Chairman reads the register and is offered nothing to write', async () => {
+    it('the Chairman reads the register and writes in it like everyone (Sri, 6 Dec)', async () => {
       session.signIn('pass-of-iyer');
       render(<App dev={false} />);
 
       expect(await screen.findByText('IN/2026-27/0007')).toBeTruthy();
-      expect(screen.queryByText('Write a new inward line')).toBeNull();
-      expect(screen.queryByText('Add their number or the proof')).toBeNull();
-      expect(screen.queryByText('Strike this line')).toBeNull();
+      expect(screen.getByText('Write a new inward line')).toBeTruthy();
+      expect(screen.getAllByText('Strike this line').length).toBeGreaterThan(0);
     });
 
     it('the admin has no Register line in the menu, and the address shows the server’s refusal', async () => {
@@ -277,7 +276,7 @@ atEachSize(() => {
       });
     });
 
-    it('a copy that has gone out is not offered for withdrawal; the Chairman is offered nothing to record', async () => {
+    it('a copy that has gone out is not offered for withdrawal; the Chairman records where it went too', async () => {
       session.signIn('pass-of-anand');
       const first = render(<App dev={false} />);
       await screen.findByRole('list', { name: 'Where Rev 1 went' });
@@ -293,8 +292,7 @@ atEachSize(() => {
       session.signIn('pass-of-iyer');
       render(<App dev={false} />);
       await screen.findByRole('list', { name: 'Where Rev 1 went' });
-      expect(screen.queryByText(/Record where Rev/)).toBeNull();
-      expect(screen.queryByText('Add their number or the proof')).toBeNull();
+      expect(screen.getAllByText(/Record where Rev/).length).toBeGreaterThan(0);
     });
   });
 });

@@ -24,8 +24,10 @@ import { Card, field, plain, Said, strong } from '../ui/words';
  * Keeping the list of Businesses (the plan: creating a Business is a controlled step). The records owner
  * and the admin create, rename, limit, close and reopen. The short code never changes.
  */
-export function KeepBusinesses() {
+export function KeepBusinesses({ me }: { me: Me }) {
   const client = useQueryClient();
+  // Who a Business is open to is a right, and rights are the admin's (Sri, 6 Dec).
+  const mayLimit = useCan(me)('office.business.limit');
   const lists = useLists();
   const all = useQuery({ queryKey: ['businesses', 'all'], queryFn: () => fetchBusinesses('all') });
   const again = () => void client.invalidateQueries({ queryKey: ['businesses'] });
@@ -93,15 +95,17 @@ export function KeepBusinesses() {
                 ))}
               </select>
             </label>
-            <label className="flex min-h-11 items-center gap-3 text-lg">
-              <input
-                type="checkbox"
-                className="size-6 shrink-0"
-                checked={limited}
-                onChange={(event) => setLimited(event.target.checked)}
-              />
-              Only the people named may see it
-            </label>
+            {mayLimit && (
+              <label className="flex min-h-11 items-center gap-3 text-lg">
+                <input
+                  type="checkbox"
+                  className="size-6 shrink-0"
+                  checked={limited}
+                  onChange={(event) => setLimited(event.target.checked)}
+                />
+                Only the people named may see it
+              </label>
+            )}
             <Said error={create.error} />
             {create.isSuccess && (
               <p role="status" className="text-lg font-semibold text-green">
@@ -130,14 +134,22 @@ export function KeepBusinesses() {
         ))}
       <ul className="mt-3 flex flex-col gap-4">
         {all.data?.rows.map((business) => (
-          <KeptBusiness key={business.id} business={business} onDone={again} />
+          <KeptBusiness key={business.id} business={business} onDone={again} mayLimit={mayLimit} />
         ))}
       </ul>
     </>
   );
 }
 
-function KeptBusiness({ business, onDone }: { business: Business; onDone: () => void }) {
+function KeptBusiness({
+  business,
+  onDone,
+  mayLimit,
+}: {
+  business: Business;
+  onDone: () => void;
+  mayLimit: boolean;
+}) {
   const [name, setName] = useState(business.name);
   const [reason, setReason] = useState('');
   const rename = useMutation({
@@ -187,16 +199,20 @@ function KeptBusiness({ business, onDone }: { business: Business; onDone: () => 
             >
               Save the new name
             </button>
-            <label className="flex min-h-11 items-center gap-3 text-lg">
-              <input
-                type="checkbox"
-                className="size-6 shrink-0"
-                checked={business.limited}
-                disabled={limit.isPending}
-                onChange={(event) => limit.mutate(event.target.checked)}
-              />
-              Only the people named may see it
-            </label>
+            {mayLimit ? (
+              <label className="flex min-h-11 items-center gap-3 text-lg">
+                <input
+                  type="checkbox"
+                  className="size-6 shrink-0"
+                  checked={business.limited}
+                  disabled={limit.isPending}
+                  onChange={(event) => limit.mutate(event.target.checked)}
+                />
+                Only the people named may see it
+              </label>
+            ) : (
+              business.limited && <p className="text-lg">Only the people named may see it.</p>
+            )}
             <Said error={limit.error} />
           </div>
           <div className="flex flex-col gap-3">
