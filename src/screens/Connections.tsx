@@ -23,6 +23,7 @@ import {
 import { officeDay, officeTime } from '../time';
 import { Failed, Loading, NoSignal } from '../ui/states';
 import { Card, field, plain, Said, strong } from '../ui/words';
+import { SecretInput } from '../ui/SecretInput';
 
 /**
  * Admin → Connections (Batch 16). Like the Claude console: paste a key, test it, switch it on or off.
@@ -222,17 +223,15 @@ function MicrosoftCard({ connections }: { connections: Connections }) {
         />
       </label>
       <KeyLine connection={connection} what="client secret" />
-      <label className="flex flex-col gap-1 text-lg font-semibold">
-        {connection.key.set ? 'Paste a new client secret' : 'Client secret'}
-        <input
-          className={`${field} font-mono`}
-          type="password"
-          autoComplete="off"
-          placeholder={connection.key.set ? `••••${connection.key.hint ?? ''}` : ''}
-          value={secret}
-          onChange={(event) => setSecret(event.target.value)}
-        />
-      </label>
+      <SecretInput
+        label={connection.key.set ? 'Paste a new client secret' : 'Client secret'}
+        what="client secret"
+        className={`${field} font-mono`}
+        autoComplete="off"
+        placeholder={connection.key.set ? `••••${connection.key.hint ?? ''}` : ''}
+        value={secret}
+        onChange={(event) => setSecret(event.target.value)}
+      />
       <label className="flex flex-col gap-1 text-lg font-semibold">
         The day the secret expires
         <input
@@ -367,17 +366,15 @@ function AiCard({ connections }: { connections: Connections }) {
         />
       </label>
       <KeyLine connection={connection} what="API key" />
-      <label className="flex flex-col gap-1 text-lg font-semibold">
-        {connection.key.set ? 'Paste a new API key' : 'API key'}
-        <input
-          className={`${field} font-mono`}
-          type="password"
-          autoComplete="off"
-          placeholder={connection.key.set ? `••••${connection.key.hint ?? ''}` : ''}
-          value={apiKey}
-          onChange={(event) => setApiKey(event.target.value)}
-        />
-      </label>
+      <SecretInput
+        label={connection.key.set ? 'Paste a new API key' : 'API key'}
+        what="API key"
+        className={`${field} font-mono`}
+        autoComplete="off"
+        placeholder={connection.key.set ? `••••${connection.key.hint ?? ''}` : ''}
+        value={apiKey}
+        onChange={(event) => setApiKey(event.target.value)}
+      />
       <Said error={save.error} />
       <button
         type="button"
@@ -416,17 +413,15 @@ function FlowCard({ connection }: { connection: Connection }) {
         address here.
       </p>
       <KeyLine connection={connection} what="flow address" />
-      <label className="flex flex-col gap-1 text-lg font-semibold">
-        {connection.key.set ? 'Paste a new flow address' : 'Flow address'}
-        <input
-          className={`${field} font-mono`}
-          type="password"
-          autoComplete="off"
-          placeholder="https://…logic.azure.com/…"
-          value={address}
-          onChange={(event) => setAddress(event.target.value)}
-        />
-      </label>
+      <SecretInput
+        label={connection.key.set ? 'Paste a new flow address' : 'Flow address'}
+        what="flow address"
+        className={`${field} font-mono`}
+        autoComplete="off"
+        placeholder="https://…logic.azure.com/…"
+        value={address}
+        onChange={(event) => setAddress(event.target.value)}
+      />
       <Said error={save.error} />
       <button
         type="button"
@@ -543,16 +538,14 @@ function MoreMicrosoftCard() {
             onChange={(e) => setClientId(e.target.value)}
           />
         </label>
-        <label className="flex flex-col gap-1 text-lg font-semibold">
-          Its client secret
-          <input
-            className={`${field} font-mono`}
-            type="password"
-            autoComplete="off"
-            value={secret}
-            onChange={(e) => setSecret(e.target.value)}
-          />
-        </label>
+        <SecretInput
+          label="Its client secret"
+          what="client secret"
+          className={`${field} font-mono`}
+          autoComplete="off"
+          value={secret}
+          onChange={(e) => setSecret(e.target.value)}
+        />
         <Said error={add.error ?? test.error ?? flip.error} />
         <button
           type="submit"

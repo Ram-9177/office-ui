@@ -17,6 +17,7 @@ import {
 import { officeTime } from '../time';
 import { Empty, Failed, Loading, NoSignal } from '../ui/states';
 import { Card, field, plain, Said, strong } from '../ui/words';
+import { SecretInput } from '../ui/SecretInput';
 
 const AUTHENTICATOR: Record<LoginState['authenticator'], string> = {
   on: 'Authenticator app: on',
@@ -287,36 +288,27 @@ function ChangePassword() {
   });
   return (
     <Card title="Change your password">
-      <label className="flex flex-col gap-1 text-lg font-semibold">
-        Your password now
-        <input
-          className={field}
-          type="password"
-          autoComplete="current-password"
-          value={current}
-          onChange={(event) => setCurrent(event.target.value)}
-        />
-      </label>
-      <label className="flex flex-col gap-1 text-lg font-semibold">
-        New password (at least 10 letters)
-        <input
-          className={field}
-          type="password"
-          autoComplete="new-password"
-          value={next}
-          onChange={(event) => setNext(event.target.value)}
-        />
-      </label>
-      <label className="flex flex-col gap-1 text-lg font-semibold">
-        The new password again
-        <input
-          className={field}
-          type="password"
-          autoComplete="new-password"
-          value={again}
-          onChange={(event) => setAgain(event.target.value)}
-        />
-      </label>
+      <SecretInput
+        label="Your password now"
+        className={field}
+        autoComplete="current-password"
+        value={current}
+        onChange={(event) => setCurrent(event.target.value)}
+      />
+      <SecretInput
+        label="New password (at least 10 letters)"
+        className={field}
+        autoComplete="new-password"
+        value={next}
+        onChange={(event) => setNext(event.target.value)}
+      />
+      <SecretInput
+        label="The new password again"
+        className={field}
+        autoComplete="new-password"
+        value={again}
+        onChange={(event) => setAgain(event.target.value)}
+      />
       {again !== '' && again !== next && (
         <p className="text-lg font-semibold text-red">The two new passwords are not the same.</p>
       )}

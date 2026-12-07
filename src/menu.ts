@@ -33,6 +33,8 @@ export interface MenuItem {
   permission: string;
   icon: LucideIcon;
   group?: MenuGroup;
+  /** The screen covers the whole office: a role for one Business only does not open it. */
+  wholeOffice?: true;
 }
 
 /**
@@ -64,6 +66,7 @@ export const MENU: readonly MenuItem[] = [
     permission: 'office.business.manage',
     icon: Building2,
     group: 'admin',
+    wholeOffice: true,
   },
   {
     label: 'People and roles',
@@ -71,6 +74,7 @@ export const MENU: readonly MenuItem[] = [
     permission: 'office.role.view',
     icon: UsersRound,
     group: 'admin',
+    wholeOffice: true,
   },
   {
     label: 'Old files',
@@ -85,6 +89,7 @@ export const MENU: readonly MenuItem[] = [
     permission: 'office.letterhead.manage',
     icon: Stamp,
     group: 'admin',
+    wholeOffice: true,
   },
   {
     label: 'Logins',
@@ -92,14 +97,23 @@ export const MENU: readonly MenuItem[] = [
     permission: 'office.login.manage',
     icon: KeyRound,
     group: 'admin',
+    wholeOffice: true,
   },
-  { label: 'AI apps', to: '/ai', permission: 'office.ai.manage', icon: Bot, group: 'admin' },
+  {
+    label: 'AI apps',
+    to: '/ai',
+    permission: 'office.ai.manage',
+    icon: Bot,
+    group: 'admin',
+    wholeOffice: true,
+  },
   {
     label: 'Connections',
     to: '/admin/connections',
     permission: 'office.connection.manage',
     icon: PlugZap,
     group: 'admin',
+    wholeOffice: true,
   },
   {
     label: 'Settings',
@@ -107,6 +121,7 @@ export const MENU: readonly MenuItem[] = [
     permission: 'office.setting.manage',
     icon: SlidersHorizontal,
     group: 'admin',
+    wholeOffice: true,
   },
   {
     label: 'History',
@@ -114,6 +129,7 @@ export const MENU: readonly MenuItem[] = [
     permission: 'office.history.view',
     icon: History,
     group: 'records',
+    wholeOffice: true,
   },
 ];
 
@@ -121,8 +137,14 @@ export const MENU: readonly MenuItem[] = [
  * The lines a person may see, given the permissions of the role they are working in, part by part
  * (daily work first), keeping the order of the list inside each part.
  */
-export const menuFor = (menu: readonly MenuItem[], permissions: readonly string[]): MenuItem[] => {
-  const mine = menu.filter((item) => permissions.includes(item.permission));
+export const menuFor = (
+  menu: readonly MenuItem[],
+  permissions: readonly string[],
+  wholeOffice = true,
+): MenuItem[] => {
+  const mine = menu.filter(
+    (item) => permissions.includes(item.permission) && (wholeOffice || item.wholeOffice !== true),
+  );
   const rank = (item: MenuItem) => GROUPS.findIndex((group) => group.id === (item.group ?? 'work'));
   return mine
     .map((item, at) => ({ item, at }))

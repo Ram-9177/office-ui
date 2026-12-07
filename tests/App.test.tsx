@@ -4,7 +4,7 @@ import { api } from '../src/api';
 import { App } from '../src/App';
 import { insideOffice } from '../src/menu';
 import { session } from '../src/session';
-import { fakeApi, no, usual, type Call } from './support/api';
+import { BABU, fakeApi, no, usual, type Call } from './support/api';
 import { atEachSize } from './support/sizes';
 
 const at = (address: string) => window.history.replaceState(null, '', address);
@@ -72,6 +72,24 @@ atEachSize(() => {
           expect(line(name), `${pass} · ${name}`).toBeNull();
         shown.unmount();
       }
+    });
+
+    it('a role for one Business only shows no line for what covers the whole office', async () => {
+      const family = { code: 'FH', name: 'Family Holdings' };
+      const onlyFamily = {
+        ...BABU,
+        roles: [{ ...BABU.roles[0]!, businessId: 'business-family', business: family }],
+      };
+      fakeApi(api, (call) =>
+        call.url === '/me' ? { status: 200, data: onlyFamily } : usual(call),
+      );
+      session.signIn('pass-of-babu');
+      render(<App dev={false} />);
+      expect(await screen.findByRole('link', { name: 'Inbox' })).toBeTruthy();
+      for (const name of ['Businesses', 'Register', 'Search'])
+        expect(line(name), name).toBeTruthy();
+      for (const name of ['History', 'People and roles', 'Letterheads', 'Keep the list'])
+        expect(line(name), name).toBeNull();
     });
 
     it('only the admin limits a Business to named people', async () => {
