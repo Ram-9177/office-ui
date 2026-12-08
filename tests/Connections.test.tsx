@@ -101,6 +101,11 @@ atEachSize(() => {
       at('/admin/connections');
       render(<App dev={false} />);
       const card = await screen.findByRole('region', { name: 'More Microsoft accounts, for mail' });
+      expect(screen.getAllByRole('main')).toHaveLength(1);
+      // Every key or secret box has its own eye, to check what was pasted before saving it.
+      const boxes = document.querySelectorAll('input[type="password"]').length;
+      expect(boxes).toBeGreaterThan(0);
+      expect(screen.getAllByRole('button', { name: /^Show the / })).toHaveLength(boxes);
       fireEvent.change(within(card).getByLabelText('Name, as the office calls it'), {
         target: { value: 'Sunrise University 365' },
       });

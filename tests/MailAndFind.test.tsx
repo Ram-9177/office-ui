@@ -347,6 +347,83 @@ atEachSize(() => {
       const mails = screen.getByRole('region', { name: 'Mails found' });
       expect(within(mails).getByText('Sends the estimate of the hostel block.')).toBeTruthy();
     });
+
+    it('comes first on Search, runs a question brought from Today as the screen opens, and offers examples', async () => {
+      const answer = {
+        question: 'girls hostel',
+        lookedFor: ['girls hostel'],
+        by: 'ai',
+        answer: 'One paper on the girls’ hostel [P1].',
+        papers: [],
+        mails: [],
+      };
+      office((call) => (call.url === '/ai/find' ? { status: 200, data: answer } : undefined));
+      at('/search?ai=girls%20hostel');
+      render(<App dev={false} />);
+      // The AI search is the first thing on the screen, before the word search.
+      const ai = await screen.findByRole('region', { name: 'Find it for me' });
+      const words = screen.getByRole('heading', { name: 'Search the words' });
+      expect(ai.compareDocumentPosition(words) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+      expect(await screen.findByText('One paper on the girls’ hostel [P1].')).toBeTruthy();
+      expect(calls.some((c) => c.method === 'POST' && c.url === '/ai/find')).toBe(true);
+      expect(screen.getByLabelText<HTMLInputElement>('What do you need?').value).toBe(
+        'girls hostel',
+      );
+    });
+
+    it('the box in the top bar asks the AI: typed and Enter, the AI search runs it (Sri, 6 Dec)', async () => {
+      const answer = {
+        question: 'lease with the bank',
+        lookedFor: ['lease bank'],
+        by: 'ai',
+        answer: 'The hostel lease went to the bank [P1].',
+        papers: [],
+        mails: [],
+      };
+      office((call) => (call.url === '/ai/find' ? { status: 200, data: answer } : undefined));
+      at('/');
+      render(<App dev={false} />);
+      const box = await screen.findByRole('textbox', { name: 'Ask the AI for a paper or a mail' });
+      fireEvent.change(box, { target: { value: 'lease with the bank' } });
+      fireEvent.submit(box.closest('form') as HTMLFormElement);
+      expect(await screen.findByText('The hostel lease went to the bank [P1].')).toBeTruthy();
+      expect(
+        calls.some(
+          (c) =>
+            c.method === 'POST' &&
+            c.url === '/ai/find' &&
+            JSON.stringify(c.body).includes('lease with the bank'),
+        ),
+      ).toBe(true);
+      expect(screen.getByLabelText<HTMLInputElement>('What do you need?').value).toBe(
+        'lease with the bank',
+      );
+    });
+
+    it('runs an example ask when it is tapped', async () => {
+      office((call) =>
+        call.url === '/ai/find'
+          ? {
+              status: 200,
+              data: {
+                question: 'x',
+                lookedFor: ['hostel lease'],
+                by: 'ai',
+                answer: 'The lease runs to 2029.',
+                papers: [],
+                mails: [],
+              },
+            }
+          : undefined,
+      );
+      at('/search');
+      render(<App dev={false} />);
+      const examples = await screen.findByRole('list', { name: 'Try asking' });
+      fireEvent.click(
+        within(examples).getByRole('button', { name: 'Everything on the hostel lease' }),
+      );
+      expect(await screen.findByText('The lease runs to 2029.')).toBeTruthy();
+    });
   });
 });
 

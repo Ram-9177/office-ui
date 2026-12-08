@@ -1,43 +1,41 @@
 @import 'tailwindcss';
 
-/* The Desk's night theme is chosen by data-theme on <html>, not by the operating system. */
-@custom-variant dark (&:where([data-theme='dark'], [data-theme='dark'] *));
-
 /*
- * The office's colours and type, in one place. Since 5 December they follow ONE Desk as it runs on
- * desk.smru.edu.in (Sri's ruling): a light grey page with white cards and a slim white rail by day, the
- * same in deep slate by night, blue for what you can press, the Desk's soft tints for states. The theme
- * is light from 7 am to 7 pm and dark after, unless the person picks one (index.html sets it before the
- * first paint). A colour never says a thing alone: the words say Draft, Final, Withdrawn.
+ * The office's colours and type, in one place. Since 6 December (Sri's ruling) the working screens take
+ * the clean look of a tax and accounts portal such as ClearTax: a light grey page, white panels with thin
+ * lines, one confident blue for what you can press, small corners, compact type. Light only. What makes
+ * it the office's own: the ONE mark, the violet of the stamp pad on every Final, and the ledger look of
+ * a paper being read, which stays as it was. A colour never says a thing alone: the words say Draft,
+ * Final, Withdrawn.
  *
  * No font is fetched from another site: this app holds the office's papers, and tells nobody outside
  * who opened it. Inter is used where the PC has it, else the system face.
  */
 @theme {
-  --color-paper: #f5f6f8;
+  --color-paper: #f4f6f9;
   --color-card: #ffffff;
-  --color-ink: #101828;
-  --color-muted: #5d6679;
-  --color-line: #e4e7ec;
-  --color-hover: #f2f4f7;
-  --color-night: #101828;
+  --color-ink: #172033;
+  --color-muted: #556070;
+  --color-line: #e3e7ee;
+  --color-hover: #f1f5fb;
+  --color-night: #172033;
   --color-dusk: #475467;
   --color-green: #067647;
   --color-green-tint: #ecfdf3;
-  --color-amber: #b54708;
-  --color-amber-tint: #fffaeb;
+  --color-amber: #a63f03;
+  --color-amber-tint: #fff7e6;
   --color-red: #b42318;
   --color-red-tint: #fef3f2;
-  --color-blue: #1d4ed8;
-  --color-blue-tint: #eef2ff;
-  --color-edge: #e4e7ec;
+  --color-blue: #1458d4;
+  --color-blue-tint: #eaf1fe;
+  --color-edge: #d6dce6;
   /* What you can press, and the Final stamp. */
-  --color-accent: #1d4ed8;
-  --color-accent-tint: #eef2ff;
+  --color-accent: #1458d4;
+  --color-accent-tint: #eaf1fe;
   --font-sans: Inter, system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif;
   --font-display: Inter, system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif;
   --font-mono: 'JetBrains Mono', ui-monospace, 'Cascadia Mono', Consolas, monospace;
-  /* The Desk's type sizes: tighter than before, nothing under 12 px. */
+  /* Compact, as a portal sets it; nothing under 12 px. */
   --text-sm: 0.8125rem;
   --text-base: 0.875rem;
   --text-lg: 0.9375rem;
@@ -45,6 +43,9 @@
   --text-2xl: 1.25rem;
   --text-3xl: 1.5rem;
   --text-4xl: 1.75rem;
+  /* A panel lifts off the page by a hair, never a cloud. */
+  --shadow-xs: 0 1px 2px rgb(16 24 40 / 0.05);
+  --shadow-sm: 0 1px 3px rgb(16 24 40 / 0.06), 0 1px 2px rgb(16 24 40 / 0.04);
   /*
    * The ledger (Batch 17): how a paper is read inside the office. Ruled green paper, a white sheet on it,
    * blue-black pen, graphite for who did what, the violet of the stamp pad, the red margin rule. Only the
@@ -60,33 +61,9 @@
   --color-ruled: #c9d4c2;
   --font-ledger: Georgia, 'Bookman Old Style', 'Times New Roman', serif;
   --font-stamp: 'Arial Narrow', 'Roboto Condensed', 'Helvetica Neue', Arial, sans-serif;
-  /* The Desk's corners: 10 px for controls, 14 px for cards. */
-  --radius-xl: 10px;
-  --radius-2xl: 14px;
-}
-
-/* The night theme: the same names, the Desk's dark values. */
-:root[data-theme='dark'] {
-  color-scheme: dark;
-  --color-paper: #0f131b;
-  --color-card: #171c26;
-  --color-ink: #e8ebf1;
-  --color-muted: #9aa3b2;
-  --color-line: #2a3140;
-  --color-hover: #1f2531;
-  --color-night: #2b3448;
-  --color-dusk: #aeb6c4;
-  --color-green: #4ade80;
-  --color-green-tint: #14291e;
-  --color-amber: #f5b453;
-  --color-amber-tint: #362a14;
-  --color-red: #ff8a80;
-  --color-red-tint: #3a1d1d;
-  --color-blue: #7ea5ff;
-  --color-blue-tint: #1c2742;
-  --color-edge: #2a3140;
-  --color-accent: #7ea5ff;
-  --color-accent-tint: #1c2742;
+  /* Small corners: 8 px for controls, 12 px for panels. */
+  --radius-xl: 8px;
+  --radius-2xl: 12px;
 }
 
 @layer base {

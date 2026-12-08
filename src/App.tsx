@@ -112,7 +112,7 @@ function Signed({ dev, menu }: { dev: boolean; menu: readonly MenuItem[] }) {
         <Route path="/mail" element={<MailScreen me={me.data} />} />
         <Route path="/register" element={<RegisterScreen me={me.data} />} />
         <Route path="/search" element={<SearchScreen me={me.data} />} />
-        <Route path="/admin/businesses" element={<KeepBusinesses />} />
+        <Route path="/admin/businesses" element={<KeepBusinesses me={me.data} />} />
         <Route path="/admin/roles" element={<PeopleAndRoles me={me.data} />} />
         <Route path="/admin/people" element={<People me={me.data} />} />
         <Route path="/admin/people/:id" element={<PersonScreen me={me.data} />} />
@@ -151,7 +151,9 @@ function Home({ me, menu }: { me: Me; menu: readonly MenuItem[] }) {
   // The morning page first, for everyone who reads the office's papers (Batch 17).
   if (permissions.includes('office.document.view')) return <TodayScreen me={me} />;
   if (permissions.includes('office.business.view')) return <BusinessesScreen />;
-  const first = menuFor(menu, permissions).find((item) => item.to !== '/');
+  const first = menuFor(menu, permissions, role?.businessId == null).find(
+    (item) => item.to !== '/',
+  );
   if (first === undefined) {
     return (
       <Empty

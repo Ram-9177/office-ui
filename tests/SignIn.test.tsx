@@ -48,7 +48,11 @@ atEachSize(() => {
         await screen.findByRole('heading', { name: 'Sign in to the Chairman’s Office' }),
       ).toBeTruthy();
       const go = screen.getByRole('button', { name: 'Sign in' });
-      expect((go as HTMLButtonElement).disabled).toBe(true);
+      // The button never looks switched off: pressed too early, it says what is missing.
+      expect((go as HTMLButtonElement).disabled).toBe(false);
+      fireEvent.click(go);
+      expect(screen.getByRole('alert').textContent).toBe('Type your login name and your password.');
+      expect(sent('/signin')).toHaveLength(0);
       type('Login name', 'babu');
       type('Password', 'monsoon over the godavari');
       fireEvent.click(go);
@@ -61,6 +65,27 @@ atEachSize(() => {
       expect(session.get().pass).toBe('pass-of-babu');
       expect(window.localStorage.length + window.sessionStorage.length).toBe(0);
       expect(screen.queryByText(/made-up person/)).toBeNull();
+    });
+
+    it('the eye shows the password as typed, and hides it again', async () => {
+      at('/signin');
+      render(<App dev={false} />);
+      await screen.findByRole('heading', { name: 'Sign in to the Chairman’s Office' });
+      type('Password', 'monsoon over the godavari');
+      const box = screen.getByLabelText<HTMLInputElement>('Password');
+      expect(box.type).toBe('password');
+      // The eye is not part of the box's label: a screen reader says "Password", nothing more.
+      expect(box.labels?.[0]?.querySelector('button')).toBeNull();
+      expect(box.labels?.[0]?.textContent).toBe('Password');
+      const eye = screen.getByRole('button', { name: 'Show the password' });
+      expect(eye.getAttribute('aria-pressed')).toBe('false');
+      fireEvent.click(eye);
+      expect(box.type).toBe('text');
+      expect(box.value).toBe('monsoon over the godavari');
+      const shut = screen.getByRole('button', { name: 'Hide the password' });
+      expect(shut.getAttribute('aria-pressed')).toBe('true');
+      fireEvent.click(shut);
+      expect(box.type).toBe('password');
     });
 
     it('a wrong try is said in the server’s words; nothing is cleared but the alert', async () => {
@@ -103,7 +128,7 @@ atEachSize(() => {
       fireEvent.click(screen.getByRole('button', { name: 'Sign in' }));
 
       expect(
-        await screen.findByRole('heading', { name: /^Good (morning|afternoon|evening)$/ }),
+        await screen.findByRole('heading', { name: /^Good (morning|afternoon|evening)(, \S+)?$/ }),
       ).toBeTruthy();
       expect(sent('/signin')[1]?.body).toEqual({
         login: 'babu',
@@ -141,7 +166,7 @@ atEachSize(() => {
       fireEvent.click(save);
 
       expect(
-        await screen.findByRole('heading', { name: /^Good (morning|afternoon|evening)$/ }),
+        await screen.findByRole('heading', { name: /^Good (morning|afternoon|evening)(, \S+)?$/ }),
       ).toBeTruthy();
       expect(sent('/signin/first')[0]?.body).toEqual({
         login: 'babu',

@@ -4,7 +4,7 @@ import { api } from '../src/api';
 import { App } from '../src/App';
 import { insideOffice } from '../src/menu';
 import { session } from '../src/session';
-import { fakeApi, no, usual, type Call } from './support/api';
+import { BABU, fakeApi, no, usual, type Call } from './support/api';
 import { atEachSize } from './support/sizes';
 
 const at = (address: string) => window.history.replaceState(null, '', address);
@@ -52,7 +52,7 @@ describe('the dev page exists only in development', () => {
     fireEvent.click(await screen.findByRole('button', { name: 'Babu' }));
 
     expect(
-      await screen.findByRole('heading', { name: /^Good (morning|afternoon|evening)$/ }),
+      await screen.findByRole('heading', { name: /^Good (morning|afternoon|evening)(, \S+)?$/ }),
     ).toBeTruthy();
     expect(calls.find((call) => call.url === '/me')?.pass).toBe('pass-of-babu');
   });
@@ -60,15 +60,52 @@ describe('the dev page exists only in development', () => {
 
 atEachSize(() => {
   describe('the menu comes from what the role in use may do, never from its name', () => {
-    it('office staff: the Businesses and the Inbox, and nothing of keeping the list', async () => {
+    it('office staff, the records owner and the Chairman have the same lines (Sri, 6 Dec)', async () => {
+      const lines = ['Inbox', 'Businesses', 'Keep the list', 'People and roles', 'History'];
+      for (const pass of ['pass-of-babu', 'pass-of-anand', 'pass-of-iyer']) {
+        session.signIn(pass);
+        const shown = render(<App dev={false} />);
+        expect(await screen.findByRole('link', { name: 'Inbox' }), pass).toBeTruthy();
+        for (const name of lines) expect(line(name), `${pass} · ${name}`).toBeTruthy();
+        // The admin's own work is the admin's alone.
+        for (const name of ['Logins', 'Connections', 'Settings'])
+          expect(line(name), `${pass} · ${name}`).toBeNull();
+        shown.unmount();
+      }
+    });
+
+    it('a role for one Business only shows no line for what covers the whole office', async () => {
+      const family = { code: 'FH', name: 'Family Holdings' };
+      const onlyFamily = {
+        ...BABU,
+        roles: [{ ...BABU.roles[0]!, businessId: 'business-family', business: family }],
+      };
+      fakeApi(api, (call) =>
+        call.url === '/me' ? { status: 200, data: onlyFamily } : usual(call),
+      );
       session.signIn('pass-of-babu');
       render(<App dev={false} />);
-
       expect(await screen.findByRole('link', { name: 'Inbox' })).toBeTruthy();
-      expect(line('Businesses')).toBeTruthy();
-      for (const name of ['Keep the list', 'People and roles', 'History', 'Test bench']) {
+      for (const name of ['Businesses', 'Register', 'Search'])
+        expect(line(name), name).toBeTruthy();
+      for (const name of ['History', 'People and roles', 'Letterheads', 'Keep the list'])
         expect(line(name), name).toBeNull();
-      }
+    });
+
+    it('only the admin limits a Business to named people', async () => {
+      at('/admin/businesses');
+      session.signIn('pass-of-anand');
+      const first = render(<App dev={false} />);
+      expect(
+        await screen.findByRole('heading', { name: 'Keep the list of Businesses' }),
+      ).toBeTruthy();
+      expect(screen.queryByLabelText('Only the people named may see it')).toBeNull();
+      first.unmount();
+      session.signIn('pass-of-farah');
+      render(<App dev={false} />);
+      expect(await screen.findAllByLabelText('Only the people named may see it')).not.toHaveLength(
+        0,
+      );
     });
 
     it('the records owner: every line; the admin: no Inbox, because the admin does not read the papers', async () => {

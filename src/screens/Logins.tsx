@@ -17,6 +17,7 @@ import {
 import { officeTime } from '../time';
 import { Empty, Failed, Loading, NoSignal } from '../ui/states';
 import { Card, field, plain, Said, strong } from '../ui/words';
+import { SecretInput } from '../ui/SecretInput';
 
 const AUTHENTICATOR: Record<LoginState['authenticator'], string> = {
   on: 'Authenticator app: on',
@@ -72,7 +73,10 @@ export function Logins({ me }: { me: Me }) {
           <Failed title="The logins could not be loaded." onRetry={() => void found.refetch()} />
         ))}
       {found.data?.rows.length === 0 && <Empty title="Nobody has a login yet." />}
-      <ul className="mt-6 flex flex-col gap-3" aria-label="Logins of the office">
+      <ul
+        className="mt-6 divide-y divide-line overflow-hidden rounded-2xl border border-line bg-card shadow-xs"
+        aria-label="Logins of the office"
+      >
         {found.data?.rows.map((row) => (
           <LoginLine
             key={row.id}
@@ -172,7 +176,7 @@ function LoginLine(props: {
   ].filter((each): each is string => typeof each === 'string');
 
   return (
-    <li className="rounded-2xl border border-line bg-card px-5 py-4">
+    <li className="px-5 py-4">
       <p className="text-lg">
         <span className="font-bold">{row.person.name ?? 'Someone'}</span>{' '}
         <span className="font-mono">{row.login}</span>
@@ -284,36 +288,27 @@ function ChangePassword() {
   });
   return (
     <Card title="Change your password">
-      <label className="flex flex-col gap-1 text-lg font-semibold">
-        Your password now
-        <input
-          className={field}
-          type="password"
-          autoComplete="current-password"
-          value={current}
-          onChange={(event) => setCurrent(event.target.value)}
-        />
-      </label>
-      <label className="flex flex-col gap-1 text-lg font-semibold">
-        New password (at least 10 letters)
-        <input
-          className={field}
-          type="password"
-          autoComplete="new-password"
-          value={next}
-          onChange={(event) => setNext(event.target.value)}
-        />
-      </label>
-      <label className="flex flex-col gap-1 text-lg font-semibold">
-        The new password again
-        <input
-          className={field}
-          type="password"
-          autoComplete="new-password"
-          value={again}
-          onChange={(event) => setAgain(event.target.value)}
-        />
-      </label>
+      <SecretInput
+        label="Your password now"
+        className={field}
+        autoComplete="current-password"
+        value={current}
+        onChange={(event) => setCurrent(event.target.value)}
+      />
+      <SecretInput
+        label="New password (at least 10 letters)"
+        className={field}
+        autoComplete="new-password"
+        value={next}
+        onChange={(event) => setNext(event.target.value)}
+      />
+      <SecretInput
+        label="The new password again"
+        className={field}
+        autoComplete="new-password"
+        value={again}
+        onChange={(event) => setAgain(event.target.value)}
+      />
       {again !== '' && again !== next && (
         <p className="text-lg font-semibold text-red">The two new passwords are not the same.</p>
       )}

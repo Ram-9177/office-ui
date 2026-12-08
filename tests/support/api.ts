@@ -123,23 +123,23 @@ const who = (n: number, name: string, roles: MyRole[]): Me => ({
   roles,
 });
 
-export const ANAND = who(1, 'Anand', [
-  role(1, 'records_owner', 'Records owner', [
-    ...STAFF,
-    'office.business.manage',
-    'office.matter.manage',
-    'office.role.view',
-    'office.history.view',
-    'office.document.refile',
-    'office.draft.deleteany',
-    'office.revision.withdrawany',
-    'office.register.strike',
-    'office.legacy.manage',
-    'office.letterhead.manage',
-  ]),
-]);
+/** Sri, 6 Dec: everyone except the admin has the same work (the server's catalogue). */
+const WORK = [
+  ...STAFF,
+  'office.business.manage',
+  'office.matter.manage',
+  'office.role.view',
+  'office.history.view',
+  'office.document.refile',
+  'office.draft.deleteany',
+  'office.revision.withdrawany',
+  'office.register.strike',
+  'office.legacy.manage',
+  'office.letterhead.manage',
+];
+export const ANAND = who(1, 'Anand', [role(1, 'records_owner', 'Records owner', WORK)]);
 export const BABU = who(2, 'Babu', [
-  role(2, 'staff', 'Office staff', STAFF),
+  role(2, 'staff', 'Office staff', WORK),
   role(3, 'confidential_reader', 'Confidential room', [...ENTER, 'office.confidential.open']),
 ]);
 export const FARAH = who(8, 'Ms Farah', [
@@ -147,6 +147,7 @@ export const FARAH = who(8, 'Ms Farah', [
     ...ENTER,
     'office.business.view',
     'office.business.manage',
+    'office.business.limit',
     'office.role.view',
     'office.role.give',
     'office.history.view',
@@ -161,21 +162,10 @@ export const FARAH = who(8, 'Ms Farah', [
 ]);
 export const IYER = who(7, 'Dr Iyer', [
   role(5, 'chairman', 'Chairman', [
-    ...ENTER,
-    'office.business.view',
-    'office.matter.view',
+    ...WORK,
     'office.limited.reach',
-    'office.document.view',
     'office.confidential.open',
-    'office.register.view',
-    'office.search.use',
-    'office.mail.connect',
-    'office.mail.view',
-    'office.mail.hide',
     'office.mail.chairman',
-    'office.paper.share',
-    'office.ai.view',
-    'office.ai.connect',
   ]),
 ]);
 const PEOPLE: Record<string, Me> = { anand: ANAND, babu: BABU, farah: FARAH, iyer: IYER };
@@ -684,8 +674,12 @@ export async function giveReason(
   screen: typeof import('@testing-library/react').screen,
   fireEvent: typeof import('@testing-library/react').fireEvent,
 ) {
-  const where = await screen.findByRole('region', { name: 'Send it out' });
+  // Since 6 December the paper is read first; Send out turns to the paper as it goes out.
   const { within } = await import('@testing-library/react');
+  if (screen.queryByRole('region', { name: 'Send it out' }) === null) {
+    fireEvent.click(await screen.findByRole('button', { name: 'Send out' }));
+  }
+  const where = await screen.findByRole('region', { name: 'Send it out' });
   await within(where).findByRole('option', { name: 'To the bank' });
   fireEvent.change(within(where).getByLabelText('Reason'), { target: { value: 'To the bank' } });
   fireEvent.change(within(where).getByLabelText('A short note: to whom, or for what'), {

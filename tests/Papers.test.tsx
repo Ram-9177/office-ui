@@ -208,17 +208,16 @@ atEachSize(() => {
       expect(screen.getByText(/saved in Word, by nobody the app knows/)).toBeTruthy();
     });
 
-    it('the Chairman looks: no stamp to press, no version to save, no draft to delete', async () => {
+    it('the Chairman works on a paper like everyone (Sri, 6 Dec): stamp, save, change the tags', async () => {
       session.signIn('pass-of-iyer');
       render(<App dev={false} />);
 
       expect(await screen.findByRole('heading', { name: 'Hostel Block DPR' })).toBeTruthy();
       expect(screen.getByRole('button', { name: 'Save a copy to this computer' })).toBeTruthy();
       for (const name of ['Mark Final', 'Change the title or the tags']) {
-        expect(screen.queryByRole('button', { name }), name).toBeNull();
+        expect(screen.getByRole('button', { name }), name).toBeTruthy();
       }
-      expect(screen.queryByText('Save my work as the next version')).toBeNull();
-      expect(screen.queryByText('Delete this draft')).toBeNull();
+      expect(screen.getByText('Save my work as the next version')).toBeTruthy();
     });
 
     it('a paper that cannot be opened says so, without saying whether it exists', async () => {
@@ -278,7 +277,7 @@ describe('a Matter', () => {
         .getAttribute('href'),
     ).toBe(`/documents/${PAPER.id}`);
     expect(within(working).getByText('Draft')).toBeTruthy();
-    // Renaming, closing and merging are the records owner's: office staff are offered none of them.
-    expect(screen.queryByText('Rename this Matter')).toBeNull();
+    // Renaming, closing and merging: everyone but the admin (Sri, 6 Dec), office staff too.
+    expect(screen.getByText('Rename this Matter')).toBeTruthy();
   });
 });
