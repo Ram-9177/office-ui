@@ -42,8 +42,8 @@ export function ForgotScreen() {
   return (
     <Frame title="Forgot your password?">
       <p className="mt-3 text-lg text-muted">
-        Type your login name. If your login has an email address, a link to choose a new password
-        goes to it.
+        Type your login name or email. If your login has an email address, a link to choose a new
+        password goes to it.
       </p>
       {ask.data !== undefined ? (
         <p role="status" className="mt-6 rounded-xl border-2 border-blue bg-card px-4 py-3 text-lg">
@@ -58,7 +58,7 @@ export function ForgotScreen() {
           }}
         >
           <label className="flex flex-col gap-1 text-lg font-semibold">
-            Login name
+            Login name or email
             <input
               className={field}
               autoComplete="username"

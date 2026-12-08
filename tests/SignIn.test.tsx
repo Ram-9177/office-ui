@@ -51,9 +51,11 @@ atEachSize(() => {
       // The button never looks switched off: pressed too early, it says what is missing.
       expect((go as HTMLButtonElement).disabled).toBe(false);
       fireEvent.click(go);
-      expect(screen.getByRole('alert').textContent).toBe('Type your login name and your password.');
+      expect(screen.getByRole('alert').textContent).toBe(
+        'Type your login name or email, and your password.',
+      );
       expect(sent('/signin')).toHaveLength(0);
-      type('Login name', 'babu');
+      type('Login name or email', 'babu');
       type('Password', 'monsoon over the godavari');
       fireEvent.click(go);
 
@@ -96,14 +98,17 @@ atEachSize(() => {
       );
       at('/');
       render(<App dev={false} />);
-      type(await screen.findByText('Login name').then(() => 'Login name'), 'babu');
+      type(
+        await screen.findByText('Login name or email').then(() => 'Login name or email'),
+        'babu',
+      );
       type('Password', 'wrong');
       fireEvent.click(screen.getByRole('button', { name: 'Sign in' }));
 
       expect(
         await screen.findByText('That login name, password or code is not right.'),
       ).toBeTruthy();
-      expect(screen.getByLabelText<HTMLInputElement>('Login name').value).toBe('babu');
+      expect(screen.getByLabelText<HTMLInputElement>('Login name or email').value).toBe('babu');
       expect(session.get().pass).toBeNull();
     });
 
@@ -116,7 +121,10 @@ atEachSize(() => {
       });
       at('/');
       render(<App dev={false} />);
-      type(await screen.findByText('Login name').then(() => 'Login name'), 'babu');
+      type(
+        await screen.findByText('Login name or email').then(() => 'Login name or email'),
+        'babu',
+      );
       type('Password', 'monsoon over the godavari');
       fireEvent.click(screen.getByRole('button', { name: 'Sign in' }));
 
@@ -152,7 +160,10 @@ atEachSize(() => {
       });
       at('/');
       render(<App dev={false} />);
-      type(await screen.findByText('Login name').then(() => 'Login name'), 'babu');
+      type(
+        await screen.findByText('Login name or email').then(() => 'Login name or email'),
+        'babu',
+      );
       type('Password', 'abcd-efgh-jkmn');
       fireEvent.click(screen.getByRole('button', { name: 'Sign in' }));
 
@@ -417,7 +428,7 @@ atEachSize(() => {
       render(<App dev={false} />);
       fireEvent.click(await screen.findByRole('link', { name: 'Forgot your password?' }));
       expect(await screen.findByRole('heading', { name: 'Forgot your password?' })).toBeTruthy();
-      type('Login name', 'babu');
+      type('Login name or email', 'babu');
       fireEvent.click(screen.getByRole('button', { name: 'Send me a link' }));
       expect((await screen.findByRole('status')).textContent).toContain(
         'a link to choose a new password is on its way',

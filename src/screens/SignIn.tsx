@@ -62,7 +62,7 @@ export function SignInForm({ dev }: { dev: boolean }) {
   const blocked = step === 'change' && (newPassword.length < 10 || again !== newPassword);
   const missing =
     login.trim() === '' || password === ''
-      ? 'Type your login name and your password.'
+      ? 'Type your login name or email, and your password.'
       : step === 'code' && code.replace(/\s/g, '').length !== 6
         ? 'Type the six digits your authenticator app shows now.'
         : null;
@@ -96,7 +96,7 @@ export function SignInForm({ dev }: { dev: boolean }) {
             }}
           >
             <label className="flex flex-col gap-1 text-lg font-semibold">
-              Login name
+              Login name or email
               <input
                 className={field}
                 autoComplete="username"
@@ -206,7 +206,8 @@ export function SignInForm({ dev }: { dev: boolean }) {
             </Link>
           </p>
           <p className="text-base text-muted">
-            Changed your phone, or no email address on your login? Ask the admin to reset it.
+            Changed your phone, or no email address on your record? Ask the admin to reset your
+            login.
           </p>
           {dev && (
             <p className="mt-4 text-base">
