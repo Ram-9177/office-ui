@@ -208,20 +208,25 @@ function AddPerson({ onClose }: { onClose: () => void }) {
   const client = useQueryClient();
   const [name, setName] = useState('');
   const [email, setEmail] = useState('');
+  const [mobile, setMobile] = useState('');
   const [departmentId, setDepartmentId] = useState('');
   const [login, setLogin] = useState('');
   const [mail, setMail] = useState(true);
   const [roles, setRoles] = useState([blankRole()]);
   const departments = useQuery({ queryKey: ['departments'], queryFn: fetchDepartments });
+  const hasEmail = email.trim() !== '';
+  // With an email and no login name typed, the email is the login name (Sri, 8 Dec).
+  const getsLogin = login.trim() !== '' || hasEmail;
   const add = useMutation({
     mutationFn: () =>
       addPerson({
         name,
-        email: email.trim() === '' ? null : email,
+        email: hasEmail ? email : null,
+        mobile: mobile.trim() === '' ? null : mobile,
         departmentId: departmentId === '' ? null : departmentId,
-        login: login.trim() === '' ? null : login,
-        mail: mail && email.trim() !== '' && login.trim() !== '',
-        roles: login.trim() === '' ? [] : roles.map(asWanted),
+        login: login.trim() !== '' ? login : hasEmail && !mail ? email.trim().toLowerCase() : null,
+        mail: mail && hasEmail,
+        roles: getsLogin ? roles.map(asWanted) : [],
       }),
     onSuccess: () => void client.invalidateQueries({ queryKey: ['people-list'] }),
   });
@@ -271,12 +276,23 @@ function AddPerson({ onClose }: { onClose: () => void }) {
             <input className={field} value={name} onChange={(e) => setName(e.target.value)} />
           </label>
           <label className={label}>
-            Email (optional)
+            Email (they sign in with it)
             <input
               type="email"
               className={field}
               value={email}
+              autoCapitalize="none"
               onChange={(e) => setEmail(e.target.value)}
+            />
+          </label>
+          <label className={label}>
+            Mobile (optional)
+            <input
+              type="tel"
+              className={field}
+              value={mobile}
+              placeholder="like +91 98480 12345"
+              onChange={(e) => setMobile(e.target.value)}
             />
           </label>
           <label className={label}>
@@ -295,7 +311,9 @@ function AddPerson({ onClose }: { onClose: () => void }) {
             </select>
           </label>
           <label className={label}>
-            Login name (leave empty to give one later)
+            {hasEmail
+              ? 'Login name (optional: leave empty to sign in with the email)'
+              : 'Login name (leave empty to give one later)'}
             <input
               className={field}
               value={login}
@@ -304,7 +322,7 @@ function AddPerson({ onClose }: { onClose: () => void }) {
               onChange={(e) => setLogin(e.target.value)}
             />
           </label>
-          {login.trim() !== '' && email.trim() !== '' && (
+          {hasEmail && (
             <label className="flex min-h-12 items-center gap-3 text-lg">
               <input
                 type="checkbox"
@@ -315,7 +333,7 @@ function AddPerson({ onClose }: { onClose: () => void }) {
               Send the login name and first password to {email.trim()}
             </label>
           )}
-          {login.trim() !== '' && (
+          {getsLogin && (
             <>
               <h3 className="text-lg font-bold">Roles</h3>
               {roles.map((each, at) => (
@@ -378,7 +396,8 @@ export function PersonScreen({ me }: { me: Me }) {
       </Link>
       <h1 className="mt-3 text-4xl font-bold">{card.name}</h1>
       <p className="mt-1 text-lg text-muted">
-        {card.email ?? 'No email'} · {card.department?.name ?? 'No department'}
+        {card.email ?? 'No email'}
+        {card.mobile !== null && ` · ${card.mobile}`} · {card.department?.name ?? 'No department'}
         {card.leftAt !== null && ` · Left ${officeTime(card.leftAt)}`}
       </p>
       <div className="mt-6 grid grid-cols-1 gap-5 lg:grid-cols-2">

@@ -1090,6 +1090,7 @@ export interface PersonCard {
   id: string;
   name: string;
   email: string | null;
+  mobile: string | null;
   department: { id: string; name: string | null } | null;
   leftAt: string | null;
   login: LoginState | null;
@@ -1115,6 +1116,7 @@ export const fetchPerson = async (id: string) => (await api.get<PersonCard>(`/pe
 export const addPerson = async (body: {
   name: string;
   email: string | null;
+  mobile?: string | null;
   departmentId: string | null;
   login: string | null;
   mail?: boolean;
