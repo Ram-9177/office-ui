@@ -20,6 +20,7 @@ import {
   type Me,
   type PersonCard,
   type RoleWanted,
+  type GivenLogin,
 } from '../api';
 import { officeTime } from '../time';
 import { useCan } from '../ui/role';
@@ -209,6 +210,7 @@ function AddPerson({ onClose }: { onClose: () => void }) {
   const [email, setEmail] = useState('');
   const [departmentId, setDepartmentId] = useState('');
   const [login, setLogin] = useState('');
+  const [mail, setMail] = useState(true);
   const [roles, setRoles] = useState([blankRole()]);
   const departments = useQuery({ queryKey: ['departments'], queryFn: fetchDepartments });
   const add = useMutation({
@@ -218,6 +220,7 @@ function AddPerson({ onClose }: { onClose: () => void }) {
         email: email.trim() === '' ? null : email,
         departmentId: departmentId === '' ? null : departmentId,
         login: login.trim() === '' ? null : login,
+        mail: mail && email.trim() !== '' && login.trim() !== '',
         roles: login.trim() === '' ? [] : roles.map(asWanted),
       }),
     onSuccess: () => void client.invalidateQueries({ queryKey: ['people-list'] }),
@@ -232,14 +235,7 @@ function AddPerson({ onClose }: { onClose: () => void }) {
               <p className="text-lg">
                 Login name: <b>{add.data.login.login}</b>
               </p>
-              <p className="text-lg">
-                Password to start with:{' '}
-                <b className="font-mono">{add.data.login.temporaryPassword}</b>
-              </p>
-              <p className="text-base text-muted">
-                Shown only this once. Give it to them in person; they choose their own at the first
-                sign-in.
-              </p>
+              <LoginShown made={add.data.login} />
             </>
           ) : (
             <p className="text-lg">No login yet. Open the person to give one.</p>
@@ -308,6 +304,17 @@ function AddPerson({ onClose }: { onClose: () => void }) {
               onChange={(e) => setLogin(e.target.value)}
             />
           </label>
+          {login.trim() !== '' && email.trim() !== '' && (
+            <label className="flex min-h-12 items-center gap-3 text-lg">
+              <input
+                type="checkbox"
+                className="size-6 shrink-0"
+                checked={mail}
+                onChange={(event) => setMail(event.target.checked)}
+              />
+              Send the login name and first password to {email.trim()}
+            </label>
+          )}
           {login.trim() !== '' && (
             <>
               <h3 className="text-lg font-bold">Roles</h3>
@@ -462,18 +469,19 @@ function Details({ card }: { card: PersonCard }) {
 function LoginPart({ card }: { card: PersonCard }) {
   const again = useAgain(card.id);
   const [name, setName] = useState('');
-  const [shown, setShown] = useState<string | null>(null);
+  const [mail, setMail] = useState(true);
+  const [shown, setShown] = useState<GivenLogin | null>(null);
   const give = useMutation({
-    mutationFn: () => giveLogin(card.id, name),
+    mutationFn: () => giveLogin(card.id, name, mail),
     onSuccess: (made) => {
-      setShown(made.temporaryPassword);
+      setShown(made);
       again();
     },
   });
   const reset = useMutation({
-    mutationFn: (authenticator: boolean) => resetLogin(card.login?.id ?? '', authenticator),
+    mutationFn: (authenticator: boolean) => resetLogin(card.login?.id ?? '', authenticator, mail),
     onSuccess: (made) => {
-      setShown(made.temporaryPassword);
+      setShown(made);
       again();
     },
   });
@@ -484,11 +492,16 @@ function LoginPart({ card }: { card: PersonCard }) {
   const login = card.login;
   return (
     <Card title="Login">
-      {shown !== null && (
-        <p role="status" className="rounded-xl bg-green-tint px-4 py-3 text-lg">
-          Password to start with: <b className="font-mono">{shown}</b>. Shown only this once.
-        </p>
-      )}
+      {shown !== null && <LoginShown made={shown} />}
+      <label className="flex min-h-12 items-center gap-3 text-lg">
+        <input
+          type="checkbox"
+          className="size-6 shrink-0"
+          checked={mail}
+          onChange={(event) => setMail(event.target.checked)}
+        />
+        Send the login name and password to {card.email ?? 'their email'}
+      </label>
       {login === null ? (
         <form
           className="flex flex-col gap-3"
@@ -550,6 +563,28 @@ function LoginPart({ card }: { card: PersonCard }) {
         </>
       )}
     </Card>
+  );
+}
+
+/** A login given or reset: where it was mailed, or the password shown once, with why it did not go. */
+function LoginShown({ made }: { made: GivenLogin }) {
+  if (made.mailedTo != null) {
+    return (
+      <p role="status" className="rounded-xl bg-green-tint px-4 py-3 text-lg">
+        Sent to <b>{made.mailedTo}</b> by email. The password is not shown here.
+      </p>
+    );
+  }
+  return (
+    <div role="status" className="rounded-xl bg-green-tint px-4 py-3 text-lg">
+      {made.mailProblem !== undefined && (
+        <p className="mb-2 font-semibold text-red">{made.mailProblem}</p>
+      )}
+      <p>
+        Password to start with: <b className="font-mono">{made.temporaryPassword}</b>. Shown only
+        this once; give it in person. They choose their own at the first sign-in.
+      </p>
+    </div>
   );
 }
 

@@ -412,6 +412,11 @@ function FlowCard({ connection }: { connection: Connection }) {
         received&rdquo; and sends an email with the attachment it is given. Paste that step&rsquo;s
         address here.
       </p>
+      <p className="text-base text-muted">
+        Logins and &ldquo;Forgot your password?&rdquo; links go through the same flow with no
+        attachment: they arrive with <code>kind</code> set to <code>notice</code> and{' '}
+        <code>attachment</code> empty. Add a condition in the flow so it sends those without one.
+      </p>
       <KeyLine connection={connection} what="flow address" />
       <SecretInput
         label={connection.key.set ? 'Paste a new flow address' : 'Flow address'}

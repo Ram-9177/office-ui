@@ -197,9 +197,16 @@ export function SignInForm({ dev }: { dev: boolean }) {
               </button>
             )}
           </form>
-          <p className="mt-6 text-base text-muted">
-            Forgot your password, or changed your phone? Ask the admin of the office to reset your
-            login.
+          <p className="mt-6 text-base">
+            <Link
+              to="/forgot"
+              className="inline-flex min-h-11 items-center font-semibold text-blue underline"
+            >
+              Forgot your password?
+            </Link>
+          </p>
+          <p className="text-base text-muted">
+            Changed your phone, or no email address on your login? Ask the admin to reset it.
           </p>
           {dev && (
             <p className="mt-4 text-base">
@@ -215,7 +222,7 @@ export function SignInForm({ dev }: { dev: boolean }) {
 }
 
 /** The round ink stamp the office presses on a Final: the app's mark on the sign-in page. */
-function Stamp({ small = false }: { small?: boolean }) {
+export function Stamp({ small = false }: { small?: boolean }) {
   return (
     <span
       aria-hidden
@@ -235,7 +242,7 @@ function Stamp({ small = false }: { small?: boolean }) {
  * A page of the inward register, as the office keeps it: what the app is for, shown rather than said.
  * Made-up lines only; it is a picture and is hidden from screen readers.
  */
-function Register() {
+export function Register() {
   const lines: [string, string, string][] = [
     ['IN/2026-27/0041', '2 Dec', 'District Collector, Guntur'],
     ['IN/2026-27/0042', '3 Dec', 'State Bank of India, Tenali'],

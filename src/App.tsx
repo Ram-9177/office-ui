@@ -2,6 +2,7 @@ import { LetterheadsScreen } from './screens/Letterheads';
 import { SettingsScreen } from './screens/Settings';
 import { TodayScreen } from './screens/Today';
 import { ConnectionsScreen } from './screens/Connections';
+import { ForgotScreen, ResetScreen } from './screens/Reset';
 import { SetupScreen } from './screens/Setup';
 import { QueryClient, QueryClientProvider, useQuery } from '@tanstack/react-query';
 import { isAxiosError } from 'axios';
@@ -216,6 +217,8 @@ export function App({
           <Route path="/sso-callback" element={<SsoCallback />} />
           <Route path="/signin" element={<SignInForm dev={dev} />} />
           <Route path="/setup" element={<SetupScreen />} />
+          <Route path="/forgot" element={<ForgotScreen />} />
+          <Route path="/reset" element={<ResetScreen />} />
           <Route path="*" element={<Signed dev={dev} menu={menu} />} />
         </Routes>
       </BrowserRouter>
