@@ -62,7 +62,7 @@ export function SignInForm({ dev }: { dev: boolean }) {
   const blocked = step === 'change' && (newPassword.length < 10 || again !== newPassword);
   const missing =
     login.trim() === '' || password === ''
-      ? 'Type your login name and your password.'
+      ? 'Type your login name or email, and your password.'
       : step === 'code' && code.replace(/\s/g, '').length !== 6
         ? 'Type the six digits your authenticator app shows now.'
         : null;
@@ -96,7 +96,7 @@ export function SignInForm({ dev }: { dev: boolean }) {
             }}
           >
             <label className="flex flex-col gap-1 text-lg font-semibold">
-              Login name
+              Login name or email
               <input
                 className={field}
                 autoComplete="username"
@@ -197,8 +197,16 @@ export function SignInForm({ dev }: { dev: boolean }) {
               </button>
             )}
           </form>
-          <p className="mt-6 text-base text-muted">
-            Forgot your password, or changed your phone? Ask the admin of the office to reset your
+          <p className="mt-6 text-base">
+            <Link
+              to="/forgot"
+              className="inline-flex min-h-11 items-center font-semibold text-blue underline"
+            >
+              Forgot your password?
+            </Link>
+          </p>
+          <p className="text-base text-muted">
+            Changed your phone, or no email address on your record? Ask the admin to reset your
             login.
           </p>
           {dev && (
@@ -215,7 +223,7 @@ export function SignInForm({ dev }: { dev: boolean }) {
 }
 
 /** The round ink stamp the office presses on a Final: the app's mark on the sign-in page. */
-function Stamp({ small = false }: { small?: boolean }) {
+export function Stamp({ small = false }: { small?: boolean }) {
   return (
     <span
       aria-hidden
@@ -235,7 +243,7 @@ function Stamp({ small = false }: { small?: boolean }) {
  * A page of the inward register, as the office keeps it: what the app is for, shown rather than said.
  * Made-up lines only; it is a picture and is hidden from screen readers.
  */
-function Register() {
+export function Register() {
   const lines: [string, string, string][] = [
     ['IN/2026-27/0041', '2 Dec', 'District Collector, Guntur'],
     ['IN/2026-27/0042', '3 Dec', 'State Bank of India, Tenali'],

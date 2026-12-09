@@ -125,6 +125,36 @@ atEachSize(() => {
       expect(body.roles[1]?.endsAt).toBe('2027-03-31T23:59:59+05:30');
     });
 
+    it('adds a person with a name, an email and a mobile: the email is the login, mailed', async () => {
+      at('/admin/people');
+      render(<App dev={false} />);
+      fireEvent.click(await screen.findByRole('button', { name: 'Add a person' }));
+      const form = screen.getByRole('region', { name: 'Add a person' });
+      fireEvent.change(within(form).getByLabelText('Name'), { target: { value: 'Padma' } });
+      fireEvent.change(within(form).getByLabelText(/Email/), {
+        target: { value: 'padma@office.example' },
+      });
+      fireEvent.change(within(form).getByLabelText(/Mobile/), {
+        target: { value: '+91 98480 12345' },
+      });
+      expect(within(form).getByLabelText(/leave empty to sign in with the email/)).toBeTruthy();
+      expect(
+        within(form).getByLabelText<HTMLInputElement>(/Send the login name and first password/)
+          .checked,
+      ).toBe(true);
+      fireEvent.click(within(form).getByRole('button', { name: 'Add the person' }));
+      await screen.findByText(/is added/);
+      const body = sent('POST', '/people')[0]?.body as Record<string, unknown>;
+      expect(body).toMatchObject({
+        name: 'Padma',
+        email: 'padma@office.example',
+        mobile: '+91 98480 12345',
+        login: null,
+        mail: true,
+      });
+      expect((body.roles as unknown[]).length).toBe(1);
+    });
+
     it('a person’s page: details, login, roles; marking as left asks first', async () => {
       at('/admin/people/p-1');
       render(<App dev={false} />);
