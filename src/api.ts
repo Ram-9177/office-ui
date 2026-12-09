@@ -460,14 +460,21 @@ export const confirmAuthenticator = async (code: string) =>
   (await api.post<{ authenticator: 'on' }>('/me/authenticator/confirm', { code })).data;
 export const fetchLogins = async () =>
   (await api.get<Page<LoginState>>('/logins', { params: ALL })).data;
-export const giveLogin = async (userId: string, login: string) =>
-  (await api.post<LoginState & { temporaryPassword: string }>('/logins', { userId, login })).data;
-export const resetLogin = async (id: string, authenticator: boolean) =>
-  (
-    await api.post<LoginState & { temporaryPassword: string }>(`/logins/${id}/reset`, {
-      authenticator,
-    })
-  ).data;
+/** A login given or reset: mailed (no password shown), or the password to hand over, with why it did not go. */
+export type GivenLogin = LoginState & {
+  mailedTo?: string | null;
+  mailProblem?: string;
+  temporaryPassword?: string;
+};
+export const giveLogin = async (userId: string, login: string, mail: boolean) =>
+  (await api.post<GivenLogin>('/logins', { userId, login, mail })).data;
+export const resetLogin = async (id: string, authenticator: boolean, mail: boolean) =>
+  (await api.post<GivenLogin>(`/logins/${id}/reset`, { authenticator, mail })).data;
+// 8 Dec: "Forgot your password?" and the mailed link to choose a new one.
+export const askForReset = async (login: string) =>
+  (await api.post<{ said: string }>('/signin/forgot', { login })).data;
+export const resetWithLink = async (token: string, newPassword: string) =>
+  (await api.post<{ said: string }>('/signin/reset', { token, newPassword })).data;
 export const switchLogin = async (id: string, on: boolean) =>
   (await api.post<LoginState>(`/logins/${id}/switch`, { on })).data;
 
@@ -1083,6 +1090,7 @@ export interface PersonCard {
   id: string;
   name: string;
   email: string | null;
+  mobile: string | null;
   department: { id: string; name: string | null } | null;
   leftAt: string | null;
   login: LoginState | null;
@@ -1108,15 +1116,17 @@ export const fetchPerson = async (id: string) => (await api.get<PersonCard>(`/pe
 export const addPerson = async (body: {
   name: string;
   email: string | null;
+  mobile?: string | null;
   departmentId: string | null;
   login: string | null;
+  mail?: boolean;
   roles: RoleWanted[];
 }) =>
   (
     await api.post<{
       id: string;
       name: string;
-      login: (LoginState & { temporaryPassword: string }) | null;
+      login: GivenLogin | null;
     }>('/people', body)
   ).data;
 export const changePerson = async (

@@ -51,9 +51,11 @@ atEachSize(() => {
       // The button never looks switched off: pressed too early, it says what is missing.
       expect((go as HTMLButtonElement).disabled).toBe(false);
       fireEvent.click(go);
-      expect(screen.getByRole('alert').textContent).toBe('Type your login name and your password.');
+      expect(screen.getByRole('alert').textContent).toBe(
+        'Type your login name or email, and your password.',
+      );
       expect(sent('/signin')).toHaveLength(0);
-      type('Login name', 'babu');
+      type('Login name or email', 'babu');
       type('Password', 'monsoon over the godavari');
       fireEvent.click(go);
 
@@ -96,14 +98,17 @@ atEachSize(() => {
       );
       at('/');
       render(<App dev={false} />);
-      type(await screen.findByText('Login name').then(() => 'Login name'), 'babu');
+      type(
+        await screen.findByText('Login name or email').then(() => 'Login name or email'),
+        'babu',
+      );
       type('Password', 'wrong');
       fireEvent.click(screen.getByRole('button', { name: 'Sign in' }));
 
       expect(
         await screen.findByText('That login name, password or code is not right.'),
       ).toBeTruthy();
-      expect(screen.getByLabelText<HTMLInputElement>('Login name').value).toBe('babu');
+      expect(screen.getByLabelText<HTMLInputElement>('Login name or email').value).toBe('babu');
       expect(session.get().pass).toBeNull();
     });
 
@@ -116,7 +121,10 @@ atEachSize(() => {
       });
       at('/');
       render(<App dev={false} />);
-      type(await screen.findByText('Login name').then(() => 'Login name'), 'babu');
+      type(
+        await screen.findByText('Login name or email').then(() => 'Login name or email'),
+        'babu',
+      );
       type('Password', 'monsoon over the godavari');
       fireEvent.click(screen.getByRole('button', { name: 'Sign in' }));
 
@@ -152,7 +160,10 @@ atEachSize(() => {
       });
       at('/');
       render(<App dev={false} />);
-      type(await screen.findByText('Login name').then(() => 'Login name'), 'babu');
+      type(
+        await screen.findByText('Login name or email').then(() => 'Login name or email'),
+        'babu',
+      );
       type('Password', 'abcd-efgh-jkmn');
       fireEvent.click(screen.getByRole('button', { name: 'Sign in' }));
 
@@ -326,7 +337,7 @@ atEachSize(() => {
       type('Login name (small letters, like babu)', 'suresh');
       fireEvent.click(screen.getByRole('button', { name: 'Give the login' }));
       expect(await screen.findByText('abcd-efgh-jkmn')).toBeTruthy();
-      expect(sent('/logins')[0]?.body).toEqual({ userId: 'p-5', login: 'suresh' });
+      expect(sent('/logins')[0]?.body).toEqual({ userId: 'p-5', login: 'suresh', mail: true });
 
       fireEvent.click(within(babu as HTMLElement).getByText('Reset the password'));
       fireEvent.click(
@@ -334,11 +345,119 @@ atEachSize(() => {
       );
       fireEvent.click(
         within(babu as HTMLElement).getByRole('button', {
-          name: 'Reset babu and show a new password',
+          name: 'Reset babu and send a new password',
         }),
       );
       expect(await screen.findByText('wxyz-2345-pqrs')).toBeTruthy();
-      expect(sent('/logins/login-1/reset')[0]?.body).toEqual({ authenticator: true });
+      expect(sent('/logins/login-1/reset')[0]?.body).toEqual({ authenticator: true, mail: true });
+    });
+
+    it('a login sent by mail says where it went and shows no password; one that did not go says why', async () => {
+      office((call) => {
+        if (call.url === '/logins' && call.method === 'GET')
+          return { status: 200, data: { page: 1, pageSize: 50, total: 0, rows: [] } };
+        if (call.url === '/people')
+          return {
+            status: 200,
+            data: { page: 1, pageSize: 100, total: 1, rows: [{ id: 'p-5', name: 'Suresh' }] },
+          };
+        if (call.url === '/logins' && call.method === 'POST') {
+          const asked = call.body as { login: string };
+          return asked.login === 'suresh'
+            ? {
+                status: 201,
+                data: {
+                  ...LOGIN,
+                  login: 'suresh',
+                  person: { id: 'p-5', name: 'Suresh' },
+                  mailedTo: 'suresh@office.example',
+                },
+              }
+            : {
+                status: 201,
+                data: {
+                  ...LOGIN,
+                  login: 'suresh2',
+                  person: { id: 'p-5', name: 'Suresh' },
+                  mailedTo: null,
+                  mailProblem:
+                    'Suresh has no email address. Add one in People and roles, or hand the password over in person.',
+                  temporaryPassword: 'abcd-efgh-jkmn',
+                },
+              };
+        }
+        return undefined;
+      });
+      session.signIn('pass-of-farah');
+      at('/admin/logins');
+      render(<App dev={false} />);
+      await screen.findByRole('option', { name: 'Suresh' });
+      const box = screen.getByLabelText<HTMLInputElement>(
+        'Send the login name and first password to their email',
+      );
+      expect(box.checked).toBe(true);
+      type('Person', 'p-5');
+      type('Login name (small letters, like babu)', 'suresh');
+      fireEvent.click(screen.getByRole('button', { name: 'Give the login' }));
+      expect(
+        await screen.findByText(
+          'Sent to suresh@office.example by email. The password is not shown here.',
+        ),
+      ).toBeTruthy();
+      expect(screen.queryByText(/abcd-efgh/)).toBeNull();
+
+      type('Person', 'p-5');
+      type('Login name (small letters, like babu)', 'suresh2');
+      fireEvent.click(screen.getByRole('button', { name: 'Give the login' }));
+      expect(await screen.findByText('abcd-efgh-jkmn')).toBeTruthy();
+      expect(screen.getByText(/Suresh has no email address/)).toBeTruthy();
+    });
+
+    it('"Forgot your password?" sends the login name and says what the server said', async () => {
+      office((call) =>
+        call.url === '/signin/forgot'
+          ? {
+              status: 202,
+              data: {
+                said: 'If that login has an email address, a link to choose a new password is on its way. It works once, for 30 minutes.',
+              },
+            }
+          : undefined,
+      );
+      at('/signin');
+      render(<App dev={false} />);
+      fireEvent.click(await screen.findByRole('link', { name: 'Forgot your password?' }));
+      expect(await screen.findByRole('heading', { name: 'Forgot your password?' })).toBeTruthy();
+      type('Login name or email', 'babu');
+      fireEvent.click(screen.getByRole('button', { name: 'Send me a link' }));
+      expect((await screen.findByRole('status')).textContent).toContain(
+        'a link to choose a new password is on its way',
+      );
+      expect(sent('/signin/forgot')[0]?.body).toEqual({ login: 'babu' });
+    });
+
+    it('the mailed link opens a page to choose a new password, with the code taken from the address', async () => {
+      office((call) =>
+        call.url === '/signin/reset'
+          ? { status: 200, data: { said: 'Your password is changed. Sign in with it now.' } }
+          : undefined,
+      );
+      window.history.replaceState(null, '', '/reset#token=made-up-link-code');
+      render(<App dev={false} />);
+      expect(await screen.findByRole('heading', { name: 'Choose a new password' })).toBeTruthy();
+      // The code leaves the address bar at once.
+      expect(window.location.hash).toBe('');
+      type('New password (at least 10 letters)', 'rains in vijayawada');
+      type('The same again', 'rains in vijayawada');
+      fireEvent.click(screen.getByRole('button', { name: 'Save my new password' }));
+      expect((await screen.findByRole('status')).textContent).toContain(
+        'Your password is changed.',
+      );
+      expect(sent('/signin/reset')[0]?.body).toEqual({
+        token: 'made-up-link-code',
+        newPassword: 'rains in vijayawada',
+      });
+      expect(screen.getByRole('link', { name: 'Sign in' })).toBeTruthy();
     });
 
     it('office staff have no Logins line', async () => {

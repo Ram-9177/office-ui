@@ -11,6 +11,7 @@ import {
   resetLogin,
   startAuthenticator,
   switchLogin,
+  type GivenLogin,
   type LoginState,
   type Me,
 } from '../api';
@@ -25,16 +26,59 @@ const AUTHENTICATOR: Record<LoginState['authenticator'], string> = {
   off: 'Authenticator app: not set up',
 };
 
-/** A password shown once, to hand over in person. */
-function GivenOnce({ name, password }: { name: string; password: string }) {
+/** What became of a login given or reset: mailed, or a password shown once to hand over in person. */
+interface Given {
+  name: string;
+  password?: string;
+  mailedTo?: string | null;
+  problem?: string;
+}
+const given = (name: string, made: GivenLogin): Given => ({
+  name,
+  ...(made.temporaryPassword === undefined ? {} : { password: made.temporaryPassword }),
+  ...(made.mailedTo === undefined ? {} : { mailedTo: made.mailedTo }),
+  ...(made.mailProblem === undefined ? {} : { problem: made.mailProblem }),
+});
+
+function GivenOnce({ given: shown }: { given: Given }) {
+  if (shown.mailedTo != null) {
+    return (
+      <div role="status" className="rounded-xl border-2 border-blue bg-card px-4 py-3">
+        <p className="text-lg font-semibold">
+          Sent to {shown.mailedTo} by email. The password is not shown here.
+        </p>
+        <p className="mt-1 text-base text-muted">
+          {shown.name} chooses their own password at the first sign-in.
+        </p>
+      </div>
+    );
+  }
   return (
     <div role="status" className="rounded-xl border-2 border-accent bg-card px-4 py-3">
+      {shown.problem !== undefined && (
+        <p className="mb-2 text-lg font-semibold text-red">{shown.problem}</p>
+      )}
       <p className="text-lg font-semibold">
-        Give {name} this password, in person. It is shown only now, and must be changed at the first
-        sign-in.
+        Give {shown.name} this password, in person. It is shown only now, and must be changed at the
+        first sign-in.
       </p>
-      <p className="mt-2 font-mono text-2xl font-bold tracking-wider break-all">{password}</p>
+      <p className="mt-2 font-mono text-2xl font-bold tracking-wider break-all">{shown.password}</p>
     </div>
+  );
+}
+
+/** Logins go by mail unless the admin says otherwise (Sri, 8 Dec 2026). */
+function MailBox({ on, onChange }: { on: boolean; onChange: (on: boolean) => void }) {
+  return (
+    <label className="flex min-h-12 items-center gap-3 text-lg">
+      <input
+        type="checkbox"
+        className="size-6 shrink-0"
+        checked={on}
+        onChange={(event) => onChange(event.target.checked)}
+      />
+      Send the login name and first password to their email
+    </label>
   );
 }
 
@@ -43,7 +87,7 @@ export function Logins({ me }: { me: Me }) {
   const client = useQueryClient();
   const found = useQuery({ queryKey: ['logins'], queryFn: fetchLogins });
   const again = () => void client.invalidateQueries({ queryKey: ['logins'] });
-  const [given, setGiven] = useState<{ name: string; password: string } | null>(null);
+  const [shown, setShown] = useState<Given | null>(null);
 
   return (
     <>
@@ -54,15 +98,15 @@ export function Logins({ me }: { me: Me }) {
       </p>
       <div className="mt-6 grid gap-5 xl:grid-cols-2">
         <GiveLogin
-          onGiven={(name, password) => {
-            setGiven({ name, password });
+          onGiven={(next) => {
+            setShown(next);
             again();
           }}
         />
       </div>
-      {given !== null && (
+      {shown !== null && (
         <div className="mt-5">
-          <GivenOnce name={given.name} password={given.password} />
+          <GivenOnce given={shown} />
         </div>
       )}
       {found.isPending && <Loading what="the logins" />}
@@ -82,8 +126,8 @@ export function Logins({ me }: { me: Me }) {
             key={row.id}
             row={row}
             mine={row.person.id === me.person.id}
-            onGiven={(password) => {
-              setGiven({ name: row.person.name ?? row.login, password });
+            onGiven={(made) => {
+              setShown(given(row.person.name ?? row.login, made));
               again();
             }}
             onDone={again}
@@ -94,15 +138,16 @@ export function Logins({ me }: { me: Me }) {
   );
 }
 
-function GiveLogin({ onGiven }: { onGiven: (name: string, password: string) => void }) {
+function GiveLogin({ onGiven }: { onGiven: (shown: Given) => void }) {
   const [q, setQ] = useState('');
+  const [mail, setMail] = useState(true);
   const [userId, setUserId] = useState('');
   const [login, setLogin] = useState('');
   const people = useQuery({ queryKey: ['people', q], queryFn: () => fetchPeople(q) });
   const give = useMutation({
-    mutationFn: () => giveLogin(userId, login),
+    mutationFn: () => giveLogin(userId, login, mail),
     onSuccess: (made) => {
-      onGiven(made.person.name ?? made.login, made.temporaryPassword);
+      onGiven(given(made.person.name ?? made.login, made));
       setUserId('');
       setLogin('');
     },
@@ -138,6 +183,7 @@ function GiveLogin({ onGiven }: { onGiven: (name: string, password: string) => v
           onChange={(event) => setLogin(event.target.value)}
         />
       </label>
+      <MailBox on={mail} onChange={setMail} />
       <Said error={give.error} />
       <button
         type="button"
@@ -154,14 +200,15 @@ function GiveLogin({ onGiven }: { onGiven: (name: string, password: string) => v
 function LoginLine(props: {
   row: LoginState;
   mine: boolean;
-  onGiven: (password: string) => void;
+  onGiven: (made: GivenLogin) => void;
   onDone: () => void;
 }) {
   const { row } = props;
   const [alsoAuthenticator, setAlsoAuthenticator] = useState(false);
+  const [mail, setMail] = useState(true);
   const reset = useMutation({
-    mutationFn: () => resetLogin(row.id, alsoAuthenticator),
-    onSuccess: (done) => props.onGiven(done.temporaryPassword),
+    mutationFn: () => resetLogin(row.id, alsoAuthenticator, mail),
+    onSuccess: (done) => props.onGiven(done),
   });
   const flip = useMutation({
     mutationFn: () => switchLogin(row.id, row.off),
@@ -210,6 +257,7 @@ function LoginLine(props: {
                 />
                 Reset the authenticator app too (a lost or new phone)
               </label>
+              <MailBox on={mail} onChange={setMail} />
               <Said error={reset.error} />
               <button
                 type="button"
@@ -217,7 +265,9 @@ function LoginLine(props: {
                 disabled={reset.isPending}
                 onClick={() => reset.mutate()}
               >
-                Reset {row.login} and show a new password
+                {mail
+                  ? `Reset ${row.login} and send a new password`
+                  : `Reset ${row.login} and show a new password`}
               </button>
             </div>
           </details>
