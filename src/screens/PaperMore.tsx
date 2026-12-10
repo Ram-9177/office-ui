@@ -58,7 +58,7 @@ const box = 'min-h-11 rounded-md border-2 border-pen bg-white px-2 text-base';
 const button =
   'flex min-h-11 items-center gap-2 rounded-md border-2 border-pen bg-sheet px-3 font-bold disabled:opacity-50';
 const go =
-  'flex min-h-11 items-center gap-2 rounded-md bg-stamp px-4 font-bold text-sheet disabled:opacity-60';
+  'flex min-h-11 items-center gap-2 rounded-md bg-stamp px-4 font-bold text-sheet disabled:cursor-not-allowed disabled:ring-1 disabled:ring-line disabled:ring-inset disabled:bg-paper disabled:text-muted disabled:shadow-none';
 
 export const NO_REASON: Reason = { pick: '', note: '' };
 

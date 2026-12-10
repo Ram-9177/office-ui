@@ -277,6 +277,8 @@ export function Shell(props: {
 function TopSearch() {
   const navigate = useNavigate();
   const [typed, setTyped] = useState('');
+  // Today and Search have their own box: a second one there is one too many (walk, 10 Dec).
+  const own = ['/', '/search'].includes(useLocation().pathname);
   return (
     <>
       <Link
@@ -289,7 +291,7 @@ function TopSearch() {
       <form
         role="search"
         aria-label="Ask the AI"
-        className="hidden w-full max-w-xl items-center gap-2 overflow-hidden rounded-xl border border-edge bg-paper pl-3 focus-within:border-blue focus-within:bg-card md:flex"
+        className={`hidden w-full max-w-xl items-center gap-2 overflow-hidden rounded-xl border border-edge bg-paper pl-3 focus-within:border-blue focus-within:bg-card md:flex ${own ? 'md:invisible' : ''}`}
         onSubmit={(event) => {
           event.preventDefault();
           if (typed.trim().length >= 2) {
@@ -311,7 +313,7 @@ function TopSearch() {
         <button
           type="submit"
           disabled={typed.trim().length < 2}
-          className="flex min-h-11 shrink-0 items-center gap-1.5 bg-blue px-4 text-sm font-semibold text-white hover:bg-[#0f47b0] disabled:opacity-60"
+          className="flex min-h-11 shrink-0 items-center gap-1.5 bg-blue px-4 text-sm font-semibold text-white hover:bg-[#0f47b0] disabled:cursor-not-allowed disabled:bg-hover disabled:text-muted"
         >
           Find
         </button>

@@ -371,6 +371,16 @@ atEachSize(() => {
       );
     });
 
+    it('Today and Search keep their own box: the top-bar one steps aside there (walk, 10 Dec)', async () => {
+      for (const page of ['/', '/search']) {
+        at(page);
+        const { unmount } = render(<App dev={false} />);
+        const box = await screen.findByRole('search', { name: 'Ask the AI' });
+        expect(box.className).toContain('md:invisible');
+        unmount();
+      }
+    });
+
     it('the box in the top bar asks the AI: typed and Enter, the AI search runs it (Sri, 6 Dec)', async () => {
       const answer = {
         question: 'lease with the bank',
@@ -381,9 +391,10 @@ atEachSize(() => {
         mails: [],
       };
       office((call) => (call.url === '/ai/find' ? { status: 200, data: answer } : undefined));
-      at('/');
+      at('/mail');
       render(<App dev={false} />);
       const box = await screen.findByRole('textbox', { name: 'Ask the AI for a paper or a mail' });
+      expect(box.closest('form')?.className).not.toContain('md:invisible');
       fireEvent.change(box, { target: { value: 'lease with the bank' } });
       fireEvent.submit(box.closest('form') as HTMLFormElement);
       expect(await screen.findByText('The hostel lease went to the bank [P1].')).toBeTruthy();
