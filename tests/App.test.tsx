@@ -185,7 +185,7 @@ atEachSize(() => {
       expect(screen.getByText('Named people only')).toBeTruthy();
       expect(
         screen.getByText(
-          'You keep its name on the list. Its papers open only for the people named.',
+          'You keep its name on the list. What is filed under it is not open to you.',
         ),
       ).toBeTruthy();
     });

@@ -99,6 +99,13 @@ export function ReasonPicker({
           onChange={(e) => onChange({ ...value, note: e.target.value })}
         />
       </label>
+      {!reasonIsGiven(value) && (
+        <p className="basis-full text-base text-muted">
+          {value.pick === ''
+            ? 'Pick a reason and write a short note, then the buttons below can be used.'
+            : 'Now write a short note (to whom, or for what), then the buttons below can be used.'}
+        </p>
+      )}
       <Said error={reasons.error} />
     </fieldset>
   );

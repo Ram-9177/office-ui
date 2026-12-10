@@ -380,9 +380,12 @@ atEachSize(() => {
       const reason = within(line).getByLabelText('Reason');
       await within(reason).findByRole('option', { name: 'For signature' });
       fireEvent.change(reason, { target: { value: 'For signature' } });
+      // Walk, 10 Dec: a greyed-out button says why it waits.
+      expect(within(line).getByText(/write a short note/)).toBeTruthy();
       fireEvent.change(within(line).getByLabelText('A short note: to whom, or for what'), {
         target: { value: 'Chairman sir to sign' },
       });
+      expect(within(line).queryByText(/write a short note/)).toBeNull();
       fireEvent.click(printIt);
       await waitFor(() =>
         expect(calls.find((c) => c.url === '/revisions/rev-2/print')?.body).toEqual({
