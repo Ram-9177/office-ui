@@ -35,6 +35,12 @@ api.interceptors.response.use(undefined, (error: unknown) => {
   if (isAxiosError(error)) {
     const code = (error.response?.data as Partial<ApiNo> | undefined)?.code;
     if (error.response?.status === 401) session.signOut();
+    // Security, 10 Dec: an admin login with no authenticator is sent to set one up, in the same tab,
+    // without a reload (a reload would end the pass, which lives only in memory).
+    if (code === 'AUTHENTICATOR_NEEDED' && window.location.pathname !== '/me/signin') {
+      window.history.pushState(null, '', '/me/signin?needs=authenticator');
+      window.dispatchEvent(new PopStateEvent('popstate'));
+    }
     if (code === 'ROLE_ENDED' || code === 'ROLE_NOT_YOURS' || code === 'WRONG_ROLE') {
       onRolesChanged();
     }

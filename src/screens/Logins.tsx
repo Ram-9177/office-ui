@@ -1,5 +1,6 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useState } from 'react';
+import { useLocation } from 'react-router';
 import {
   changeMyPassword,
   confirmAuthenticator,
@@ -291,6 +292,8 @@ export function MySignIn() {
   const client = useQueryClient();
   const mine = useQuery({ queryKey: ['my-login'], queryFn: fetchMyLogin });
   const again = () => void client.invalidateQueries({ queryKey: ['my-login'] });
+  const needsAuthenticator =
+    new URLSearchParams(useLocation().search).get('needs') === 'authenticator';
 
   if (mine.isPending) return <Loading page what="your sign-in" />;
   if (mine.isError) {
@@ -304,6 +307,15 @@ export function MySignIn() {
   return (
     <>
       <h1 className="text-4xl font-bold">Your sign-in</h1>
+      {login.login !== null && login.authenticator !== 'on' && needsAuthenticator && (
+        <p
+          role="alert"
+          className="mt-3 rounded-xl border-l-4 border-amber bg-amber-tint p-4 text-lg"
+        >
+          Your login can let people into the office, which holds confidential papers. Set up an
+          authenticator app below before you go on.
+        </p>
+      )}
       {login.login === null ? (
         <p className="mt-3 text-lg">
           You have no login of your own yet. Ask the admin of the office to give you one.

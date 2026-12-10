@@ -21,7 +21,7 @@ import {
   type Me,
 } from '../api';
 import { officeDay, officeTime } from '../time';
-import { useCan, useLists } from '../ui/role';
+import { useCan, useLists, useRole } from '../ui/role';
 import { Empty, Failed, Loading, NoSignal } from '../ui/states';
 import { Card, field, plain, Said, strong } from '../ui/words';
 
@@ -52,7 +52,8 @@ export function MailScreen({ me }: { me: Me }) {
   const notices = useQuery({
     queryKey: ['mail-notices'],
     queryFn: fetchMailNotices,
-    enabled: can('office.register.view'),
+    // The notices cover the whole office: a role for one Business does not ask for them.
+    enabled: can('office.register.view') && useRole(me)?.businessId == null,
   });
 
   const refresh = () => {
