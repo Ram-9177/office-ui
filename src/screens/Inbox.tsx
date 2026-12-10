@@ -26,7 +26,7 @@ import {
 } from '../api';
 import { officeTime } from '../time';
 import { OnlyYou } from '../ui/marks';
-import { holds, useCan, useLists } from '../ui/role';
+import { holds, useCan, useLists, useRole } from '../ui/role';
 import { Empty, Failed, Loading, NoSignal } from '../ui/states';
 import { Card, field, plain, Said, sizeWords, strong } from '../ui/words';
 
@@ -62,10 +62,12 @@ export function InboxScreen({ me }: { me: Me }) {
   // What was filed in this sitting stays in view, with the way to its paper, after it leaves the list.
   const [filed, setFiled] = useState<Paper[]>([]);
   const waiting = useQuery({ queryKey: ['inbox'], queryFn: () => fetchInbox('waiting') });
+  // The look into the Microsoft account covers the whole office: a role for one Business is not offered it.
+  const wholeOffice = useRole(me)?.businessId == null;
   const syncStatus = useQuery({
     queryKey: ['sync-status'],
     queryFn: fetchSyncStatus,
-    enabled: can('office.inbox.view'),
+    enabled: can('office.inbox.view') && wholeOffice,
   });
   const again = () => {
     void client.invalidateQueries({ queryKey: ['inbox'] });
@@ -148,45 +150,47 @@ export function InboxScreen({ me }: { me: Me }) {
               ))}
             </ul>
           </Card>
-          <Card title="Saved from Word or Excel?">
-            <p className="text-base text-muted">
-              A file saved straight into the office's Microsoft account shows here within a minute.
-              The app looks by itself; press below to look now.
-            </p>
-            <div className="flex flex-wrap gap-3">
-              <button
-                type="button"
-                className={`${plain} flex items-center justify-center gap-3`}
-                disabled={look.isPending || sync.isPending}
-                onClick={() => look.mutate()}
-              >
-                <RefreshCw className="size-6" aria-hidden="true" />
-                Look in the Microsoft account
-              </button>
-              <button
-                type="button"
-                className={`${plain} flex items-center justify-center gap-2`}
-                disabled={sync.isPending || look.isPending}
-                onClick={() => sync.mutate()}
-              >
-                Bring in Word saves now
-              </button>
-            </div>
-            {syncStatus.data !== undefined && syncStatus.data.rooms.length > 0 && (
-              <p className="text-sm font-semibold text-muted">
-                Synced:{' '}
-                {syncStatus.data.rooms
-                  .map((r) => `${r.room} (${officeTime(r.checkedAt)})`)
-                  .join(' · ')}
+          {wholeOffice && (
+            <Card title="Saved from Word or Excel?">
+              <p className="text-base text-muted">
+                A file saved straight into the office's Microsoft account shows here within a
+                minute. The app looks by itself; press below to look now.
               </p>
-            )}
-            {(sync.data ?? look.data) !== undefined && (
-              <p role="status" className="text-lg font-semibold">
-                {lookedWords((sync.data ?? look.data)!)}
-              </p>
-            )}
-            <Said error={look.error ?? sync.error} />
-          </Card>
+              <div className="flex flex-wrap gap-3">
+                <button
+                  type="button"
+                  className={`${plain} flex items-center justify-center gap-3`}
+                  disabled={look.isPending || sync.isPending}
+                  onClick={() => look.mutate()}
+                >
+                  <RefreshCw className="size-6" aria-hidden="true" />
+                  Look in the Microsoft account
+                </button>
+                <button
+                  type="button"
+                  className={`${plain} flex items-center justify-center gap-2`}
+                  disabled={sync.isPending || look.isPending}
+                  onClick={() => sync.mutate()}
+                >
+                  Bring in Word saves now
+                </button>
+              </div>
+              {syncStatus.data !== undefined && syncStatus.data.rooms.length > 0 && (
+                <p className="text-sm font-semibold text-muted">
+                  Synced:{' '}
+                  {syncStatus.data.rooms
+                    .map((r) => `${r.room} (${officeTime(r.checkedAt)})`)
+                    .join(' · ')}
+                </p>
+              )}
+              {(sync.data ?? look.data) !== undefined && (
+                <p role="status" className="text-lg font-semibold">
+                  {lookedWords((sync.data ?? look.data)!)}
+                </p>
+              )}
+              <Said error={look.error ?? sync.error} />
+            </Card>
+          )}
         </div>
       )}
 

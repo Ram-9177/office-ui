@@ -86,7 +86,7 @@ export function BusinessesScreen() {
                 <div className="rounded-2xl border-2 border-dashed border-line bg-card p-5">
                   {inside}
                   <p className="mt-2 text-base text-muted">
-                    You keep its name on the list. Its papers open only for the people named.
+                    You keep its name on the list. What is filed under it is not open to you.
                   </p>
                 </div>
               )}
