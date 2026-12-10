@@ -264,6 +264,22 @@ atEachSize(() => {
       );
     });
 
+    it('an admin with no authenticator is sent here from any page, with the reason', async () => {
+      office((call) => {
+        if (call.url === '/me/login') return { status: 200, data: { ...LOGIN, login: 'farah' } };
+        if (call.url === '/people')
+          return no(403, 'AUTHENTICATOR_NEEDED', 'Your login needs an authenticator app first.');
+        return undefined;
+      });
+      session.signIn('pass-of-farah');
+      at('/admin/people');
+      render(<App dev={false} />);
+
+      expect(await screen.findByRole('heading', { name: 'Your sign-in' })).toBeTruthy();
+      expect((await screen.findByRole('alert')).textContent).toMatch(/Set up an authenticator/);
+      expect(window.location.pathname).toBe('/me/signin');
+    });
+
     it('someone with no login of their own is told who gives one', async () => {
       office((call) =>
         call.url === '/me/login' ? { status: 200, data: { login: null } } : undefined,
