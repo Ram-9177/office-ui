@@ -66,7 +66,9 @@ describe('what ships', { timeout: 120_000 }, () => {
     const built = build({ VITE_API_URL: API });
 
     expect(built.status, built.said).toBe(0);
-    expect(built.has('Changed your phone, or no email address on your record?')).toBe(true);
+    expect(built.has('No email address on your record? Ask the admin to reset your login.')).toBe(
+      true,
+    );
     expect(built.has(API)).toBe(true);
     expect(built.devOnlyFound).toEqual([]);
   });
