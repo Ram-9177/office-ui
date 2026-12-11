@@ -14,6 +14,7 @@ If `office-server` is not in this session, stop and ask Sri to add it.
 - Node.js 20 LTS, npm with the lockfile committed; TypeScript 5 in strict mode; ESLint 9 + Prettier 3 + Husky
 - React 19 · Vite · React Router 7 · TanStack Query 5 with axios for calls · Tailwind CSS 4 · lucide-react icons
 - Vitest with React Testing Library
+- Tiptap 3 (`@tiptap/*`) for the office's own editor only (Sri's yes, 11 Dec 2026, for Nihal's review)
 - Our own small components. No other UI kit.
 
 ## Sign-in

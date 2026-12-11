@@ -5,12 +5,12 @@ import { noSignal, sentenceOf } from '../api';
 export const field =
   'min-h-11 rounded-xl border border-edge bg-card px-3.5 text-lg text-ink shadow-xs focus:border-blue';
 export const strong =
-  'min-h-11 rounded-xl bg-blue px-5 text-lg font-semibold text-white shadow-xs hover:bg-[#0f47b0] disabled:opacity-60';
+  'min-h-11 rounded-xl bg-blue px-5 text-lg font-semibold text-white shadow-xs hover:bg-[#0f47b0] disabled:cursor-not-allowed disabled:ring-1 disabled:ring-line disabled:ring-inset disabled:bg-paper disabled:text-muted disabled:shadow-none';
 /** The stamp: the one button that marks a paper Final. */
 export const stampButton =
-  'min-h-11 rounded-xl border border-accent bg-accent px-5 text-lg font-bold text-white hover:bg-card hover:text-accent disabled:opacity-60';
+  'min-h-11 rounded-xl border border-accent bg-accent px-5 text-lg font-bold text-white hover:bg-card hover:text-accent disabled:cursor-not-allowed disabled:ring-1 disabled:ring-line disabled:ring-inset disabled:bg-paper disabled:text-muted disabled:shadow-none';
 export const plain =
-  'min-h-11 rounded-xl border border-line bg-card px-4 text-lg font-semibold text-ink hover:bg-hover disabled:opacity-60';
+  'min-h-11 rounded-xl border border-line bg-card px-4 text-lg font-semibold text-ink hover:bg-hover disabled:cursor-not-allowed disabled:ring-1 disabled:ring-line disabled:ring-inset disabled:bg-paper disabled:text-muted disabled:shadow-none';
 
 export const Card = ({ title, children }: { title: string; children: ReactNode }) => (
   <section aria-label={title} className="rounded-2xl border border-line bg-card p-5 shadow-xs">

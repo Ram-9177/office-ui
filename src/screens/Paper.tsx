@@ -53,6 +53,24 @@ const HOW: Record<string, string> = {
 export const tagWords = (tag: Tag): string =>
   `${tag.roleLabel ?? (tag.name === null ? 'Not known' : 'Role not chosen')} · ${officeTime(tag.at)}`;
 
+/**
+ * Walk, 10 Dec (Sri: "Chairman sir level"): a run of paragraphs by the same person, as the same role, in
+ * the same minute and with the same mark shows its tag once, on the first of the run; the others keep
+ * it for a screen reader only. The letter reads as a letter, and every change still stands out.
+ */
+const sameTagAsAbove = (paragraphs: { status: string; by: Tag }[], i: number): boolean => {
+  const here = paragraphs[i];
+  const above = paragraphs[i - 1];
+  if (here === undefined || above === undefined) return false;
+  return (
+    here.status === above.status &&
+    here.by.name === above.by.name &&
+    here.by.roleLabel === above.by.roleLabel &&
+    here.by.how === above.by.how &&
+    officeTime(here.by.at) === officeTime(above.by.at)
+  );
+};
+
 const tagTitle = (tag: Tag): string =>
   [
     tag.name ?? 'Nobody the app knows',
@@ -232,7 +250,7 @@ export function PaperDesk({
                 type="button"
                 disabled={improve.isPending}
                 onClick={() => improve.mutate()}
-                className="flex min-h-11 items-center gap-2 rounded-md bg-stamp px-4 font-bold text-sheet disabled:opacity-60"
+                className="flex min-h-11 items-center gap-2 rounded-md bg-stamp px-4 font-bold text-sheet disabled:cursor-not-allowed disabled:ring-1 disabled:ring-line disabled:ring-inset disabled:bg-paper disabled:text-muted disabled:shadow-none"
               >
                 <Wand2 className="size-5" aria-hidden="true" />
                 {improve.isPending
@@ -318,6 +336,14 @@ export function PaperDesk({
                 >
                   Ask about it
                 </a>
+                {editable && (
+                  <Link
+                    to={`/documents/${paper.id}/write`}
+                    className="flex min-h-12 flex-[1_1_140px] items-center justify-center rounded-md border-2 border-pen bg-sheet px-4 font-bold text-pen hover:bg-paper"
+                  >
+                    Write in the app
+                  </Link>
+                )}
               </div>
             )
           )}
@@ -485,7 +511,7 @@ function ImprovedPanel({
           type="button"
           disabled={save.isPending}
           onClick={() => save.mutate()}
-          className="min-h-11 rounded-md bg-stamp px-4 font-bold text-sheet disabled:opacity-60"
+          className="min-h-11 rounded-md bg-stamp px-4 font-bold text-sheet disabled:cursor-not-allowed disabled:ring-1 disabled:ring-line disabled:ring-inset disabled:bg-paper disabled:text-muted disabled:shadow-none"
         >
           {save.isPending ? 'Saving…' : 'Use this, as a new version'}
         </button>
@@ -616,7 +642,7 @@ function MailForm({
         <button
           type="submit"
           disabled={send.isPending || sentNow || to.trim() === '' || receiver.trim() === ''}
-          className="flex min-h-11 items-center gap-2 rounded-md bg-stamp px-4 font-bold text-sheet disabled:opacity-60"
+          className="flex min-h-11 items-center gap-2 rounded-md bg-stamp px-4 font-bold text-sheet disabled:cursor-not-allowed disabled:ring-1 disabled:ring-line disabled:ring-inset disabled:bg-paper disabled:text-muted disabled:shadow-none"
         >
           <Send className="size-5" aria-hidden="true" />
           {send.isPending ? 'Sending…' : 'Send'}
@@ -733,7 +759,7 @@ function WorkingNow({ paperId }: { paperId: string }) {
           <button
             type="submit"
             disabled={note.trim().length < 3 || close.isPending}
-            className="min-h-11 self-start rounded-md bg-stamp px-4 font-bold text-sheet disabled:opacity-60"
+            className="min-h-11 self-start rounded-md bg-stamp px-4 font-bold text-sheet disabled:cursor-not-allowed disabled:ring-1 disabled:ring-line disabled:ring-inset disabled:bg-paper disabled:text-muted disabled:shadow-none"
           >
             {close.isPending ? 'Saving…' : 'Finish, with this note'}
           </button>
@@ -799,7 +825,7 @@ function OpenSuggestions({
           type="button"
           disabled={accept.isPending}
           onClick={() => accept.mutate()}
-          className="min-h-11 rounded-md bg-stamp px-4 font-bold text-sheet disabled:opacity-60"
+          className="min-h-11 rounded-md bg-stamp px-4 font-bold text-sheet disabled:cursor-not-allowed disabled:ring-1 disabled:ring-line disabled:ring-inset disabled:bg-paper disabled:text-muted disabled:shadow-none"
         >
           {accept.isPending ? 'Accepting…' : `Accept ${count === 1 ? 'it' : `all ${count}`}`}
         </button>
@@ -880,19 +906,21 @@ function InsideSheet({
                     : 'text-stamp'
               }`}
             >
-              {tagWords(each.by)}
-              {each.status !== 'same' && (
-                <span className="block">
-                  {each.status === 'removed'
-                    ? 'Removed'
-                    : each.status === 'added'
-                      ? 'Added'
-                      : 'Changed'}
-                  {each.by.how === 'ai' ? ' with AI' : ''}
+              <span className={sameTagAsAbove(paragraphs, i) ? 'sr-only' : undefined}>
+                {tagWords(each.by)}
+                {each.status !== 'same' && (
+                  <span className="block">
+                    {each.status === 'removed'
+                      ? 'Removed'
+                      : each.status === 'added'
+                        ? 'Added'
+                        : 'Changed'}
+                    {each.by.how === 'ai' ? ' with AI' : ''}
+                  </span>
+                )}
+                <span className="block font-sans text-sm font-normal tracking-normal normal-case">
+                  {each.by.name ?? each.by.wordAccount ?? 'Not known'}
                 </span>
-              )}
-              <span className="block font-sans text-sm font-normal tracking-normal normal-case">
-                {each.by.name ?? each.by.wordAccount ?? 'Not known'}
               </span>
             </span>
             <div className="relative min-w-0">
@@ -1024,7 +1052,8 @@ function ParagraphTool({
     selected === undefined ? suggestion : paragraph.text.replace(selected, suggestion);
 
   const box = 'w-full rounded-lg border-2 border-pen bg-white p-3 text-lg text-pen';
-  const go = 'min-h-11 rounded-md bg-stamp px-4 font-bold text-sheet disabled:opacity-60';
+  const go =
+    'min-h-11 rounded-md bg-stamp px-4 font-bold text-sheet disabled:cursor-not-allowed disabled:ring-1 disabled:ring-line disabled:ring-inset disabled:bg-paper disabled:text-muted disabled:shadow-none';
   const quiet = 'min-h-11 rounded-md border-2 border-pen px-4 font-bold';
 
   return (
@@ -1415,7 +1444,7 @@ function AskTheAi({
           <button
             type="submit"
             disabled={ask.isPending || question.trim().length < 2}
-            className="flex min-h-11 items-center gap-2 rounded-md bg-stamp px-4 font-bold text-sheet disabled:opacity-60"
+            className="flex min-h-11 items-center gap-2 rounded-md bg-stamp px-4 font-bold text-sheet disabled:cursor-not-allowed disabled:ring-1 disabled:ring-line disabled:ring-inset disabled:bg-paper disabled:text-muted disabled:shadow-none"
           >
             <Sparkles className="size-5" aria-hidden="true" />
             {ask.isPending

@@ -69,7 +69,7 @@ export default function DevPage() {
                   type="button"
                   disabled={pick.isPending}
                   onClick={() => pick.mutate(person.key)}
-                  className="min-h-11 w-full rounded-xl border border-line bg-card px-4 text-lg font-semibold hover:border-ink hover:bg-white disabled:opacity-60"
+                  className="min-h-11 w-full rounded-xl border border-line bg-card px-4 text-lg font-semibold hover:border-ink hover:bg-white disabled:cursor-not-allowed disabled:ring-1 disabled:ring-line disabled:ring-inset disabled:bg-paper disabled:text-muted disabled:shadow-none"
                 >
                   {person.name}
                 </button>
