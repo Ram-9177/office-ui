@@ -1641,3 +1641,22 @@ export async function signOutEverywhere(): Promise<void> {
   }
   session.signOut();
 }
+
+/** The office's own editor (Batch 32): a paper as the editor's JSON, opened from and saved to Word. */
+export interface EditorPaper {
+  id: string;
+  title: string;
+  version: number;
+  canSave: boolean;
+  doc: object;
+  warnings: string[];
+}
+export const fetchEditable = async (id: string) =>
+  (await api.get<EditorPaper>(`/documents/${id}/editable`)).data;
+export const saveEditable = async (
+  id: string,
+  sent: { baseVersion: number; doc: object; note?: string },
+) => (await api.put<{ version: number }>(`/documents/${id}/editable`, sent)).data;
+/** A new paper written in the app: it arrives in the Inbox as a .docx, to be filed like any other. */
+export const writeNewPaper = async (sent: { title: string; doc: object; private: boolean }) =>
+  (await api.post<{ id: string }>('/inbox/written', sent)).data;

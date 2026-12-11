@@ -318,6 +318,14 @@ export function PaperDesk({
                 >
                   Ask about it
                 </a>
+                {editable && (
+                  <Link
+                    to={`/documents/${paper.id}/write`}
+                    className="flex min-h-12 flex-[1_1_140px] items-center justify-center rounded-md border-2 border-pen bg-sheet px-4 font-bold text-pen hover:bg-paper"
+                  >
+                    Write in the app
+                  </Link>
+                )}
               </div>
             )
           )}

@@ -1,0 +1,195 @@
+import { fireEvent, render, screen, waitFor, within } from '@testing-library/react';
+import { beforeEach, describe, expect, it } from 'vitest';
+import { api, type EditorPaper } from '../src/api';
+import { App } from '../src/App';
+import { session } from '../src/session';
+import { DRAFT_CARD, fakeApi, no, usual, type Answer, type Call } from './support/api';
+import { atEachSize } from './support/sizes';
+
+/** Batch 32: the office's own editor, with no Word needed. */
+const at = (address: string) => window.history.replaceState(null, '', address);
+let calls: Call[];
+const office = (own: (call: Call) => Answer | undefined) => {
+  calls = fakeApi(api, (call) => own(call) ?? usual(call));
+};
+
+const CARD = { ...DRAFT_CARD, ext: 'docx' };
+const PAPER: EditorPaper = {
+  id: CARD.id,
+  title: CARD.title,
+  version: 3,
+  canSave: true,
+  doc: {
+    type: 'doc',
+    content: [
+      { type: 'heading', attrs: { level: 1 }, content: [{ type: 'text', text: 'Fire NOC' }] },
+      { type: 'paragraph', content: [{ type: 'text', text: 'To the District Fire Officer' }] },
+    ],
+  },
+  warnings: [],
+};
+const opens = (paper: EditorPaper) => (call: Call) =>
+  call.method === 'GET' && call.url === `/documents/${CARD.id}/editable`
+    ? { status: 200, data: paper }
+    : undefined;
+
+beforeEach(() => {
+  session.signOut();
+  calls = fakeApi(api, usual);
+  session.signIn('pass-of-babu');
+});
+
+atEachSize(() => {
+  describe('writing in the app', () => {
+    it('opens the paper with its words and every writing tool, each with its name', async () => {
+      office(opens(PAPER));
+      at(`/documents/${CARD.id}/write`);
+      render(<App dev={false} />);
+      expect(await screen.findByRole('heading', { name: 'Write in the app' })).toBeTruthy();
+      const sheet = await screen.findByRole('textbox', { name: 'The paper' });
+      expect(within(sheet).getByText('To the District Fire Officer')).toBeTruthy();
+      const bar = screen.getByRole('toolbar', { name: 'Writing tools' });
+      for (const tool of [
+        'Bold',
+        'Italic',
+        'Underline',
+        'Align left',
+        'Centre',
+        'Align right',
+        'Justify',
+        'Bulleted list',
+        'Numbered list',
+        'Insert a table',
+        'Undo',
+        'Redo',
+      ]) {
+        expect(within(bar).getByRole('button', { name: tool })).toBeTruthy();
+      }
+      expect(within(bar).getByLabelText('Style')).toBeTruthy();
+      expect(within(bar).getByLabelText('Font size')).toBeTruthy();
+    });
+
+    it('saves as a new version on top of the version it opened, with the note', async () => {
+      office((call) => {
+        if (call.method === 'PUT' && call.url === `/documents/${CARD.id}/editable`)
+          return { status: 201, data: { version: 4 } };
+        return opens(PAPER)(call);
+      });
+      at(`/documents/${CARD.id}/write`);
+      render(<App dev={false} />);
+      await screen.findByRole('textbox', { name: 'The paper' });
+      fireEvent.change(screen.getByLabelText('What changed, in a few words (optional)'), {
+        target: { value: 'Added the date' },
+      });
+      fireEvent.click(screen.getByRole('button', { name: 'Save as a new version' }));
+      await waitFor(() =>
+        expect(calls.some((c) => c.method === 'PUT' && c.url.endsWith('/editable'))).toBe(true),
+      );
+      const sent = calls.find((c) => c.method === 'PUT')?.body as {
+        baseVersion: number;
+        note: string;
+        doc: { content: unknown[] };
+      };
+      expect(sent.baseVersion).toBe(3);
+      expect(sent.note).toBe('Added the date');
+      expect(JSON.stringify(sent.doc)).toContain('To the District Fire Officer');
+    });
+
+    it('when someone saved meanwhile, says so in the server’s words and keeps the writing', async () => {
+      office((call) => {
+        if (call.method === 'PUT')
+          return no(
+            409,
+            'SOMEONE_SAVED',
+            'Someone saved this paper after you opened it. Copy your changes, open it again, and add them.',
+          );
+        return opens(PAPER)(call);
+      });
+      at(`/documents/${CARD.id}/write`);
+      render(<App dev={false} />);
+      await screen.findByRole('textbox', { name: 'The paper' });
+      fireEvent.click(screen.getByRole('button', { name: 'Save as a new version' }));
+      expect((await screen.findByRole('alert')).textContent).toMatch(/Someone saved this paper/);
+      expect(screen.getByText('To the District Fire Officer')).toBeTruthy();
+    });
+
+    it('warns before saving over parts the editor does not show', async () => {
+      office(
+        opens({
+          ...PAPER,
+          warnings: [
+            'Pictures in this paper are not shown in the editor yet. Saving here leaves them out.',
+          ],
+        }),
+      );
+      at(`/documents/${CARD.id}/write`);
+      render(<App dev={false} />);
+      expect(await screen.findByText(/Pictures in this paper are not shown/)).toBeTruthy();
+    });
+
+    it('a stamped copy is shown, never offered for saving', async () => {
+      office(opens({ ...PAPER, canSave: false }));
+      at(`/documents/${CARD.id}/write`);
+      render(<App dev={false} />);
+      expect(await screen.findByText(/This is a stamped copy/)).toBeTruthy();
+      expect(screen.queryByRole('button', { name: 'Save as a new version' })).toBeNull();
+    });
+  });
+
+  describe('a new paper written in the app', () => {
+    it('needs a title, then goes to the Inbox as a Word file', async () => {
+      office((call) =>
+        call.method === 'POST' && call.url === '/inbox/written'
+          ? { status: 201, data: { id: 'a1' } }
+          : undefined,
+      );
+      at('/write');
+      render(<App dev={false} />);
+      expect(await screen.findByRole('heading', { name: 'Write a new paper' })).toBeTruthy();
+      const save = screen.getByRole('button', { name: 'Save to my Inbox' });
+      expect((save as HTMLButtonElement).disabled).toBe(true);
+      fireEvent.change(screen.getByLabelText('Title of the paper'), {
+        target: { value: 'Letter to the Collector' },
+      });
+      fireEvent.click(screen.getByLabelText('Keep it to myself until it is filed'));
+      fireEvent.click(save);
+      await waitFor(() => expect(window.location.pathname).toBe('/inbox'));
+      const sent = calls.find((c) => c.url === '/inbox/written')?.body as {
+        title: string;
+        private: boolean;
+        doc: { type: string };
+      };
+      expect(sent).toMatchObject({ title: 'Letter to the Collector', private: true });
+      expect(sent.doc.type).toBe('doc');
+    });
+
+    it('the Inbox offers it to whoever may add to the Inbox', async () => {
+      at('/inbox');
+      render(<App dev={false} />);
+      expect(await screen.findByRole('link', { name: 'Write a new paper' })).toBeTruthy();
+    });
+  });
+
+  describe('the way in from a paper', () => {
+    it('a working Word paper offers "Write in the app"; a PDF does not', async () => {
+      office((call) =>
+        call.method === 'GET' && call.url === `/documents/${CARD.id}`
+          ? { status: 200, data: CARD }
+          : undefined,
+      );
+      at(`/documents/${CARD.id}`);
+      const { unmount } = render(<App dev={false} />);
+      expect(await screen.findByRole('link', { name: 'Write in the app' })).toBeTruthy();
+      unmount();
+
+      office((call) =>
+        call.method === 'GET' && call.url === `/documents/${CARD.id}`
+          ? { status: 200, data: { ...CARD, ext: 'pdf' } }
+          : undefined,
+      );
+      render(<App dev={false} />);
+      await screen.findByRole('heading', { name: CARD.title });
+      expect(screen.queryByRole('link', { name: 'Write in the app' })).toBeNull();
+    });
+  });
+});

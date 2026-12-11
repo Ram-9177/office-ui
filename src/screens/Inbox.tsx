@@ -104,7 +104,14 @@ export function InboxScreen({ me }: { me: Me }) {
 
   return (
     <>
-      <h1 className="text-4xl font-bold">Inbox</h1>
+      <div className="flex flex-wrap items-center justify-between gap-3">
+        <h1 className="text-4xl font-bold">Inbox</h1>
+        {can('office.inbox.add') && (
+          <Link to="/write" className={`${strong} grid place-items-center`}>
+            Write a new paper
+          </Link>
+        )}
+      </div>
       <p className="mt-2 max-w-2xl text-lg text-muted">
         Everything new lands here first. Check the title and the tags, then file it. The same file
         is never taken twice.

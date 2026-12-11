@@ -1,3 +1,4 @@
+import { EditorScreen, NewPaperScreen } from './screens/Editor';
 import { LetterheadsScreen } from './screens/Letterheads';
 import { SettingsScreen } from './screens/Settings';
 import { TodayScreen } from './screens/Today';
@@ -108,6 +109,8 @@ function Signed({ dev, menu }: { dev: boolean; menu: readonly MenuItem[] }) {
         <Route path="/businesses/:id" element={<BusinessScreen me={me.data} />} />
         <Route path="/matters/:id" element={<MatterScreen me={me.data} />} />
         <Route path="/documents/:id" element={<DocumentScreen me={me.data} />} />
+        <Route path="/documents/:id/write" element={<EditorScreen />} />
+        <Route path="/write" element={<NewPaperScreen />} />
         <Route path="/p/:code" element={<PrintLookupScreen />} />
         <Route path="/inbox" element={<InboxScreen me={me.data} />} />
         <Route path="/mail" element={<MailScreen me={me.data} />} />
