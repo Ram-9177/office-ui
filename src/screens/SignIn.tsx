@@ -7,11 +7,11 @@ import { session } from '../session';
 import { field, strong } from '../ui/words';
 import { SecretInput } from '../ui/SecretInput';
 
-type Step = 'password' | 'code' | 'change';
+type Step = 'password' | 'change';
 
 /**
- * The office's own sign-in: a login name and a password; then, for whoever set one up, the code of an
- * authenticator app; and, the first time, a password of one's own in place of the one given.
+ * The office's own sign-in: a login name and a password; and, the first time, a password of one's own
+ * in place of the one given. (Sri, 11 Dec 2026: no authenticator app.)
  * The pass it gives is kept in memory only: reloading the page signs the person out.
  */
 export function SignInForm({ dev }: { dev: boolean }) {
@@ -20,7 +20,6 @@ export function SignInForm({ dev }: { dev: boolean }) {
   const [step, setStep] = useState<Step>('password');
   const [login, setLogin] = useState('');
   const [password, setPassword] = useState('');
-  const [code, setCode] = useState('');
   const [newPassword, setNewPassword] = useState('');
   const [again, setAgain] = useState('');
   const [said, setSaid] = useState<string | null>(null);
@@ -31,20 +30,14 @@ export function SignInForm({ dev }: { dev: boolean }) {
     session.signIn(pass);
     void navigate(insideOffice(params.get('returnTo')), { replace: true });
   };
-  const withCode = step === 'code' || code !== '' ? { code } : {};
   const go = useMutation({
     mutationFn: () =>
       step === 'change'
-        ? signInFirst({ login, password, newPassword, ...withCode })
-        : signInWith({ login, password, ...withCode }),
+        ? signInFirst({ login, password, newPassword })
+        : signInWith({ login, password }),
     onSuccess: (signed) => done(signed.pass),
     onError: (error) => {
       const why = codeOf(error);
-      if (why === 'CODE_NEEDED') {
-        setStep('code');
-        setSaid(null);
-        return;
-      }
       if (why === 'PASSWORD_MUST_CHANGE') {
         setStep('change');
         setSaid(sentenceOf(error) ?? null);
@@ -63,9 +56,7 @@ export function SignInForm({ dev }: { dev: boolean }) {
   const missing =
     login.trim() === '' || password === ''
       ? 'Type your login name or email, and your password.'
-      : step === 'code' && code.replace(/\s/g, '').length !== 6
-        ? 'Type the six digits your authenticator app shows now.'
-        : null;
+      : null;
 
   return (
     <main className="grid min-h-dvh bg-paper lg:grid-cols-[1.05fr_1fr]">
@@ -120,19 +111,6 @@ export function SignInForm({ dev }: { dev: boolean }) {
                 if (said === missing) setSaid(null);
               }}
             />
-            {step === 'code' && (
-              <label className="flex flex-col gap-1 text-lg font-semibold">
-                The six-digit code your authenticator app shows now
-                <input
-                  className={`${field} font-mono tracking-widest`}
-                  inputMode="numeric"
-                  autoComplete="one-time-code"
-                  autoFocus
-                  value={code}
-                  onChange={(event) => setCode(event.target.value)}
-                />
-              </label>
-            )}
             {step === 'change' && (
               <>
                 <p className="text-lg text-muted">
@@ -187,7 +165,6 @@ export function SignInForm({ dev }: { dev: boolean }) {
                 onClick={() => {
                   setStep('password');
                   setPassword('');
-                  setCode('');
                   setNewPassword('');
                   setAgain('');
                   setSaid(null);
@@ -206,8 +183,7 @@ export function SignInForm({ dev }: { dev: boolean }) {
             </Link>
           </p>
           <p className="text-base text-muted">
-            Changed your phone, or no email address on your record? Ask the admin to reset your
-            login.
+            No email address on your record? Ask the admin to reset your login.
           </p>
           {dev && (
             <p className="mt-4 text-base">

@@ -1,4 +1,4 @@
-import { fireEvent, render, screen, waitFor, within } from '@testing-library/react';
+import { fireEvent, render, screen, within } from '@testing-library/react';
 import { beforeEach, describe, expect, it } from 'vitest';
 import { api } from '../src/api';
 import { App } from '../src/App';
@@ -20,7 +20,6 @@ const LOGIN = {
   person: { id: BABU.person.id, name: 'Babu' },
   login: 'babu',
   mustChange: false,
-  authenticator: 'off' as const,
   locked: false,
   lockedUntil: null,
   off: false,
@@ -93,7 +92,7 @@ atEachSize(() => {
     it('a wrong try is said in the server’s words; nothing is cleared but the alert', async () => {
       office((call) =>
         call.url === '/signin'
-          ? no(401, 'NOT_RIGHT', 'That login name, password or code is not right.')
+          ? no(401, 'NOT_RIGHT', 'That login name or password is not right.')
           : undefined,
       );
       at('/');
@@ -105,43 +104,31 @@ atEachSize(() => {
       type('Password', 'wrong');
       fireEvent.click(screen.getByRole('button', { name: 'Sign in' }));
 
-      expect(
-        await screen.findByText('That login name, password or code is not right.'),
-      ).toBeTruthy();
+      expect(await screen.findByText('That login name or password is not right.')).toBeTruthy();
       expect(screen.getByLabelText<HTMLInputElement>('Login name or email').value).toBe('babu');
       expect(session.get().pass).toBeNull();
     });
 
-    it('with an authenticator, the code is asked for next and sent with the password', async () => {
-      office((call) => {
-        if (call.url !== '/signin') return undefined;
-        return (call.body as { code?: string }).code === undefined
-          ? no(401, 'CODE_NEEDED', 'Type the six-digit code your authenticator app shows now.')
-          : { status: 200, data: { pass: 'pass-of-babu', expiresAt: 'x' } };
-      });
+    it('asks for no code: the login name and the password alone are sent (Sri, 11 Dec 2026)', async () => {
+      office((call) =>
+        call.url === '/signin'
+          ? { status: 200, data: { pass: 'pass-of-babu', expiresAt: 'x' } }
+          : undefined,
+      );
       at('/');
       render(<App dev={false} />);
-      type(
-        await screen.findByText('Login name or email').then(() => 'Login name or email'),
-        'babu',
-      );
+      await screen.findByText('Login name or email');
+      expect(screen.queryByLabelText(/code/i)).toBeNull();
+      type('Login name or email', 'babu');
       type('Password', 'monsoon over the godavari');
-      fireEvent.click(screen.getByRole('button', { name: 'Sign in' }));
-
-      const code = await screen.findByLabelText(
-        'The six-digit code your authenticator app shows now',
-      );
-      expect(screen.getByLabelText<HTMLInputElement>('Password').readOnly).toBe(true);
-      fireEvent.change(code, { target: { value: '123 456' } });
       fireEvent.click(screen.getByRole('button', { name: 'Sign in' }));
 
       expect(
         await screen.findByRole('heading', { name: /^Good (morning|afternoon|evening)(, \S+)?$/ }),
       ).toBeTruthy();
-      expect(sent('/signin')[1]?.body).toEqual({
+      expect(sent('/signin')[0]?.body).toEqual({
         login: 'babu',
         password: 'monsoon over the godavari',
-        code: '123 456',
       });
     });
 
@@ -219,18 +206,10 @@ atEachSize(() => {
   });
 
   describe('your sign-in', () => {
-    it('change your password, and set up the authenticator with the key and a code', async () => {
+    it('change your password; there is no authenticator to set up', async () => {
       office((call) => {
         if (call.url === '/me/login') return { status: 200, data: LOGIN };
         if (call.url === '/me/password') return { status: 200, data: { changed: true } };
-        if (call.url === '/me/authenticator') {
-          return {
-            status: 200,
-            data: { key: 'ABCDEFGHIJKLMNOPQRSTUVWXYZ234567', uri: 'otpauth://totp/x' },
-          };
-        }
-        if (call.url === '/me/authenticator/confirm')
-          return { status: 200, data: { authenticator: 'on' } };
         return undefined;
       });
       session.signIn('pass-of-babu');
@@ -250,34 +229,7 @@ atEachSize(() => {
         next: 'kites over the krishna',
       });
 
-      fireEvent.click(screen.getByRole('button', { name: 'Set up the authenticator app' }));
-      expect((await screen.findByLabelText('Setup key')).textContent).toBe(
-        'ABCD EFGH IJKL MNOP QRST UVWX YZ23 4567',
-      );
-      expect(screen.getByRole('link', { name: 'open it in the app' }).getAttribute('href')).toBe(
-        'otpauth://totp/x',
-      );
-      type('The six-digit code the app shows now', '654321');
-      fireEvent.click(screen.getByRole('button', { name: 'Turn the authenticator on' }));
-      await waitFor(() =>
-        expect(sent('/me/authenticator/confirm')[0]?.body).toEqual({ code: '654321' }),
-      );
-    });
-
-    it('an admin with no authenticator is sent here from any page, with the reason', async () => {
-      office((call) => {
-        if (call.url === '/me/login') return { status: 200, data: { ...LOGIN, login: 'farah' } };
-        if (call.url === '/people')
-          return no(403, 'AUTHENTICATOR_NEEDED', 'Your login needs an authenticator app first.');
-        return undefined;
-      });
-      session.signIn('pass-of-farah');
-      at('/admin/people');
-      render(<App dev={false} />);
-
-      expect(await screen.findByRole('heading', { name: 'Your sign-in' })).toBeTruthy();
-      expect((await screen.findByRole('alert')).textContent).toMatch(/Set up an authenticator/);
-      expect(window.location.pathname).toBe('/me/signin');
+      expect(screen.queryByText(/authenticator/i)).toBeNull();
     });
 
     it('someone with no login of their own is told who gives one', async () => {
@@ -356,16 +308,14 @@ atEachSize(() => {
       expect(sent('/logins')[0]?.body).toEqual({ userId: 'p-5', login: 'suresh', mail: true });
 
       fireEvent.click(within(babu as HTMLElement).getByText('Reset the password'));
-      fireEvent.click(
-        within(babu as HTMLElement).getByLabelText(/Reset the authenticator app too/),
-      );
+      expect(within(babu as HTMLElement).queryByText(/authenticator/i)).toBeNull();
       fireEvent.click(
         within(babu as HTMLElement).getByRole('button', {
           name: 'Reset babu and send a new password',
         }),
       );
       expect(await screen.findByText('wxyz-2345-pqrs')).toBeTruthy();
-      expect(sent('/logins/login-1/reset')[0]?.body).toEqual({ authenticator: true, mail: true });
+      expect(sent('/logins/login-1/reset')[0]?.body).toEqual({ mail: true });
     });
 
     it('a login sent by mail says where it went and shows no password; one that did not go says why', async () => {

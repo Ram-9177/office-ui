@@ -32,7 +32,6 @@ const CARD = {
     person: { id: 'p-1', name: 'Lakshmi' },
     login: 'lakshmi',
     mustChange: true,
-    authenticator: 'off',
     locked: false,
     lockedUntil: null,
     off: false,
