@@ -1682,3 +1682,43 @@ export const writeNewPaper = async (sent: {
   page: PageLayout;
   private: boolean;
 }) => (await api.post<{ id: string }>('/inbox/written', sent)).data;
+
+// Batch 35: the editor's two sides. The output as it will print, the trace, and the history trail.
+/** The page as it will print, made from what is typed and not saved: an address held in this tab only. */
+export async function fetchOutput(
+  paperId: string | null,
+  sent: { doc: object; page: PageLayout; letterheadId: string | null },
+): Promise<string> {
+  const response = await api.post<Blob>(
+    paperId === null ? '/inbox/written/pdf' : `/documents/${paperId}/editable/pdf`,
+    sent,
+    { responseType: 'blob' },
+  );
+  return URL.createObjectURL(new Blob([response.data], { type: 'application/pdf' }));
+}
+export interface LiveTrace {
+  someoneSaved: boolean;
+  newest: { version: number; by: Tag };
+  unsaved: { added: number; changed: number; removed: number };
+  sinceVersion: number | null;
+  openChanges: number;
+  paragraphs: PreviewParagraph[];
+}
+/** What is typed and not saved, word by word, beside who wrote the rest. It saves nothing. */
+export const traceEditable = async (
+  id: string,
+  sent: { baseVersion: number; doc: object; page: PageLayout },
+) => (await api.post<LiveTrace>(`/documents/${id}/editable/trace`, sent)).data;
+export interface TrailStep {
+  kind: 'tagged' | 'none';
+  steps: number;
+  step: { step: number; version: number; by: Tag; note: string | null; summary: string | null };
+  paragraphs: PreviewParagraph[];
+}
+/** One step of the paper's trail: a version, with what it changed. No step: the newest. */
+export const fetchTrail = async (id: string, step?: number) =>
+  (
+    await api.get<TrailStep>(`/documents/${id}/trail`, {
+      params: step === undefined ? {} : { step },
+    })
+  ).data;
