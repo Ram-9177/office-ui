@@ -33,7 +33,8 @@ import {
 import { officeTime } from '../time';
 import { Failed, Loading, NoSignal } from '../ui/states';
 import { field, plain, Said, strong } from '../ui/words';
-import { PageSetup, Sheet, Toolbar, useOfficeEditor } from './Editor';
+import { WordDesk } from './Desk';
+import { useOfficeEditor } from './Editor';
 
 /**
  * The editor with two sides (Batch 35, Sri, 11 Dec 2026: "2 preview - edit 2 sides at a time. With the
@@ -815,13 +816,7 @@ export function PaperSide({ session, heading }: { session: PaperSession; heading
         title={paper.title}
         baseVersion={version}
         writing={
-          <>
-            <PageSetup page={page} onChange={setPage} disabled={!paper.canSave} />
-            <div className="mt-3">
-              <Toolbar editor={editor} />
-              <Sheet editor={editor} page={page} />
-            </div>
-          </>
+          <WordDesk editor={editor} page={page} onPage={setPage} pageLocked={!paper.canSave} />
         }
       />
       <SaveRow session={session} />

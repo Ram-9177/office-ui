@@ -263,3 +263,13 @@
 .office-editor .office-picture.ProseMirror-selectednode {
   outline: none;
 }
+
+/* Find and replace (Batch 36): every place found, and the one chosen. */
+.office-editor .office-find {
+  background: var(--color-amber-tint);
+  box-shadow: inset 0 -2px 0 var(--color-amber);
+}
+.office-editor .office-find-current {
+  background: var(--color-blue-tint);
+  box-shadow: inset 0 0 0 2px var(--color-blue);
+}

@@ -228,6 +228,7 @@ atEachSize((size) => {
       await waitFor(() => expect(calls.some((c) => c.url.endsWith('/editable/pdf'))).toBe(true));
       const before = calls.filter((c) => c.url.endsWith('/editable/pdf')).length;
       if (!wide) fireEvent.click(screen.getByRole('button', { name: 'Writing' }));
+      fireEvent.click(screen.getAllByRole('tab', { name: 'Insert' })[0]!);
       fireEvent.click(screen.getAllByRole('button', { name: 'Start a new page' })[0]!);
       await waitFor(
         () =>

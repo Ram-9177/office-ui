@@ -29,6 +29,9 @@ const PAPER: EditorPaper = {
   page: PLAIN_PAGE,
   warnings: [],
 };
+/** Batch 36: the ribbon. A tool lives on its tab, as in Word. */
+const tab = (name: 'Home' | 'Insert' | 'Layout' | 'View') =>
+  fireEvent.click(screen.getAllByRole('tab', { name })[0]!);
 const opens = (paper: EditorPaper) => (call: Call) =>
   call.method === 'GET' && call.url === `/documents/${CARD.id}/editable`
     ? { status: 200, data: paper }
@@ -60,8 +63,6 @@ atEachSize(() => {
         'Justify',
         'Bulleted list',
         'Numbered list',
-        'Insert a table',
-        'Start a new page',
         'Undo',
         'Redo',
       ]) {
@@ -69,6 +70,17 @@ atEachSize(() => {
       }
       expect(within(bar).getByLabelText('Style')).toBeTruthy();
       expect(within(bar).getByLabelText('Font size')).toBeTruthy();
+      tab('Insert');
+      for (const tool of [
+        'Insert a table',
+        'Start a new page',
+        'Add a picture',
+        'Add a signature',
+      ]) {
+        expect(within(bar).getByRole('button', { name: tool })).toBeTruthy();
+      }
+      // Undo and Redo stay on every tab, as in Word.
+      expect(within(bar).getByRole('button', { name: 'Undo' })).toBeTruthy();
     });
 
     it('saves as a new version on top of the version it opened, with the note', async () => {
@@ -111,6 +123,7 @@ atEachSize(() => {
       await screen.findByRole('textbox', { name: 'The paper' });
       expect(screen.getByText('Confidential')).toBeTruthy();
       expect(screen.getByText('St. Mary’s Group')).toBeTruthy();
+      tab('Layout');
       fireEvent.change(screen.getByLabelText('Way up'), { target: { value: 'landscape' } });
       fireEvent.change(screen.getByLabelText('Margins'), { target: { value: 'narrow' } });
       fireEvent.click(screen.getByLabelText('Number the pages (Page 1 of 3)'));
@@ -136,6 +149,7 @@ atEachSize(() => {
       at(`/documents/${CARD.id}/write`);
       render(<App dev={false} />);
       const sheet = await screen.findByRole('textbox', { name: 'The paper' });
+      tab('Insert');
       fireEvent.click(screen.getByRole('button', { name: 'Start a new page' }));
       expect(within(sheet).getByRole('separator', { name: 'New page' })).toBeTruthy();
       fireEvent.click(screen.getByRole('button', { name: 'Save as a new version' }));
@@ -151,6 +165,7 @@ atEachSize(() => {
       at(`/documents/${CARD.id}/write`);
       render(<App dev={false} />);
       await screen.findByRole('textbox', { name: 'The paper' });
+      tab('Layout');
       expect(screen.getByLabelText<HTMLSelectElement>('Paper size').disabled).toBe(true);
     });
 
@@ -265,6 +280,7 @@ const PNG_BYTES = Uint8Array.from(
   (c) => c.charCodeAt(0),
 );
 const choose = (bytes: Uint8Array<ArrayBuffer>, name: string, type: string) => {
+  if (screen.queryByLabelText('Choose a picture') === null) tab('Insert');
   fireEvent.change(screen.getByLabelText('Choose a picture'), {
     target: { files: [new File([bytes], name, { type })] },
   });
@@ -280,6 +296,7 @@ atEachSize(() => {
       at(`/documents/${CARD.id}/write`);
       render(<App dev={false} />);
       const sheet = await screen.findByRole('textbox', { name: 'The paper' });
+      tab('Insert');
       expect(screen.getByRole('button', { name: 'Add a picture' })).toBeTruthy();
       choose(PNG_BYTES, 'seal.png', 'image/png');
       const img = await within(sheet).findByRole('img', { name: 'Picture' });
@@ -351,6 +368,7 @@ atEachSize(() => {
       at(`/documents/${CARD.id}/write`);
       render(<App dev={false} />);
       await screen.findByRole('textbox', { name: 'The paper' });
+      tab('Insert');
       fireEvent.click(screen.getByRole('button', { name: 'Add a signature' }));
       const pad = await screen.findByRole('dialog', { name: 'Add a signature' });
       expect(within(pad).getByLabelText('Sign here')).toBeTruthy();
