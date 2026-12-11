@@ -239,3 +239,27 @@
 .office-editor .office-page-break.ProseMirror-selectednode {
   outline: 2px solid var(--color-blue);
 }
+
+/* Pictures and signatures in the office's editor (Batch 34). */
+.office-editor .office-picture {
+  margin: 0.75rem 0;
+  line-height: 0;
+}
+.office-editor .office-picture[data-align='center'] {
+  text-align: center;
+}
+.office-editor .office-picture[data-align='right'] {
+  text-align: right;
+}
+.office-editor .office-picture img {
+  display: inline-block;
+  max-width: 100%;
+  height: auto;
+}
+.office-editor .office-picture.ProseMirror-selectednode img {
+  outline: 3px solid var(--color-blue);
+  outline-offset: 2px;
+}
+.office-editor .office-picture.ProseMirror-selectednode {
+  outline: none;
+}

@@ -12,6 +12,7 @@ import {
   AlignRight,
   Bold,
   Columns3,
+  ImagePlus,
   Italic,
   List,
   ListOrdered,
@@ -19,6 +20,7 @@ import {
   Redo2,
   Rows3,
   SeparatorHorizontal,
+  Signature,
   Table2,
   TableCellsMerge,
   TableCellsSplit,
@@ -26,7 +28,7 @@ import {
   Underline as UnderlineIcon,
   Undo2,
 } from 'lucide-react';
-import { useState, type ReactNode } from 'react';
+import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { Link, useNavigate, useParams } from 'react-router';
 import {
   fetchEditable,
@@ -39,6 +41,7 @@ import {
   type PageLayout,
 } from '../api';
 import { Failed, Loading, NoSignal } from '../ui/states';
+import { firstWidth, PICTURE_COUNT, PICTURE_WIDTHS, pictureFromFile } from './picture';
 import { field, plain, Said, strong } from '../ui/words';
 
 /**
@@ -87,6 +90,69 @@ declare module '@tiptap/core' {
   }
 }
 
+/**
+ * A picture or a signature (Batch 34): kept inside the paper, shown at a width, placed left, centre or
+ * right. Only a picture added here is taken in: a picture pasted from a web page is left out.
+ */
+const Picture = Node.create({
+  name: 'image',
+  group: 'block',
+  atom: true,
+  selectable: true,
+  draggable: true,
+  addAttributes: () => ({
+    src: { default: null },
+    width: { default: 320 },
+    align: { default: null },
+    alt: { default: null },
+    signature: { default: null },
+  }),
+  parseHTML: () => [
+    {
+      tag: 'figure[data-picture]',
+      getAttrs: (el) => {
+        const img = el.querySelector('img');
+        const src = img?.getAttribute('src') ?? '';
+        if (!/^data:image\/(?:png|jpeg);base64,/.test(src)) return false;
+        return {
+          src,
+          width: Number(img?.getAttribute('width') ?? 320),
+          align: el.getAttribute('data-align'),
+          alt: img?.getAttribute('alt') || null,
+          signature: el.hasAttribute('data-signature') ? true : null,
+        };
+      },
+    },
+  ],
+  renderHTML: ({ node }) => {
+    const a = node.attrs as {
+      src: string;
+      width: number;
+      align: string | null;
+      alt: string | null;
+      signature: boolean | null;
+    };
+    return [
+      'figure',
+      {
+        'data-picture': '',
+        'data-align': a.align ?? 'left',
+        ...(a.signature === true ? { 'data-signature': '' } : {}),
+        class: 'office-picture',
+      },
+      [
+        'img',
+        {
+          src: a.src,
+          width: String(a.width),
+          alt: a.alt ?? (a.signature === true ? 'Signature' : 'Picture'),
+          draggable: 'false',
+        },
+      ],
+    ];
+  },
+});
+
 const EXTENSIONS = [
   StarterKit.configure({
     // Only what the server keeps: no links, code, quotes or strike-through.
@@ -102,6 +168,7 @@ const EXTENSIONS = [
   TextAlign.configure({ types: ['heading', 'paragraph'] }),
   TableKit.configure({ table: { resizable: false } }),
   PageBreak,
+  Picture,
 ];
 
 const EMPTY = { type: 'doc', content: [{ type: 'paragraph' }] };
@@ -156,6 +223,17 @@ function Toolbar({ editor }: { editor: Editor }) {
       bullets: e.isActive('bulletList'),
       numbers: e.isActive('orderedList'),
       inTable: e.isActive('table'),
+      picture: e.isActive('image'),
+      pictureAlign: (e.getAttributes('image').align as string | null) ?? 'left',
+      pictureWidth: (e.getAttributes('image').width as number | undefined) ?? 320,
+      pictureAlt: (e.getAttributes('image').alt as string | null) ?? '',
+      pictures: (() => {
+        let count = 0;
+        e.state.doc.descendants((n) => {
+          if (n.type.name === 'image') count += 1;
+        });
+        return count;
+      })(),
       canUndo: e.can().undo(),
       canRedo: e.can().redo(),
       canMerge: e.can().mergeCells(),
@@ -163,6 +241,27 @@ function Toolbar({ editor }: { editor: Editor }) {
     }),
   });
   const run = () => editor.chain().focus();
+  const [said, setSaid] = useState<string | null>(null);
+  const [signing, setSigning] = useState(false);
+  const chooser = useRef<HTMLInputElement>(null);
+  /** The picture chosen keeps its own place: the alignment buttons move it, not the words. */
+  const align = (to: 'left' | 'center' | 'right' | 'justify') =>
+    state.picture
+      ? to !== 'justify' &&
+        run()
+          .updateAttributes('image', { align: to === 'left' ? null : to })
+          .run()
+      : run().setTextAlign(to).run();
+  const addPicture = (attrs: Record<string, unknown>) => {
+    if (state.pictures >= PICTURE_COUNT) {
+      setSaid('A paper can hold at most 20 pictures.');
+      return;
+    }
+    setSaid(null);
+    run()
+      .insertContent([{ type: 'image', attrs }, { type: 'paragraph' }])
+      .run();
+  };
   return (
     <div
       role="toolbar"
@@ -221,16 +320,16 @@ function Toolbar({ editor }: { editor: Editor }) {
         <UnderlineIcon className="size-5" aria-hidden="true" />
       </Tool>
       <Gap />
-      <Tool name="Align left" on={state.left} onClick={() => run().setTextAlign('left').run()}>
+      <Tool name="Align left" on={state.left} onClick={() => void align('left')}>
         <AlignLeft className="size-5" aria-hidden="true" />
       </Tool>
-      <Tool name="Centre" on={state.center} onClick={() => run().setTextAlign('center').run()}>
+      <Tool name="Centre" on={state.center} onClick={() => void align('center')}>
         <AlignCenter className="size-5" aria-hidden="true" />
       </Tool>
-      <Tool name="Align right" on={state.right} onClick={() => run().setTextAlign('right').run()}>
+      <Tool name="Align right" on={state.right} onClick={() => void align('right')}>
         <AlignRight className="size-5" aria-hidden="true" />
       </Tool>
-      <Tool name="Justify" on={state.justify} onClick={() => run().setTextAlign('justify').run()}>
+      <Tool name="Justify" on={state.justify} onClick={() => void align('justify')}>
         <AlignJustify className="size-5" aria-hidden="true" />
       </Tool>
       <Gap />
@@ -245,6 +344,30 @@ function Toolbar({ editor }: { editor: Editor }) {
       </Tool>
       <Tool name="Start a new page" onClick={() => run().setPageBreak().run()}>
         <SeparatorHorizontal className="size-5" aria-hidden="true" />
+      </Tool>
+      <Gap />
+      <Tool name="Add a picture" onClick={() => chooser.current?.click()}>
+        <ImagePlus className="size-5" aria-hidden="true" />
+      </Tool>
+      <input
+        ref={chooser}
+        type="file"
+        accept="image/png,image/jpeg"
+        className="sr-only"
+        tabIndex={-1}
+        aria-label="Choose a picture"
+        onChange={(event) => {
+          const file = event.target.files?.[0];
+          event.target.value = '';
+          if (file === undefined) return;
+          void pictureFromFile(file).then((found) => {
+            if (typeof found === 'string') setSaid(found);
+            else addPicture({ src: found.src, width: firstWidth(found.width) });
+          });
+        }}
+      />
+      <Tool name="Add a signature" onClick={() => setSigning(true)}>
+        <Signature className="size-5" aria-hidden="true" />
       </Tool>
       <Gap />
       <Tool
@@ -304,6 +427,205 @@ function Toolbar({ editor }: { editor: Editor }) {
           <Redo2 className="size-5" aria-hidden="true" />
         </Tool>
       </span>
+      {state.picture && (
+        <div className="flex w-full flex-wrap items-end gap-3 border-t border-line pt-2">
+          <label className="flex flex-col gap-1 text-base font-semibold">
+            Picture size
+            <select
+              className={field}
+              value={
+                PICTURE_WIDTHS.find(([w]) => w === state.pictureWidth)?.[0] ?? state.pictureWidth
+              }
+              onChange={(event) =>
+                run()
+                  .updateAttributes('image', { width: Number(event.target.value) })
+                  .run()
+              }
+            >
+              {!PICTURE_WIDTHS.some(([w]) => w === state.pictureWidth) && (
+                <option value={state.pictureWidth}>As it is</option>
+              )}
+              {PICTURE_WIDTHS.map(([w, words]) => (
+                <option key={w} value={w}>
+                  {words}
+                </option>
+              ))}
+            </select>
+          </label>
+          <label className="flex min-w-48 flex-1 flex-col gap-1 text-base font-semibold">
+            Words for the picture, read aloud to people who cannot see it
+            <input
+              className={field}
+              value={state.pictureAlt}
+              maxLength={150}
+              onChange={(event) =>
+                editor
+                  .chain()
+                  .updateAttributes('image', {
+                    alt: event.target.value === '' ? null : event.target.value,
+                  })
+                  .run()
+              }
+            />
+          </label>
+          <button
+            type="button"
+            onMouseDown={(event) => event.preventDefault()}
+            onClick={() => run().deleteSelection().run()}
+            className="min-h-11 rounded-lg px-3 text-base hover:bg-hover"
+          >
+            Remove the picture
+          </button>
+        </div>
+      )}
+      {said !== null && (
+        <p role="alert" className="w-full rounded-lg bg-red-tint p-3 text-base text-red">
+          {said}
+        </p>
+      )}
+      {signing && (
+        <SignaturePad
+          onCancel={() => setSigning(false)}
+          onUse={(src) => {
+            setSigning(false);
+            addPicture({ src, width: 180, signature: true });
+          }}
+        />
+      )}
+    </div>
+  );
+}
+
+/** The signature cut to its ink, with a little room around it, as a PNG. */
+function inkOnly(pad: HTMLCanvasElement): string | undefined {
+  const pen = pad.getContext('2d');
+  if (pen === null) return undefined;
+  const { data, width, height } = pen.getImageData(0, 0, pad.width, pad.height);
+  let left = width;
+  let top = height;
+  let right = -1;
+  let bottom = -1;
+  for (let y = 0; y < height; y += 1)
+    for (let x = 0; x < width; x += 1)
+      if (data[(y * width + x) * 4 + 3]! > 0) {
+        left = Math.min(left, x);
+        right = Math.max(right, x);
+        top = Math.min(top, y);
+        bottom = Math.max(bottom, y);
+      }
+  if (right < 0) return undefined;
+  const room = 8;
+  left = Math.max(0, left - room);
+  top = Math.max(0, top - room);
+  right = Math.min(width - 1, right + room);
+  bottom = Math.min(height - 1, bottom + room);
+  const cut = document.createElement('canvas');
+  cut.width = right - left + 1;
+  cut.height = bottom - top + 1;
+  cut
+    .getContext('2d')
+    ?.drawImage(pad, left, top, cut.width, cut.height, 0, 0, cut.width, cut.height);
+  return cut.toDataURL('image/png');
+}
+
+/**
+ * A pad to sign on with a finger, a pen or the mouse. The signature becomes a PNG picture in the
+ * paper, marked as a signature. It is the person's own mark on this paper: nothing keeps it for reuse.
+ */
+function SignaturePad(props: { onUse: (src: string) => void; onCancel: () => void }) {
+  const canvas = useRef<HTMLCanvasElement>(null);
+  const drawing = useRef(false);
+  const [marked, setMarked] = useState(false);
+  useEffect(() => {
+    const pad = canvas.current;
+    const pen = pad?.getContext?.('2d');
+    if (pad === null || pad === undefined || pen === null || pen === undefined) return;
+    pen.lineWidth = 3;
+    pen.lineCap = 'round';
+    pen.lineJoin = 'round';
+    pen.strokeStyle = '#10213f';
+  }, []);
+  const at = (event: React.PointerEvent<HTMLCanvasElement>) => {
+    const pad = event.currentTarget;
+    const box = pad.getBoundingClientRect();
+    return {
+      x: ((event.clientX - box.left) * pad.width) / (box.width || pad.width),
+      y: ((event.clientY - box.top) * pad.height) / (box.height || pad.height),
+    };
+  };
+  return (
+    <div
+      role="dialog"
+      aria-modal="true"
+      aria-labelledby="sign-title"
+      className="fixed inset-0 z-50 grid place-items-center bg-night/40 p-4"
+    >
+      <div className="w-full max-w-xl rounded-2xl bg-card p-5 shadow-lg">
+        <h2 id="sign-title" className="text-2xl font-bold">
+          Add a signature
+        </h2>
+        <p className="mt-1 text-base text-muted">
+          Sign in the box with your finger, a pen or the mouse.
+        </p>
+        <canvas
+          ref={canvas}
+          width={600}
+          height={200}
+          aria-label="Sign here"
+          className="mt-3 h-40 w-full touch-none rounded-xl border-2 border-dashed border-line bg-sheet"
+          onPointerDown={(event) => {
+            const pen = event.currentTarget.getContext('2d');
+            if (pen === null) return;
+            event.currentTarget.setPointerCapture?.(event.pointerId);
+            drawing.current = true;
+            const p = at(event);
+            pen.beginPath();
+            pen.moveTo(p.x, p.y);
+          }}
+          onPointerMove={(event) => {
+            if (!drawing.current) return;
+            const pen = event.currentTarget.getContext('2d');
+            if (pen === null) return;
+            const p = at(event);
+            pen.lineTo(p.x, p.y);
+            pen.stroke();
+            setMarked(true);
+          }}
+          onPointerUp={() => {
+            drawing.current = false;
+          }}
+          onPointerLeave={() => {
+            drawing.current = false;
+          }}
+        />
+        <div className="mt-4 flex flex-wrap gap-3">
+          <button
+            type="button"
+            className={strong}
+            disabled={!marked}
+            onClick={() => {
+              const src = canvas.current === null ? undefined : inkOnly(canvas.current);
+              if (src !== undefined && src.startsWith('data:image/png;base64,')) props.onUse(src);
+            }}
+          >
+            Use this signature
+          </button>
+          <button
+            type="button"
+            className={plain}
+            onClick={() => {
+              const pad = canvas.current;
+              pad?.getContext('2d')?.clearRect(0, 0, pad.width, pad.height);
+              setMarked(false);
+            }}
+          >
+            Clear
+          </button>
+          <button type="button" className={plain} onClick={props.onCancel}>
+            Cancel
+          </button>
+        </div>
+      </div>
     </div>
   );
 }
