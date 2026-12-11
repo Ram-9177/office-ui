@@ -11,7 +11,7 @@ import {
   Play,
   Printer,
   RefreshCw,
-  Rows2,
+  Files,
 } from 'lucide-react';
 import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { Link } from 'react-router';
@@ -78,7 +78,7 @@ const LAYOUT_WORDS: Record<Layout, { words: string; icon: ReactNode }> = {
     words: 'Writing and output',
     icon: <Columns2 className="size-5" aria-hidden="true" />,
   },
-  two: { words: 'Two papers', icon: <Rows2 className="size-5 rotate-90" aria-hidden="true" /> },
+  two: { words: 'Two papers', icon: <Files className="size-5" aria-hidden="true" /> },
 };
 
 const pill = (on: boolean) =>
@@ -870,9 +870,13 @@ export function SecondPaper({ besideId }: { besideId: string }) {
     queryKey: ['editable', picked],
     queryFn: () => fetchEditable(picked ?? ''),
     enabled: picked !== null,
+    // As the editor itself: never an old copy of the paper.
+    gcTime: 0,
+    refetchOnWindowFocus: false,
   });
   if (picked !== null) {
-    if (opened.isPending) return <Loading what="the other paper" />;
+    if (opened.isPending || (!opened.isFetchedAfterMount && !opened.isError))
+      return <Loading what="the other paper" />;
     if (opened.isError) {
       if (noSignal(opened.error)) return <NoSignal onRetry={() => void opened.refetch()} />;
       return (

@@ -884,8 +884,16 @@ function EditPaper({ paper }: { paper: EditorPaper }) {
 /** /documents/:id/write — a paper opened in the office's editor. */
 export function EditorScreen() {
   const { id = '' } = useParams();
-  const paper = useQuery({ queryKey: ['editable', id], queryFn: () => fetchEditable(id) });
-  if (paper.isPending) return <Loading page what="the paper" />;
+  // Never kept once the editor closes: each opening reads the newest version, so a save stands on it.
+  const paper = useQuery({
+    queryKey: ['editable', id],
+    queryFn: () => fetchEditable(id),
+    gcTime: 0,
+    refetchOnWindowFocus: false,
+  });
+  // A copy from before this opening is never written on: wait for the one asked for now.
+  if (paper.isPending || (!paper.isFetchedAfterMount && !paper.isError))
+    return <Loading page what="the paper" />;
   if (paper.isError) {
     if (noSignal(paper.error)) return <NoSignal page onRetry={() => void paper.refetch()} />;
     return (

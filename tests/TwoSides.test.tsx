@@ -1,4 +1,4 @@
-import { fireEvent, render, screen, waitFor, within } from '@testing-library/react';
+import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import {
   api,
@@ -302,6 +302,26 @@ atEachSize((size) => {
       );
     });
 
+    it('a second save in a row stands on the version the first one made', async () => {
+      let next = 4;
+      office(
+        server((call) =>
+          call.method === 'PUT' && call.url === `/documents/${CARD.id}/editable`
+            ? { status: 201, data: { version: next++ } }
+            : undefined,
+        ),
+      );
+      await open('Writing and output');
+      fireEvent.click(screen.getByRole('button', { name: 'Save as a new version' }));
+      await screen.findByText('Saved as version 4.');
+      fireEvent.click(screen.getByRole('button', { name: 'Save as a new version' }));
+      await screen.findByText('Saved as version 5.');
+      const puts = calls
+        .filter((c) => c.method === 'PUT')
+        .map((c) => (c.body as { baseVersion: number }).baseVersion);
+      expect(puts).toEqual([3, 4]);
+    });
+
     it('the layout chosen is the one it opens with next time', async () => {
       office(server());
       await open('Writing and output');
@@ -475,6 +495,39 @@ atEachSize((size) => {
       expect(screen.getAllByRole('textbox', { name: 'The paper', hidden: true })).toHaveLength(2);
       expect(screen.getByText('Sub: hostel land at Chebrolu')).toBeTruthy();
       expect(calls.filter((c) => c.url === `/documents/${OTHER_ID}/editable`)).toHaveLength(1);
+    });
+  });
+
+  describe('opening the editor again', () => {
+    it('reads the paper afresh, never an old copy, so a save stands on the newest version', async () => {
+      let newest = 3;
+      office(
+        server((call) => {
+          if (call.method === 'GET' && call.url === `/documents/${CARD.id}/editable`)
+            return { status: 200, data: { ...PAPER, version: newest } };
+          if (call.method === 'PUT') return { status: 201, data: { version: newest + 1 } };
+          return undefined;
+        }),
+      );
+      at(`/documents/${CARD.id}/write`);
+      render(<App dev={false} />);
+      await screen.findByRole('textbox', { name: 'The paper' });
+      // Away to the paper, someone saves twice meanwhile, and back.
+      act(() => {
+        window.history.pushState({}, '', `/documents/${CARD.id}`);
+        window.dispatchEvent(new PopStateEvent('popstate'));
+      });
+      newest = 5;
+      act(() => {
+        window.history.pushState({}, '', `/documents/${CARD.id}/write`);
+        window.dispatchEvent(new PopStateEvent('popstate'));
+      });
+      expect(await screen.findByText(/· version 5/)).toBeTruthy();
+      fireEvent.click(screen.getByRole('button', { name: 'Save as a new version' }));
+      await waitFor(() => expect(calls.some((c) => c.method === 'PUT')).toBe(true));
+      expect(
+        (calls.find((c) => c.method === 'PUT')?.body as { baseVersion: number }).baseVersion,
+      ).toBe(5);
     });
   });
 
