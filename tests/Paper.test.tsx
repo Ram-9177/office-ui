@@ -103,6 +103,45 @@ atEachSize((size) => {
       expect(within(sheet).getByText('Removed')).toBeTruthy();
     });
 
+    it('a tag shows once for a run of paragraphs by the same person, role and time', async () => {
+      const same = (index: number, text: string) => ({
+        index,
+        text,
+        status: 'same' as const,
+        runs: [{ text, change: 'same' as const }],
+        by: tag('Babu', 'Office staff', 1, 'inbox'),
+      });
+      office((call) =>
+        call.url === `/documents/${CARD.id}/preview`
+          ? {
+              status: 200,
+              data: {
+                ...PREVIEW,
+                paragraphs: [
+                  same(0, 'To the Collector'),
+                  same(1, 'Sub: the lease'),
+                  same(2, 'Yours'),
+                ],
+              },
+            }
+          : paperAnswers(call),
+      );
+      render(<App dev={false} />);
+      const sheet = await screen.findByRole('article', { name: 'The paper inside the office' });
+      await within(sheet).findByText('Yours');
+      const shown = within(sheet)
+        .getAllByText(/^Office staff · /)
+        .filter((each) => !each.closest('.sr-only'));
+      expect(shown.length).toBe(1);
+      // A screen reader still hears whose each paragraph is.
+      expect(within(sheet).getAllByText(/^Office staff · /).length).toBe(3);
+      // Every paragraph keeps its two columns, so the words never slide into the tag's place.
+      for (const line of within(sheet).getAllByRole('listitem')) {
+        expect(line.children.length).toBe(2);
+        expect(line.children[0]?.className).not.toContain('sr-only');
+      }
+    });
+
     it('as it goes out: no tag, no removed words, nothing of who', async () => {
       office(paperAnswers);
       render(<App dev={false} />);
