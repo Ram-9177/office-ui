@@ -3,6 +3,8 @@ import { beforeEach, describe, expect, it } from 'vitest';
 import { api, PLAIN_PAGE, type EditorPaper } from '../src/api';
 import { App } from '../src/App';
 import { session } from '../src/session';
+import { Editor } from '@tiptap/core';
+import { EXTENSIONS } from '../src/screens/Editor';
 import { fontOf, hexOf, lineHeightOf } from '../src/screens/word';
 import { DRAFT_CARD, fakeApi, usual, type Answer, type Call } from './support/api';
 import { atEachSize } from './support/sizes';
@@ -207,6 +209,42 @@ atEachSize(() => {
     });
   });
 
+  describe('replace, one at a time', () => {
+    it('goes on to the very next place, never skipping one', async () => {
+      office((call) => {
+        if (call.method === 'GET' && call.url === `/documents/${CARD.id}/editable`)
+          return {
+            status: 200,
+            data: {
+              ...PAPER,
+              doc: {
+                type: 'doc',
+                content: [
+                  {
+                    type: 'paragraph',
+                    content: [{ type: 'text', text: 'Fire one. Fire two. Fire three.' }],
+                  },
+                ],
+              },
+            },
+          };
+        return server(call);
+      });
+      at(`/documents/${CARD.id}/write`);
+      render(<App dev={false} />);
+      const sheet = await screen.findByRole('textbox', { name: 'The paper' });
+      fireEvent.keyDown(sheet, { key: 'h', ctrlKey: true });
+      const bar = screen.getByRole('search', { name: 'Find and replace' });
+      fireEvent.change(within(bar).getByLabelText('Find'), { target: { value: 'Fire' } });
+      fireEvent.change(within(bar).getByLabelText('Replace with'), { target: { value: 'Water' } });
+      fireEvent.click(within(bar).getByRole('button', { name: 'Replace' }));
+      expect(sheet.textContent).toBe('Water one. Fire two. Fire three.');
+      expect(within(bar).getByText('1 of 2')).toBeTruthy();
+      fireEvent.click(within(bar).getByRole('button', { name: 'Replace' }));
+      expect(sheet.textContent).toBe('Water one. Water two. Fire three.');
+    });
+  });
+
   describe('around the page', () => {
     it('the status bar counts the words and characters', async () => {
       await openAndChooseAll();
@@ -272,5 +310,33 @@ describe('what is pasted in is made to fit the lists the server keeps', () => {
     ['3', null],
   ])('a line height %s becomes %s', (pasted, kept) => {
     expect(lineHeightOf(pasted)).toBe(kept);
+  });
+});
+
+describe('pasting from a web page or Word', () => {
+  /** What the editor makes of pasted HTML: the same rules as a real paste. */
+  const pasted = (html: string) => {
+    const editor = new Editor({ extensions: EXTENSIONS, content: html });
+    const json = JSON.stringify(editor.getJSON());
+    editor.destroy();
+    return json;
+  };
+
+  it('a coloured span brings no empty font size, so the save is never refused', () => {
+    const json = pasted('<p><span style="color: rgb(0, 112, 192)">blue words</span></p>');
+    expect(json).toContain('"color":"#0070c0"');
+    expect(json).not.toContain('"fontSize":""');
+  });
+
+  it.each([
+    ['12pt', '12pt'],
+    ['16px', '12pt'],
+    ['18.6667px', '14pt'],
+    ['13pt', null],
+    ['large', null],
+  ])('a font size %s becomes %s', (size, kept) => {
+    const json = pasted(`<p><span style="font-size: ${size}">words</span></p>`);
+    if (kept === null) expect(json).not.toMatch(/"fontSize":"/);
+    else expect(json).toContain(`"fontSize":"${kept}"`);
   });
 });

@@ -114,7 +114,8 @@ function FindBar(props: { editor: Editor; replace: boolean; onClose: () => void 
             type="button"
             className="min-h-11 rounded-lg border border-line bg-card px-3 text-base font-semibold disabled:text-muted"
             disabled={now.count === 0}
-            onClick={() => editor.chain().replaceCurrent(words).findGo(1).run()}
+            // Once replaced, the place that was next stands at the same number: choose it, skip none.
+            onClick={() => editor.chain().replaceCurrent(words).findGo(0).run()}
           >
             Replace
           </button>

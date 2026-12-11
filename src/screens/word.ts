@@ -1,6 +1,7 @@
 import { Extension, Mark, mergeAttributes, type CommandProps, type Editor } from '@tiptap/core';
 import { Plugin, PluginKey, TextSelection, type EditorState } from '@tiptap/pm/state';
 import { Decoration, DecorationSet } from '@tiptap/pm/view';
+import { FontSize } from '@tiptap/extension-text-style';
 
 /**
  * Word's main features in the office's editor (Batch 36, Sri, 11 Dec 2026: "some of word main features
@@ -19,6 +20,8 @@ export const FONTS = [
   'Nirmala UI',
 ] as const;
 export const LINE_HEIGHTS = ['1', '1.15', '1.5', '2'] as const;
+/** Font sizes offered, in points, as Word offers them; the server keeps the same list. */
+export const FONT_SIZES = [9, 10, 11, 12, 14, 16, 18, 20, 24, 28] as const;
 export const MOST_INDENT = 8;
 
 /** Word's standard colours, by the names Word gives them. */
@@ -83,6 +86,37 @@ export function lineHeightOf(value: string | null | undefined): string | null {
   return best;
 }
 
+/**
+ * A pasted font size (12pt, 16px) as one offered, or nothing. Found in the walk, 11 Dec: a pasted span
+ * with only a colour brought an empty font size, and the server refused the save.
+ */
+export function fontSizeOf(value: string | null | undefined): string | null {
+  const found = /^([\d.]+)(pt|px)$/.exec((value ?? '').trim());
+  if (found === null) return null;
+  const points = found[2] === 'px' ? Number(found[1]) * 0.75 : Number(found[1]);
+  const near = FONT_SIZES.find((size) => Math.abs(size - points) < 0.1);
+  return near === undefined ? null : `${near}pt`;
+}
+
+/** The font size, with what a paste brings made to fit the sizes offered. */
+export const SafeFontSize = FontSize.extend({
+  addGlobalAttributes() {
+    return [
+      {
+        types: ['textStyle'],
+        attributes: {
+          fontSize: {
+            default: null,
+            parseHTML: (el: HTMLElement) => fontSizeOf(el.style.fontSize),
+            renderHTML: (a: { fontSize?: string | null }) =>
+              a.fontSize == null ? {} : { style: `font-size: ${a.fontSize}` },
+          },
+        },
+      },
+    ];
+  },
+});
+
 declare module '@tiptap/core' {
   interface Commands<ReturnType> {
     textLook: {
@@ -101,7 +135,8 @@ declare module '@tiptap/core' {
     };
     findReplace: {
       setFind: (term: string, matchCase: boolean) => ReturnType;
-      findGo: (step: 1 | -1) => ReturnType;
+      /** 1 or -1 moves on or back; 0 chooses the place standing at the current number again. */
+      findGo: (step: 1 | 0 | -1) => ReturnType;
       replaceCurrent: (words: string) => ReturnType;
       replaceAll: (words: string) => ReturnType;
     };

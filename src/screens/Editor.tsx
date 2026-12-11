@@ -3,7 +3,7 @@ import { EditorContent, useEditor, useEditorState, type Editor } from '@tiptap/r
 import StarterKit from '@tiptap/starter-kit';
 import { TableKit } from '@tiptap/extension-table';
 import TextAlign from '@tiptap/extension-text-align';
-import { FontSize, TextStyle } from '@tiptap/extension-text-style';
+import { TextStyle } from '@tiptap/extension-text-style';
 import { useMutation, useQuery } from '@tanstack/react-query';
 import {
   AlignCenter,
@@ -61,6 +61,7 @@ import { field, plain, Said, strong } from '../ui/words';
 import { officeDay, officeToday } from '../time';
 import {
   FindReplace,
+  FONT_SIZES,
   FONTS,
   HIGHLIGHTS,
   LINE_HEIGHTS,
@@ -69,6 +70,7 @@ import {
   Subscript,
   Superscript,
   TEXT_COLOURS,
+  SafeFontSize,
   TextLook,
 } from './word';
 import { WordDesk } from './Desk';
@@ -91,8 +93,6 @@ import {
  * (scripts, links, colours, other fonts) is dropped by the editor before it can be saved, and the server
  * checks every save again against the same list.
  */
-
-const FONT_SIZES = [9, 10, 11, 12, 14, 16, 18, 20, 24, 28] as const;
 
 /** A new page starts here (Batch 33): shown as a dashed line, written as a page break in Word. */
 const PageBreak = Node.create({
@@ -193,7 +193,7 @@ const Picture = Node.create({
   },
 });
 
-const EXTENSIONS = [
+export const EXTENSIONS = [
   StarterKit.configure({
     // Only what the server keeps: no links, code or quotes.
     link: false,
@@ -203,7 +203,7 @@ const EXTENSIONS = [
     heading: { levels: [1, 2, 3] },
   }),
   TextStyle,
-  FontSize,
+  SafeFontSize,
   // Batch 36: Word's main features, each kept in the Word file by the server.
   TextLook,
   ParagraphLook,
