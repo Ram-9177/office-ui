@@ -4,7 +4,7 @@ import StarterKit from '@tiptap/starter-kit';
 import { TableKit } from '@tiptap/extension-table';
 import TextAlign from '@tiptap/extension-text-align';
 import { FontSize, TextStyle } from '@tiptap/extension-text-style';
-import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import { useMutation, useQuery } from '@tanstack/react-query';
 import {
   AlignCenter,
   AlignJustify,
@@ -28,13 +28,12 @@ import {
   Underline as UnderlineIcon,
   Undo2,
 } from 'lucide-react';
-import { useEffect, useRef, useState, type ReactNode } from 'react';
+import { useEffect, useId, useRef, useState, type ReactNode } from 'react';
 import { Link, useNavigate, useParams } from 'react-router';
 import {
   fetchEditable,
   noSignal,
   PLAIN_PAGE,
-  saveEditable,
   sentenceOf,
   writeNewPaper,
   type EditorPaper,
@@ -43,6 +42,17 @@ import {
 import { Failed, Loading, NoSignal } from '../ui/states';
 import { firstWidth, PICTURE_COUNT, PICTURE_WIDTHS, pictureFromFile } from './picture';
 import { field, plain, Said, strong } from '../ui/words';
+import {
+  LayoutSwitch,
+  OutputView,
+  PaperSide,
+  SaveRow,
+  SecondPaper,
+  SideViews,
+  TwoColumns,
+  useLayout,
+  usePaperSession,
+} from './TwoSides';
 
 /**
  * The office's own editor (Batch 32, Sri, 11 Dec 2026: "the user should not depend on outside").
@@ -171,7 +181,7 @@ const EXTENSIONS = [
   Picture,
 ];
 
-const EMPTY = { type: 'doc', content: [{ type: 'paragraph' }] };
+export const EMPTY = { type: 'doc', content: [{ type: 'paragraph' }] };
 
 /** One button of the bar: a 44 px square with its name for a screen reader and a tooltip. */
 function Tool(props: {
@@ -201,7 +211,9 @@ function Tool(props: {
 
 const Gap = () => <span aria-hidden="true" className="mx-1 h-7 w-px shrink-0 bg-line" />;
 
-function Toolbar({ editor }: { editor: Editor }) {
+export function Toolbar({ editor }: { editor: Editor }) {
+  // Two papers can sit side by side, each with its own bar: names must not clash.
+  const own = useId();
   const state = useEditorState({
     editor,
     selector: ({ editor: e }) => ({
@@ -268,11 +280,11 @@ function Toolbar({ editor }: { editor: Editor }) {
       aria-label="Writing tools"
       className="sticky top-0 z-10 flex flex-wrap items-center gap-0.5 rounded-t-2xl border border-b-0 border-line bg-card px-2 py-1.5"
     >
-      <label className="sr-only" htmlFor="editor-style">
+      <label className="sr-only" htmlFor={`${own}-style`}>
         Style
       </label>
       <select
-        id="editor-style"
+        id={`${own}-style`}
         value={state.style}
         onChange={(event) => {
           const v = event.target.value;
@@ -289,11 +301,11 @@ function Toolbar({ editor }: { editor: Editor }) {
         <option value="h2">Heading 2</option>
         <option value="h3">Heading 3</option>
       </select>
-      <label className="sr-only" htmlFor="editor-size">
+      <label className="sr-only" htmlFor={`${own}-size`}>
         Font size
       </label>
       <select
-        id="editor-size"
+        id={`${own}-size`}
         value={state.size}
         onChange={(event) => {
           const v = event.target.value;
@@ -536,6 +548,7 @@ function SignaturePad(props: { onUse: (src: string) => void; onCancel: () => voi
   const canvas = useRef<HTMLCanvasElement>(null);
   const drawing = useRef(false);
   const [marked, setMarked] = useState(false);
+  const titleId = `${useId()}-sign`;
   useEffect(() => {
     const pad = canvas.current;
     const pen = pad?.getContext?.('2d');
@@ -557,11 +570,11 @@ function SignaturePad(props: { onUse: (src: string) => void; onCancel: () => voi
     <div
       role="dialog"
       aria-modal="true"
-      aria-labelledby="sign-title"
+      aria-labelledby={titleId}
       className="fixed inset-0 z-50 grid place-items-center bg-night/40 p-4"
     >
       <div className="w-full max-w-xl rounded-2xl bg-card p-5 shadow-lg">
-        <h2 id="sign-title" className="text-2xl font-bold">
+        <h2 id={titleId} className="text-2xl font-bold">
           Add a signature
         </h2>
         <p className="mt-1 text-base text-muted">
@@ -637,7 +650,7 @@ const MARGIN_PADDING: Record<PageLayout['margins'], string> = {
 };
 
 /** The page the words sit on: white, as wide and with the margins it will print with. */
-function Sheet({ editor, page }: { editor: Editor; page: PageLayout }) {
+export function Sheet({ editor, page }: { editor: Editor; page: PageLayout }) {
   const wide = page.orientation === 'landscape';
   const footer = [page.footer, page.pageNumbers ? 'Page 1 of …' : '']
     .filter((each) => each !== '')
@@ -680,7 +693,7 @@ const PAGE_CHOICES = {
 } as const;
 
 /** The page's settings: size, way up, margins, a line at the top and bottom, page numbers. */
-function PageSetup(props: {
+export function PageSetup(props: {
   page: PageLayout;
   onChange: (page: PageLayout) => void;
   disabled?: boolean;
@@ -751,7 +764,7 @@ function PageSetup(props: {
   );
 }
 
-function useOfficeEditor(content: object, editable: boolean) {
+export function useOfficeEditor(content: object, editable: boolean) {
   return useEditor({
     extensions: EXTENSIONS,
     content,
@@ -771,35 +784,41 @@ function useOfficeEditor(content: object, editable: boolean) {
 }
 
 function EditPaper({ paper }: { paper: EditorPaper }) {
-  const client = useQueryClient();
   const navigate = useNavigate();
-  const editor = useOfficeEditor(paper.doc, paper.canSave);
-  const [note, setNote] = useState('');
-  const [page, setPage] = useState<PageLayout>(paper.page ?? PLAIN_PAGE);
-  const save = useMutation({
-    mutationFn: () =>
-      saveEditable(paper.id, {
-        baseVersion: paper.version,
-        doc: editor.getJSON(),
-        page,
-        ...(note.trim() === '' ? {} : { note: note.trim() }),
-      }),
-    onSuccess: async () => {
-      await client.invalidateQueries({ queryKey: ['document', paper.id] });
-      await client.invalidateQueries({ queryKey: ['preview', paper.id] });
-      void navigate(`/documents/${paper.id}`);
-    },
+  const [layout, setLayout] = useLayout(['one', 'output', 'two']);
+  const [everTwo, setEverTwo] = useState(layout === 'two');
+  const session = usePaperSession({ ...paper, page: paper.page ?? PLAIN_PAGE }, () => {
+    // One page goes back to the paper, as before; two sides stay, and the other side follows.
+    if (layout === 'one') void navigate(`/documents/${paper.id}`);
   });
+  const { editor, page, setPage, version } = session;
+  const writing = (
+    <>
+      <PageSetup page={page} onChange={setPage} disabled={!paper.canSave} />
+      <div className="mt-5">
+        <Toolbar editor={editor} />
+        <Sheet editor={editor} page={page} />
+      </div>
+    </>
+  );
   return (
     <>
       <p className="text-lg text-muted">
         <Link to={`/documents/${paper.id}`} className="font-semibold text-blue underline">
           {paper.title}
         </Link>{' '}
-        · version {paper.version}
+        · version {version}
       </p>
       <h1 className="mt-1 text-3xl font-bold">Write in the app</h1>
-      {paper.warnings.length > 0 && (
+      <LayoutSwitch
+        layout={layout}
+        allowed={['one', 'output', 'two']}
+        onChange={(to) => {
+          setLayout(to);
+          if (to === 'two') setEverTwo(true);
+        }}
+      />
+      {layout !== 'two' && paper.warnings.length > 0 && (
         <ul
           role="status"
           className="mt-4 flex flex-col gap-1 rounded-xl border-l-4 border-amber bg-amber-tint p-4 text-lg"
@@ -809,43 +828,55 @@ function EditPaper({ paper }: { paper: EditorPaper }) {
           ))}
         </ul>
       )}
-      {!paper.canSave && (
+      {layout !== 'two' && !paper.canSave && (
         <p role="status" className="mt-4 rounded-xl bg-hover p-4 text-lg">
           This is a stamped copy. It is read here, never changed.
         </p>
       )}
-      <PageSetup page={page} onChange={setPage} disabled={!paper.canSave} />
-      <div className="mt-5">
-        <Toolbar editor={editor} />
-        <Sheet editor={editor} page={page} />
-      </div>
-      {paper.canSave && (
-        <div className="mt-5 flex flex-col gap-3 sm:flex-row sm:items-end">
-          <label className="flex flex-1 flex-col gap-1 text-lg font-semibold">
-            What changed, in a few words (optional)
-            <input
-              className={field}
-              value={note}
-              maxLength={200}
-              onChange={(event) => setNote(event.target.value)}
-            />
-          </label>
-          <button
-            type="button"
-            className={strong}
-            disabled={save.isPending}
-            onClick={() => save.mutate()}
-          >
-            {save.isPending ? 'Saving…' : 'Save as a new version'}
-          </button>
-          <Link to={`/documents/${paper.id}`} className={`${plain} grid place-items-center`}>
-            Leave without saving
-          </Link>
+      <TwoColumns
+        single={layout === 'one'}
+        left={{
+          name: layout === 'two' ? 'This paper' : 'Writing',
+          body:
+            layout === 'two' ? (
+              <PaperSide
+                session={session}
+                heading={<h2 className="text-2xl font-bold">{paper.title}</h2>}
+              />
+            ) : (
+              writing
+            ),
+        }}
+        right={{
+          name: layout === 'two' ? 'The other paper' : 'Output and trace',
+          body: (
+            <>
+              {layout === 'output' && (
+                <SideViews
+                  views={['output', 'trace', 'trail']}
+                  label="What to show beside the writing"
+                  editor={editor}
+                  page={page}
+                  paperId={paper.id}
+                  title={paper.title}
+                  baseVersion={version}
+                />
+              )}
+              {/* Kept mounted once opened: switching layout never loses what was typed there. */}
+              {everTwo && (
+                <div hidden={layout !== 'two'}>
+                  <SecondPaper besideId={paper.id} />
+                </div>
+              )}
+            </>
+          ),
+        }}
+      />
+      {layout !== 'two' && (
+        <div className="mt-5">
+          <SaveRow session={session} leave />
         </div>
       )}
-      <div className="mt-3">
-        <Said error={save.error} />
-      </div>
     </>
   );
 }
@@ -876,6 +907,7 @@ export function NewPaperScreen() {
   const [title, setTitle] = useState('');
   const [mine, setMine] = useState(false);
   const [page, setPage] = useState<PageLayout>(PLAIN_PAGE);
+  const [layout, setLayout] = useLayout(['one', 'output']);
   const write = useMutation({
     mutationFn: () =>
       writeNewPaper({ title: title.trim(), doc: editor.getJSON(), page, private: mine }),
@@ -897,11 +929,28 @@ export function NewPaperScreen() {
           onChange={(event) => setTitle(event.target.value)}
         />
       </label>
-      <PageSetup page={page} onChange={setPage} />
-      <div className="mt-5">
-        <Toolbar editor={editor} />
-        <Sheet editor={editor} page={page} />
-      </div>
+      <LayoutSwitch layout={layout} allowed={['one', 'output']} onChange={setLayout} />
+      <TwoColumns
+        single={layout === 'one'}
+        left={{
+          name: 'Writing',
+          body: (
+            <>
+              <PageSetup page={page} onChange={setPage} />
+              <div className="mt-5">
+                <Toolbar editor={editor} />
+                <Sheet editor={editor} page={page} />
+              </div>
+            </>
+          ),
+        }}
+        right={{
+          name: 'Output',
+          body: layout === 'output' && (
+            <OutputView editor={editor} page={page} paperId={null} title={title || 'New paper'} />
+          ),
+        }}
+      />
       <div className="mt-5 flex flex-col gap-3 sm:flex-row sm:items-center">
         <label className="flex min-h-11 items-center gap-2 text-lg">
           <input
