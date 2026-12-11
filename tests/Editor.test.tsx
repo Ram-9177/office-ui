@@ -256,3 +256,109 @@ atEachSize(() => {
     });
   });
 });
+
+/** Batch 34: pictures and signatures. */
+const PNG_BYTES = Uint8Array.from(
+  atob(
+    'iVBORw0KGgoAAAANSUhEUgAAAAIAAAABCAIAAAB7QOjdAAAADklEQVR4nGP4z8DAwMAAAw8BAJ8OWYEAAAAASUVORK5CYII=',
+  ),
+  (c) => c.charCodeAt(0),
+);
+const choose = (bytes: Uint8Array<ArrayBuffer>, name: string, type: string) => {
+  fireEvent.change(screen.getByLabelText('Choose a picture'), {
+    target: { files: [new File([bytes], name, { type })] },
+  });
+};
+
+atEachSize(() => {
+  describe('pictures and signatures', () => {
+    const saving = (call: Call) =>
+      call.method === 'PUT' ? { status: 201, data: { version: 4 } } : opens(PAPER)(call);
+
+    it('a PNG chosen goes into the paper and is saved inside it, never as a link', async () => {
+      office(saving);
+      at(`/documents/${CARD.id}/write`);
+      render(<App dev={false} />);
+      const sheet = await screen.findByRole('textbox', { name: 'The paper' });
+      expect(screen.getByRole('button', { name: 'Add a picture' })).toBeTruthy();
+      choose(PNG_BYTES, 'seal.png', 'image/png');
+      const img = await within(sheet).findByRole('img', { name: 'Picture' });
+      expect(img.getAttribute('src')).toMatch(/^data:image\/png;base64,/);
+      fireEvent.click(screen.getByRole('button', { name: 'Save as a new version' }));
+      await waitFor(() => expect(calls.some((c) => c.method === 'PUT')).toBe(true));
+      const sent = JSON.stringify(calls.find((c) => c.method === 'PUT')?.body);
+      expect(sent).toContain('"type":"image"');
+      expect(sent).toContain('"width":24');
+    });
+
+    it('a file that is not a PNG or a JPEG is refused with a sentence, whatever its name', async () => {
+      office(saving);
+      at(`/documents/${CARD.id}/write`);
+      render(<App dev={false} />);
+      await screen.findByRole('textbox', { name: 'The paper' });
+      choose(new TextEncoder().encode('<svg onload="alert(1)"/>'), 'seal.png', 'image/png');
+      expect((await screen.findByRole('alert')).textContent).toBe(
+        'Only a PNG or a JPEG picture can be added.',
+      );
+      expect(screen.queryByRole('img', { name: 'Picture' })).toBeNull();
+    });
+
+    it('a picture over 5 MB is refused before it is read', async () => {
+      office(saving);
+      at(`/documents/${CARD.id}/write`);
+      render(<App dev={false} />);
+      await screen.findByRole('textbox', { name: 'The paper' });
+      const big = new Uint8Array(5 * 1024 * 1024 + 1);
+      big.set(PNG_BYTES);
+      choose(big, 'big.png', 'image/png');
+      expect((await screen.findByRole('alert')).textContent).toContain('at most 5 MB');
+    });
+
+    it('a picture in the paper opens with its size, words and place to change', async () => {
+      office((call) =>
+        opens({
+          ...PAPER,
+          doc: {
+            type: 'doc',
+            content: [
+              {
+                type: 'image',
+                attrs: {
+                  src: `data:image/png;base64,${btoa(String.fromCharCode(...PNG_BYTES))}`,
+                  width: 320,
+                  alt: 'The seal',
+                },
+              },
+            ],
+          },
+        })(call),
+      );
+      at(`/documents/${CARD.id}/write`);
+      render(<App dev={false} />);
+      const sheet = await screen.findByRole('textbox', { name: 'The paper' });
+      fireEvent.click(within(sheet).getByRole('img', { name: 'The seal' }));
+      expect(await screen.findByLabelText('Picture size')).toBeTruthy();
+      expect(
+        screen.getByLabelText<HTMLInputElement>(
+          'Words for the picture, read aloud to people who cannot see it',
+        ).value,
+      ).toBe('The seal');
+      expect(screen.getByRole('button', { name: 'Remove the picture' })).toBeTruthy();
+    });
+
+    it('the signature pad opens, cannot be used blank, and cancels', async () => {
+      office(saving);
+      at(`/documents/${CARD.id}/write`);
+      render(<App dev={false} />);
+      await screen.findByRole('textbox', { name: 'The paper' });
+      fireEvent.click(screen.getByRole('button', { name: 'Add a signature' }));
+      const pad = await screen.findByRole('dialog', { name: 'Add a signature' });
+      expect(within(pad).getByLabelText('Sign here')).toBeTruthy();
+      expect(
+        within(pad).getByRole<HTMLButtonElement>('button', { name: 'Use this signature' }).disabled,
+      ).toBe(true);
+      fireEvent.click(within(pad).getByRole('button', { name: 'Cancel' }));
+      expect(screen.queryByRole('dialog')).toBeNull();
+    });
+  });
+});
