@@ -3,38 +3,53 @@ import { EditorContent, useEditor, useEditorState, type Editor } from '@tiptap/r
 import StarterKit from '@tiptap/starter-kit';
 import { TableKit } from '@tiptap/extension-table';
 import TextAlign from '@tiptap/extension-text-align';
-import { FontSize, TextStyle } from '@tiptap/extension-text-style';
-import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import { TextStyle } from '@tiptap/extension-text-style';
+import { useMutation, useQuery } from '@tanstack/react-query';
 import {
   AlignCenter,
   AlignJustify,
   AlignLeft,
   AlignRight,
+  Baseline,
   Bold,
+  CalendarDays,
   Columns3,
+  Highlighter,
   ImagePlus,
   Italic,
   List,
+  ListIndentDecrease,
+  ListIndentIncrease,
   ListOrdered,
+  Maximize2,
+  Minimize2,
   Minus,
+  Omega,
+  PanelLeft,
   Redo2,
+  RemoveFormatting,
   Rows3,
+  Search,
   SeparatorHorizontal,
   Signature,
+  Strikethrough,
+  Subscript as SubscriptIcon,
+  Superscript as SuperscriptIcon,
   Table2,
   TableCellsMerge,
   TableCellsSplit,
   Trash2,
   Underline as UnderlineIcon,
   Undo2,
+  ZoomIn,
+  ZoomOut,
 } from 'lucide-react';
-import { useEffect, useRef, useState, type ReactNode } from 'react';
+import { useEffect, useId, useRef, useState, type ReactNode } from 'react';
 import { Link, useNavigate, useParams } from 'react-router';
 import {
   fetchEditable,
   noSignal,
   PLAIN_PAGE,
-  saveEditable,
   sentenceOf,
   writeNewPaper,
   type EditorPaper,
@@ -43,6 +58,33 @@ import {
 import { Failed, Loading, NoSignal } from '../ui/states';
 import { firstWidth, PICTURE_COUNT, PICTURE_WIDTHS, pictureFromFile } from './picture';
 import { field, plain, Said, strong } from '../ui/words';
+import { officeDay, officeToday } from '../time';
+import {
+  FindReplace,
+  FONT_SIZES,
+  FONTS,
+  HIGHLIGHTS,
+  LINE_HEIGHTS,
+  ParagraphLook,
+  SmallText,
+  Subscript,
+  Superscript,
+  TEXT_COLOURS,
+  SafeFontSize,
+  TextLook,
+} from './word';
+import { WordDesk } from './Desk';
+import {
+  LayoutSwitch,
+  OutputView,
+  PaperSide,
+  SaveRow,
+  SecondPaper,
+  SideViews,
+  TwoColumns,
+  useLayout,
+  usePaperSession,
+} from './TwoSides';
 
 /**
  * The office's own editor (Batch 32, Sri, 11 Dec 2026: "the user should not depend on outside").
@@ -51,8 +93,6 @@ import { field, plain, Said, strong } from '../ui/words';
  * (scripts, links, colours, other fonts) is dropped by the editor before it can be saved, and the server
  * checks every save again against the same list.
  */
-
-const FONT_SIZES = [9, 10, 11, 12, 14, 16, 18, 20, 24, 28] as const;
 
 /** A new page starts here (Batch 33): shown as a dashed line, written as a page break in Word. */
 const PageBreak = Node.create({
@@ -153,25 +193,31 @@ const Picture = Node.create({
   },
 });
 
-const EXTENSIONS = [
+export const EXTENSIONS = [
   StarterKit.configure({
-    // Only what the server keeps: no links, code, quotes or strike-through.
+    // Only what the server keeps: no links, code or quotes.
     link: false,
     code: false,
     codeBlock: false,
     blockquote: false,
-    strike: false,
     heading: { levels: [1, 2, 3] },
   }),
   TextStyle,
-  FontSize,
+  SafeFontSize,
+  // Batch 36: Word's main features, each kept in the Word file by the server.
+  TextLook,
+  ParagraphLook,
+  Superscript,
+  Subscript,
+  SmallText,
+  FindReplace,
   TextAlign.configure({ types: ['heading', 'paragraph'] }),
   TableKit.configure({ table: { resizable: false } }),
   PageBreak,
   Picture,
 ];
 
-const EMPTY = { type: 'doc', content: [{ type: 'paragraph' }] };
+export const EMPTY = { type: 'doc', content: [{ type: 'paragraph' }] };
 
 /** One button of the bar: a 44 px square with its name for a screen reader and a tooltip. */
 function Tool(props: {
@@ -201,44 +247,184 @@ function Tool(props: {
 
 const Gap = () => <span aria-hidden="true" className="mx-1 h-7 w-px shrink-0 bg-line" />;
 
-function Toolbar({ editor }: { editor: Editor }) {
+/** What the View tab and the status bar change: how big the page shows, the pane, full screen. */
+export interface DeskView {
+  zoom: number;
+  setZoom: (zoom: number) => void;
+  nav: boolean;
+  setNav: (on: boolean) => void;
+  full: boolean;
+  setFull: (on: boolean) => void;
+}
+
+type RibbonTab = 'Home' | 'Insert' | 'Layout' | 'View';
+const RIBBON_TABS: readonly RibbonTab[] = ['Home', 'Insert', 'Layout', 'View'];
+
+/** Symbols an office letter needs, with the names a screen reader says. */
+const SYMBOLS = [
+  ['₹', 'Rupee sign'],
+  ['©', 'Copyright sign'],
+  ['®', 'Registered sign'],
+  ['™', 'Trade mark sign'],
+  ['§', 'Section sign'],
+  ['°', 'Degree sign'],
+  ['±', 'Plus or minus'],
+  ['×', 'Times sign'],
+  ['÷', 'Division sign'],
+  ['–', 'En dash'],
+  ['—', 'Em dash'],
+  ['…', 'Three dots'],
+  ['•', 'Bullet'],
+  ['✓', 'Tick'],
+] as const;
+
+/** A small panel that opens under a button of the ribbon: colours, symbols. */
+function Dropdown(props: {
+  name: string;
+  icon: ReactNode;
+  swatch?: string | null;
+  children: (close: () => void) => ReactNode;
+}) {
+  const [open, setOpen] = useState(false);
+  const close = () => setOpen(false);
+  return (
+    <span className="relative inline-flex">
+      <button
+        type="button"
+        title={props.name}
+        aria-label={props.name}
+        aria-expanded={open}
+        onMouseDown={(event) => event.preventDefault()}
+        onClick={() => setOpen(!open)}
+        className="relative grid size-11 shrink-0 place-items-center rounded-lg text-ink hover:bg-hover"
+      >
+        {props.icon}
+        {props.swatch !== undefined && (
+          <span
+            aria-hidden="true"
+            className="absolute right-2 bottom-1.5 left-2 h-1 rounded-sm border border-line"
+            style={{ background: props.swatch ?? 'transparent' }}
+          />
+        )}
+      </button>
+      {open && (
+        <div
+          role="group"
+          aria-label={props.name}
+          onKeyDown={(event) => {
+            if (event.key === 'Escape') close();
+          }}
+          className="absolute top-12 left-0 z-30 flex w-64 flex-wrap gap-1 rounded-xl border border-line bg-card p-2 shadow-lg"
+        >
+          {props.children(close)}
+        </div>
+      )}
+    </span>
+  );
+}
+
+function Swatches(props: {
+  colours: readonly (readonly [string, string])[];
+  none: string;
+  onPick: (colour: string | null) => void;
+}) {
+  return (
+    <>
+      <button
+        type="button"
+        onMouseDown={(event) => event.preventDefault()}
+        onClick={() => props.onPick(null)}
+        className="min-h-11 w-full rounded-lg border border-line px-3 text-left text-base hover:bg-hover"
+      >
+        {props.none}
+      </button>
+      {props.colours.map(([hex, name]) => (
+        <button
+          key={hex}
+          type="button"
+          title={name}
+          aria-label={name}
+          onMouseDown={(event) => event.preventDefault()}
+          onClick={() => props.onPick(hex)}
+          className="size-11 rounded-lg border border-line"
+          style={{ background: hex }}
+        />
+      ))}
+    </>
+  );
+}
+
+/**
+ * The ribbon (Batch 36, Sri: "make the more full layout of the word"): Undo and Redo always; Home,
+ * Insert, Layout and View as Word has them. The table and picture tools show while one is chosen.
+ */
+export function Toolbar(props: {
+  editor: Editor;
+  page?: PageLayout;
+  onPage?: (page: PageLayout) => void;
+  pageLocked?: boolean;
+  onFind?: () => void;
+  view?: DeskView;
+}) {
+  const { editor } = props;
+  // Two papers can sit side by side, each with its own bar: names must not clash.
+  const own = useId();
+  const [tab, setTab] = useState<RibbonTab>('Home');
   const state = useEditorState({
     editor,
-    selector: ({ editor: e }) => ({
-      style: e.isActive('heading', { level: 1 })
-        ? 'h1'
-        : e.isActive('heading', { level: 2 })
-          ? 'h2'
-          : e.isActive('heading', { level: 3 })
-            ? 'h3'
-            : 'p',
-      size: (e.getAttributes('textStyle').fontSize as string | undefined) ?? '',
-      bold: e.isActive('bold'),
-      italic: e.isActive('italic'),
-      underline: e.isActive('underline'),
-      left: e.isActive({ textAlign: 'left' }),
-      center: e.isActive({ textAlign: 'center' }),
-      right: e.isActive({ textAlign: 'right' }),
-      justify: e.isActive({ textAlign: 'justify' }),
-      bullets: e.isActive('bulletList'),
-      numbers: e.isActive('orderedList'),
-      inTable: e.isActive('table'),
-      picture: e.isActive('image'),
-      pictureAlign: (e.getAttributes('image').align as string | null) ?? 'left',
-      pictureWidth: (e.getAttributes('image').width as number | undefined) ?? 320,
-      pictureAlt: (e.getAttributes('image').alt as string | null) ?? '',
-      pictures: (() => {
-        let count = 0;
-        e.state.doc.descendants((n) => {
-          if (n.type.name === 'image') count += 1;
-        });
-        return count;
-      })(),
-      canUndo: e.can().undo(),
-      canRedo: e.can().redo(),
-      canMerge: e.can().mergeCells(),
-      canSplit: e.can().splitCell(),
-    }),
+    selector: ({ editor: e }) => {
+      const look = e.getAttributes('textStyle') as {
+        fontSize?: string;
+        fontFamily?: string | null;
+        color?: string | null;
+        backgroundColor?: string | null;
+      };
+      const block = (
+        e.isActive('heading') ? e.getAttributes('heading') : e.getAttributes('paragraph')
+      ) as { lineHeight?: string | null };
+      return {
+        style: e.isActive('heading', { level: 1 })
+          ? 'h1'
+          : e.isActive('heading', { level: 2 })
+            ? 'h2'
+            : e.isActive('heading', { level: 3 })
+              ? 'h3'
+              : 'p',
+        size: look.fontSize ?? '',
+        font: look.fontFamily ?? '',
+        colour: look.color ?? null,
+        highlight: look.backgroundColor ?? null,
+        lineHeight: block.lineHeight ?? '',
+        bold: e.isActive('bold'),
+        italic: e.isActive('italic'),
+        underline: e.isActive('underline'),
+        strike: e.isActive('strike'),
+        superscript: e.isActive('superscript'),
+        subscript: e.isActive('subscript'),
+        left: e.isActive({ textAlign: 'left' }),
+        center: e.isActive({ textAlign: 'center' }),
+        right: e.isActive({ textAlign: 'right' }),
+        justify: e.isActive({ textAlign: 'justify' }),
+        bullets: e.isActive('bulletList'),
+        numbers: e.isActive('orderedList'),
+        inTable: e.isActive('table'),
+        picture: e.isActive('image'),
+        pictureAlign: (e.getAttributes('image').align as string | null) ?? 'left',
+        pictureWidth: (e.getAttributes('image').width as number | undefined) ?? 320,
+        pictureAlt: (e.getAttributes('image').alt as string | null) ?? '',
+        pictures: (() => {
+          let count = 0;
+          e.state.doc.descendants((n) => {
+            if (n.type.name === 'image') count += 1;
+          });
+          return count;
+        })(),
+        canUndo: e.can().undo(),
+        canRedo: e.can().redo(),
+        canMerge: e.can().mergeCells(),
+        canSplit: e.can().splitCell(),
+      };
+    },
   });
   const run = () => editor.chain().focus();
   const [said, setSaid] = useState<string | null>(null);
@@ -262,17 +448,16 @@ function Toolbar({ editor }: { editor: Editor }) {
       .insertContent([{ type: 'image', attrs }, { type: 'paragraph' }])
       .run();
   };
-  return (
-    <div
-      role="toolbar"
-      aria-label="Writing tools"
-      className="sticky top-0 z-10 flex flex-wrap items-center gap-0.5 rounded-t-2xl border border-b-0 border-line bg-card px-2 py-1.5"
-    >
-      <label className="sr-only" htmlFor="editor-style">
+  const select = 'min-h-11 rounded-lg border border-line bg-card px-2 text-base';
+  const view = props.view;
+
+  const home = (
+    <>
+      <label className="sr-only" htmlFor={`${own}-style`}>
         Style
       </label>
       <select
-        id="editor-style"
+        id={`${own}-style`}
         value={state.style}
         onChange={(event) => {
           const v = event.target.value;
@@ -282,25 +467,45 @@ function Toolbar({ editor }: { editor: Editor }) {
               .setHeading({ level: Number(v.slice(1)) as 1 | 2 | 3 })
               .run();
         }}
-        className="min-h-11 rounded-lg border border-line bg-card px-2 text-base"
+        className={select}
       >
         <option value="p">Normal text</option>
         <option value="h1">Heading 1</option>
         <option value="h2">Heading 2</option>
         <option value="h3">Heading 3</option>
       </select>
-      <label className="sr-only" htmlFor="editor-size">
+      <label className="sr-only" htmlFor={`${own}-font`}>
+        Font
+      </label>
+      <select
+        id={`${own}-font`}
+        value={state.font}
+        onChange={(event) =>
+          run()
+            .setFont(event.target.value === '' ? null : event.target.value)
+            .run()
+        }
+        className={`${select} max-w-40`}
+      >
+        <option value="">Font (Calibri)</option>
+        {FONTS.map((font) => (
+          <option key={font} value={font} style={{ fontFamily: font }}>
+            {font}
+          </option>
+        ))}
+      </select>
+      <label className="sr-only" htmlFor={`${own}-size`}>
         Font size
       </label>
       <select
-        id="editor-size"
+        id={`${own}-size`}
         value={state.size}
         onChange={(event) => {
           const v = event.target.value;
           if (v === '') run().unsetFontSize().run();
           else run().setFontSize(v).run();
         }}
-        className="min-h-11 w-24 rounded-lg border border-line bg-card px-2 text-base"
+        className={select}
       >
         <option value="">Size</option>
         {FONT_SIZES.map((size) => (
@@ -319,6 +524,74 @@ function Toolbar({ editor }: { editor: Editor }) {
       <Tool name="Underline" on={state.underline} onClick={() => run().toggleUnderline().run()}>
         <UnderlineIcon className="size-5" aria-hidden="true" />
       </Tool>
+      <Tool name="Strikethrough" on={state.strike} onClick={() => run().toggleStrike().run()}>
+        <Strikethrough className="size-5" aria-hidden="true" />
+      </Tool>
+      <Tool
+        name="Superscript (Ctrl+.)"
+        on={state.superscript}
+        onClick={() => run().toggleSuperscript().run()}
+      >
+        <SuperscriptIcon className="size-5" aria-hidden="true" />
+      </Tool>
+      <Tool
+        name="Subscript (Ctrl+,)"
+        on={state.subscript}
+        onClick={() => run().toggleSubscript().run()}
+      >
+        <SubscriptIcon className="size-5" aria-hidden="true" />
+      </Tool>
+      <Dropdown
+        name="Text colour"
+        icon={<Baseline className="size-5" aria-hidden="true" />}
+        swatch={state.colour ?? '#000000'}
+      >
+        {(close) => (
+          <Swatches
+            colours={TEXT_COLOURS}
+            none="Automatic"
+            onPick={(hex) => {
+              run().setTextColour(hex).run();
+              close();
+            }}
+          />
+        )}
+      </Dropdown>
+      <Dropdown
+        name="Highlighter"
+        icon={<Highlighter className="size-5" aria-hidden="true" />}
+        swatch={state.highlight}
+      >
+        {(close) => (
+          <Swatches
+            colours={HIGHLIGHTS}
+            none="No highlight"
+            onPick={(hex) => {
+              run().setHighlighter(hex).run();
+              close();
+            }}
+          />
+        )}
+      </Dropdown>
+      <Tool
+        name="Clear formatting"
+        onClick={() => run().unsetAllMarks().unsetTextAlign().setLineHeight(null).run()}
+      >
+        <RemoveFormatting className="size-5" aria-hidden="true" />
+      </Tool>
+      <Gap />
+      <Tool name="Bulleted list" on={state.bullets} onClick={() => run().toggleBulletList().run()}>
+        <List className="size-5" aria-hidden="true" />
+      </Tool>
+      <Tool name="Numbered list" on={state.numbers} onClick={() => run().toggleOrderedList().run()}>
+        <ListOrdered className="size-5" aria-hidden="true" />
+      </Tool>
+      <Tool name="Decrease indent" onClick={() => run().indentLess().run()}>
+        <ListIndentDecrease className="size-5" aria-hidden="true" />
+      </Tool>
+      <Tool name="Increase indent" onClick={() => run().indentMore().run()}>
+        <ListIndentIncrease className="size-5" aria-hidden="true" />
+      </Tool>
       <Gap />
       <Tool name="Align left" on={state.left} onClick={() => void align('left')}>
         <AlignLeft className="size-5" aria-hidden="true" />
@@ -332,20 +605,39 @@ function Toolbar({ editor }: { editor: Editor }) {
       <Tool name="Justify" on={state.justify} onClick={() => void align('justify')}>
         <AlignJustify className="size-5" aria-hidden="true" />
       </Tool>
-      <Gap />
-      <Tool name="Bulleted list" on={state.bullets} onClick={() => run().toggleBulletList().run()}>
-        <List className="size-5" aria-hidden="true" />
-      </Tool>
-      <Tool name="Numbered list" on={state.numbers} onClick={() => run().toggleOrderedList().run()}>
-        <ListOrdered className="size-5" aria-hidden="true" />
-      </Tool>
-      <Tool name="Line across" onClick={() => run().setHorizontalRule().run()}>
-        <Minus className="size-5" aria-hidden="true" />
-      </Tool>
-      <Tool name="Start a new page" onClick={() => run().setPageBreak().run()}>
-        <SeparatorHorizontal className="size-5" aria-hidden="true" />
-      </Tool>
-      <Gap />
+      <label className="sr-only" htmlFor={`${own}-line`}>
+        Line spacing
+      </label>
+      <select
+        id={`${own}-line`}
+        value={state.lineHeight}
+        onChange={(event) =>
+          run()
+            .setLineHeight(event.target.value === '' ? null : event.target.value)
+            .run()
+        }
+        className={select}
+      >
+        <option value="">Line spacing</option>
+        {LINE_HEIGHTS.map((each) => (
+          <option key={each} value={each}>
+            {each}
+          </option>
+        ))}
+      </select>
+      {props.onFind !== undefined && (
+        <>
+          <Gap />
+          <Tool name="Find and replace (Ctrl+F)" onClick={props.onFind}>
+            <Search className="size-5" aria-hidden="true" />
+          </Tool>
+        </>
+      )}
+    </>
+  );
+
+  const insert = (
+    <>
       <Tool name="Add a picture" onClick={() => chooser.current?.click()}>
         <ImagePlus className="size-5" aria-hidden="true" />
       </Tool>
@@ -369,15 +661,158 @@ function Toolbar({ editor }: { editor: Editor }) {
       <Tool name="Add a signature" onClick={() => setSigning(true)}>
         <Signature className="size-5" aria-hidden="true" />
       </Tool>
-      <Gap />
       <Tool
         name="Insert a table"
         onClick={() => run().insertTable({ rows: 3, cols: 3, withHeaderRow: true }).run()}
       >
         <Table2 className="size-5" aria-hidden="true" />
       </Tool>
+      <Gap />
+      <Tool name="Start a new page" onClick={() => run().setPageBreak().run()}>
+        <SeparatorHorizontal className="size-5" aria-hidden="true" />
+      </Tool>
+      <Tool name="Line across" onClick={() => run().setHorizontalRule().run()}>
+        <Minus className="size-5" aria-hidden="true" />
+      </Tool>
+      <Gap />
+      <Dropdown name="Symbol" icon={<Omega className="size-5" aria-hidden="true" />}>
+        {(close) =>
+          SYMBOLS.map(([symbol, name]) => (
+            <button
+              key={symbol}
+              type="button"
+              title={name}
+              aria-label={name}
+              onMouseDown={(event) => event.preventDefault()}
+              onClick={() => {
+                run().insertContent(symbol).run();
+                close();
+              }}
+              className="grid size-11 place-items-center rounded-lg border border-line text-xl hover:bg-hover"
+            >
+              {symbol}
+            </button>
+          ))
+        }
+      </Dropdown>
+      <Tool
+        name="Today’s date"
+        onClick={() =>
+          run()
+            .insertContent(officeDay(officeToday({ now: new Date().toISOString() })))
+            .run()
+        }
+      >
+        <CalendarDays className="size-5" aria-hidden="true" />
+      </Tool>
+    </>
+  );
+
+  const layout =
+    props.page !== undefined && props.onPage !== undefined ? (
+      <PageSetup page={props.page} onChange={props.onPage} disabled={props.pageLocked} bare />
+    ) : (
+      <p className="text-base text-muted">The page is set where the paper is saved.</p>
+    );
+
+  const viewTab =
+    view === undefined ? (
+      <p className="text-base text-muted">Nothing to change here.</p>
+    ) : (
+      <>
+        <Tool name="Navigation pane" on={view.nav} onClick={() => view.setNav(!view.nav)}>
+          <PanelLeft className="size-5" aria-hidden="true" />
+        </Tool>
+        <Tool
+          name={view.full ? 'Leave full screen' : 'Full screen'}
+          on={view.full}
+          onClick={() => view.setFull(!view.full)}
+        >
+          {view.full ? (
+            <Minimize2 className="size-5" aria-hidden="true" />
+          ) : (
+            <Maximize2 className="size-5" aria-hidden="true" />
+          )}
+        </Tool>
+        <Gap />
+        <Tool
+          name="Zoom out"
+          disabled={view.zoom <= 50}
+          onClick={() => view.setZoom(Math.max(50, view.zoom - 10))}
+        >
+          <ZoomOut className="size-5" aria-hidden="true" />
+        </Tool>
+        <button
+          type="button"
+          onMouseDown={(event) => event.preventDefault()}
+          onClick={() => view.setZoom(100)}
+          className="min-h-11 rounded-lg px-3 text-base hover:bg-hover"
+        >
+          {view.zoom} % (back to 100 %)
+        </button>
+        <Tool
+          name="Zoom in"
+          disabled={view.zoom >= 200}
+          onClick={() => view.setZoom(Math.min(200, view.zoom + 10))}
+        >
+          <ZoomIn className="size-5" aria-hidden="true" />
+        </Tool>
+      </>
+    );
+
+  return (
+    <div
+      role="toolbar"
+      aria-label="Writing tools"
+      className="sticky top-0 z-10 rounded-t-2xl border border-b-0 border-line bg-card"
+    >
+      <div className="flex flex-wrap items-center gap-1 border-b border-line px-2 pt-1">
+        <div role="tablist" aria-label="Ribbon" className="flex flex-wrap">
+          {RIBBON_TABS.map((each) => (
+            <button
+              key={each}
+              type="button"
+              role="tab"
+              aria-selected={tab === each}
+              onMouseDown={(event) => event.preventDefault()}
+              onClick={() => setTab(each)}
+              className={`min-h-11 border-b-2 px-3 text-base font-semibold ${
+                tab === each
+                  ? 'border-blue text-blue'
+                  : 'border-transparent text-ink hover:bg-hover'
+              }`}
+            >
+              {each}
+            </button>
+          ))}
+        </div>
+        <span className="ml-auto flex">
+          <Tool name="Undo" disabled={!state.canUndo} onClick={() => run().undo().run()}>
+            <Undo2 className="size-5" aria-hidden="true" />
+          </Tool>
+          <Tool name="Redo" disabled={!state.canRedo} onClick={() => run().redo().run()}>
+            <Redo2 className="size-5" aria-hidden="true" />
+          </Tool>
+        </span>
+      </div>
+      <div
+        role="tabpanel"
+        aria-label={tab}
+        className="flex flex-wrap items-center gap-0.5 px-2 py-1.5"
+      >
+        {tab === 'Home' && home}
+        {tab === 'Insert' && insert}
+        {tab === 'Layout' && <div className="w-full">{layout}</div>}
+        {tab === 'View' && viewTab}
+      </div>
       {state.inTable && (
-        <>
+        <div
+          role="group"
+          aria-label="Table tools"
+          className="flex flex-wrap items-center gap-0.5 border-t border-line px-2 py-1.5"
+        >
+          <span className="px-2 text-base font-semibold text-muted">Table</span>
+
           <Tool name="Add a row below" onClick={() => run().addRowAfter().run()}>
             <Rows3 className="size-5" aria-hidden="true" />
           </Tool>
@@ -417,69 +852,63 @@ function Toolbar({ editor }: { editor: Editor }) {
           <Tool name="Remove the table" onClick={() => run().deleteTable().run()}>
             <Trash2 className="size-5" aria-hidden="true" />
           </Tool>
-        </>
+        </div>
       )}
-      <span className="ml-auto flex">
-        <Tool name="Undo" disabled={!state.canUndo} onClick={() => run().undo().run()}>
-          <Undo2 className="size-5" aria-hidden="true" />
-        </Tool>
-        <Tool name="Redo" disabled={!state.canRedo} onClick={() => run().redo().run()}>
-          <Redo2 className="size-5" aria-hidden="true" />
-        </Tool>
-      </span>
       {state.picture && (
-        <div className="flex w-full flex-wrap items-end gap-3 border-t border-line pt-2">
-          <label className="flex flex-col gap-1 text-base font-semibold">
-            Picture size
-            <select
-              className={field}
-              value={
-                PICTURE_WIDTHS.find(([w]) => w === state.pictureWidth)?.[0] ?? state.pictureWidth
-              }
-              onChange={(event) =>
-                run()
-                  .updateAttributes('image', { width: Number(event.target.value) })
-                  .run()
-              }
+        <div className="border-t border-line px-2 py-1.5">
+          <div className="flex w-full flex-wrap items-end gap-3 border-t border-line pt-2">
+            <label className="flex flex-col gap-1 text-base font-semibold">
+              Picture size
+              <select
+                className={field}
+                value={
+                  PICTURE_WIDTHS.find(([w]) => w === state.pictureWidth)?.[0] ?? state.pictureWidth
+                }
+                onChange={(event) =>
+                  run()
+                    .updateAttributes('image', { width: Number(event.target.value) })
+                    .run()
+                }
+              >
+                {!PICTURE_WIDTHS.some(([w]) => w === state.pictureWidth) && (
+                  <option value={state.pictureWidth}>As it is</option>
+                )}
+                {PICTURE_WIDTHS.map(([w, words]) => (
+                  <option key={w} value={w}>
+                    {words}
+                  </option>
+                ))}
+              </select>
+            </label>
+            <label className="flex min-w-48 flex-1 flex-col gap-1 text-base font-semibold">
+              Words for the picture, read aloud to people who cannot see it
+              <input
+                className={field}
+                value={state.pictureAlt}
+                maxLength={150}
+                onChange={(event) =>
+                  editor
+                    .chain()
+                    .updateAttributes('image', {
+                      alt: event.target.value === '' ? null : event.target.value,
+                    })
+                    .run()
+                }
+              />
+            </label>
+            <button
+              type="button"
+              onMouseDown={(event) => event.preventDefault()}
+              onClick={() => run().deleteSelection().run()}
+              className="min-h-11 rounded-lg px-3 text-base hover:bg-hover"
             >
-              {!PICTURE_WIDTHS.some(([w]) => w === state.pictureWidth) && (
-                <option value={state.pictureWidth}>As it is</option>
-              )}
-              {PICTURE_WIDTHS.map(([w, words]) => (
-                <option key={w} value={w}>
-                  {words}
-                </option>
-              ))}
-            </select>
-          </label>
-          <label className="flex min-w-48 flex-1 flex-col gap-1 text-base font-semibold">
-            Words for the picture, read aloud to people who cannot see it
-            <input
-              className={field}
-              value={state.pictureAlt}
-              maxLength={150}
-              onChange={(event) =>
-                editor
-                  .chain()
-                  .updateAttributes('image', {
-                    alt: event.target.value === '' ? null : event.target.value,
-                  })
-                  .run()
-              }
-            />
-          </label>
-          <button
-            type="button"
-            onMouseDown={(event) => event.preventDefault()}
-            onClick={() => run().deleteSelection().run()}
-            className="min-h-11 rounded-lg px-3 text-base hover:bg-hover"
-          >
-            Remove the picture
-          </button>
+              Remove the picture
+            </button>
+          </div>
         </div>
       )}
       {said !== null && (
-        <p role="alert" className="w-full rounded-lg bg-red-tint p-3 text-base text-red">
+        <p role="alert" className="m-2 rounded-lg bg-red-tint p-3 text-base text-red">
           {said}
         </p>
       )}
@@ -536,6 +965,7 @@ function SignaturePad(props: { onUse: (src: string) => void; onCancel: () => voi
   const canvas = useRef<HTMLCanvasElement>(null);
   const drawing = useRef(false);
   const [marked, setMarked] = useState(false);
+  const titleId = `${useId()}-sign`;
   useEffect(() => {
     const pad = canvas.current;
     const pen = pad?.getContext?.('2d');
@@ -557,11 +987,11 @@ function SignaturePad(props: { onUse: (src: string) => void; onCancel: () => voi
     <div
       role="dialog"
       aria-modal="true"
-      aria-labelledby="sign-title"
+      aria-labelledby={titleId}
       className="fixed inset-0 z-50 grid place-items-center bg-night/40 p-4"
     >
       <div className="w-full max-w-xl rounded-2xl bg-card p-5 shadow-lg">
-        <h2 id="sign-title" className="text-2xl font-bold">
+        <h2 id={titleId} className="text-2xl font-bold">
           Add a signature
         </h2>
         <p className="mt-1 text-base text-muted">
@@ -637,7 +1067,16 @@ const MARGIN_PADDING: Record<PageLayout['margins'], string> = {
 };
 
 /** The page the words sit on: white, as wide and with the margins it will print with. */
-function Sheet({ editor, page }: { editor: Editor; page: PageLayout }) {
+export function Sheet({
+  editor,
+  page,
+  zoom = 100,
+}: {
+  editor: Editor;
+  page: PageLayout;
+  /** The View tab's zoom, in per cent (Batch 36). */
+  zoom?: number;
+}) {
   const wide = page.orientation === 'landscape';
   const footer = [page.footer, page.pageNumbers ? 'Page 1 of …' : '']
     .filter((each) => each !== '')
@@ -648,6 +1087,7 @@ function Sheet({ editor, page }: { editor: Editor; page: PageLayout }) {
         className={`mx-auto rounded-sm bg-sheet px-5 py-6 shadow-sm ${MARGIN_PADDING[page.margins]} ${
           wide ? 'max-w-[72rem]' : 'max-w-[52rem]'
         }`}
+        style={zoom === 100 ? undefined : { zoom: zoom / 100 }}
       >
         {page.header !== '' && (
           <p className="mb-6 border-b border-line pb-2 text-center text-sm text-muted">
@@ -680,10 +1120,12 @@ const PAGE_CHOICES = {
 } as const;
 
 /** The page's settings: size, way up, margins, a line at the top and bottom, page numbers. */
-function PageSetup(props: {
+export function PageSetup(props: {
   page: PageLayout;
   onChange: (page: PageLayout) => void;
   disabled?: boolean;
+  /** Inside the ribbon's Layout tab: the settings alone, with no box to open. */
+  bare?: boolean;
 }) {
   const { page, onChange, disabled = false } = props;
   const set = <K extends keyof PageLayout>(key: K, value: PageLayout[K]) =>
@@ -705,53 +1147,60 @@ function PageSetup(props: {
       </select>
     </label>
   );
+  const settings = (
+    <fieldset
+      className={`grid gap-3 sm:grid-cols-3 ${props.bare === true ? '' : 'mt-3'}`}
+      disabled={disabled}
+    >
+      <legend className="sr-only">Page setup</legend>
+      {pick('size', 'Paper size')}
+      {pick('orientation', 'Way up')}
+      {pick('margins', 'Margins')}
+      <label className="flex flex-col gap-1 text-base font-semibold sm:col-span-3">
+        Line at the top of every page
+        <input
+          className={field}
+          value={page.header}
+          maxLength={200}
+          onChange={(event) => set('header', event.target.value)}
+        />
+      </label>
+      <label className="flex flex-col gap-1 text-base font-semibold sm:col-span-3">
+        Line at the bottom of every page
+        <input
+          className={field}
+          value={page.footer}
+          maxLength={200}
+          onChange={(event) => set('footer', event.target.value)}
+        />
+      </label>
+      <label className="flex min-h-11 items-center gap-2 text-lg sm:col-span-3">
+        <input
+          type="checkbox"
+          className="size-5"
+          checked={page.pageNumbers}
+          onChange={(event) => set('pageNumbers', event.target.checked)}
+        />
+        Number the pages (Page 1 of 3)
+      </label>
+      <p className="text-base text-muted sm:col-span-3">
+        The letterhead is chosen when the paper is sent out, so the same paper can go on any of the
+        office&rsquo;s letterheads.
+      </p>
+    </fieldset>
+  );
+  if (props.bare === true) return settings;
   return (
     <details className="mt-4 rounded-2xl border border-line bg-card p-4">
       <summary className="min-h-11 cursor-pointer content-center text-lg font-semibold">
         Page setup
       </summary>
-      <fieldset className="mt-3 grid gap-3 sm:grid-cols-3" disabled={disabled}>
-        <legend className="sr-only">Page setup</legend>
-        {pick('size', 'Paper size')}
-        {pick('orientation', 'Way up')}
-        {pick('margins', 'Margins')}
-        <label className="flex flex-col gap-1 text-base font-semibold sm:col-span-3">
-          Line at the top of every page
-          <input
-            className={field}
-            value={page.header}
-            maxLength={200}
-            onChange={(event) => set('header', event.target.value)}
-          />
-        </label>
-        <label className="flex flex-col gap-1 text-base font-semibold sm:col-span-3">
-          Line at the bottom of every page
-          <input
-            className={field}
-            value={page.footer}
-            maxLength={200}
-            onChange={(event) => set('footer', event.target.value)}
-          />
-        </label>
-        <label className="flex min-h-11 items-center gap-2 text-lg sm:col-span-3">
-          <input
-            type="checkbox"
-            className="size-5"
-            checked={page.pageNumbers}
-            onChange={(event) => set('pageNumbers', event.target.checked)}
-          />
-          Number the pages (Page 1 of 3)
-        </label>
-        <p className="text-base text-muted sm:col-span-3">
-          The letterhead is chosen when the paper is sent out, so the same paper can go on any of
-          the office&rsquo;s letterheads.
-        </p>
-      </fieldset>
+      {settings}
     </details>
   );
 }
 
-function useOfficeEditor(content: object, editable: boolean) {
+export function useOfficeEditor(content: object, editable: boolean) {
   return useEditor({
     extensions: EXTENSIONS,
     content,
@@ -764,6 +1213,9 @@ function useOfficeEditor(content: object, editable: boolean) {
         'aria-label': 'The paper',
         'aria-multiline': 'true',
         role: 'textbox',
+        // Batch 36: the browser's own spell check, in Indian English.
+        spellcheck: 'true',
+        lang: 'en-IN',
         class: 'min-h-[24rem] outline-none',
       },
     },
@@ -771,35 +1223,35 @@ function useOfficeEditor(content: object, editable: boolean) {
 }
 
 function EditPaper({ paper }: { paper: EditorPaper }) {
-  const client = useQueryClient();
   const navigate = useNavigate();
-  const editor = useOfficeEditor(paper.doc, paper.canSave);
-  const [note, setNote] = useState('');
-  const [page, setPage] = useState<PageLayout>(paper.page ?? PLAIN_PAGE);
-  const save = useMutation({
-    mutationFn: () =>
-      saveEditable(paper.id, {
-        baseVersion: paper.version,
-        doc: editor.getJSON(),
-        page,
-        ...(note.trim() === '' ? {} : { note: note.trim() }),
-      }),
-    onSuccess: async () => {
-      await client.invalidateQueries({ queryKey: ['document', paper.id] });
-      await client.invalidateQueries({ queryKey: ['preview', paper.id] });
-      void navigate(`/documents/${paper.id}`);
-    },
+  const [layout, setLayout] = useLayout(['one', 'output', 'two']);
+  const [everTwo, setEverTwo] = useState(layout === 'two');
+  const session = usePaperSession({ ...paper, page: paper.page ?? PLAIN_PAGE }, () => {
+    // One page goes back to the paper, as before; two sides stay, and the other side follows.
+    if (layout === 'one') void navigate(`/documents/${paper.id}`);
   });
+  const { editor, page, setPage, version } = session;
+  const writing = (
+    <WordDesk editor={editor} page={page} onPage={setPage} pageLocked={!paper.canSave} />
+  );
   return (
     <>
       <p className="text-lg text-muted">
         <Link to={`/documents/${paper.id}`} className="font-semibold text-blue underline">
           {paper.title}
         </Link>{' '}
-        · version {paper.version}
+        · version {version}
       </p>
       <h1 className="mt-1 text-3xl font-bold">Write in the app</h1>
-      {paper.warnings.length > 0 && (
+      <LayoutSwitch
+        layout={layout}
+        allowed={['one', 'output', 'two']}
+        onChange={(to) => {
+          setLayout(to);
+          if (to === 'two') setEverTwo(true);
+        }}
+      />
+      {layout !== 'two' && paper.warnings.length > 0 && (
         <ul
           role="status"
           className="mt-4 flex flex-col gap-1 rounded-xl border-l-4 border-amber bg-amber-tint p-4 text-lg"
@@ -809,43 +1261,55 @@ function EditPaper({ paper }: { paper: EditorPaper }) {
           ))}
         </ul>
       )}
-      {!paper.canSave && (
+      {layout !== 'two' && !paper.canSave && (
         <p role="status" className="mt-4 rounded-xl bg-hover p-4 text-lg">
           This is a stamped copy. It is read here, never changed.
         </p>
       )}
-      <PageSetup page={page} onChange={setPage} disabled={!paper.canSave} />
-      <div className="mt-5">
-        <Toolbar editor={editor} />
-        <Sheet editor={editor} page={page} />
-      </div>
-      {paper.canSave && (
-        <div className="mt-5 flex flex-col gap-3 sm:flex-row sm:items-end">
-          <label className="flex flex-1 flex-col gap-1 text-lg font-semibold">
-            What changed, in a few words (optional)
-            <input
-              className={field}
-              value={note}
-              maxLength={200}
-              onChange={(event) => setNote(event.target.value)}
-            />
-          </label>
-          <button
-            type="button"
-            className={strong}
-            disabled={save.isPending}
-            onClick={() => save.mutate()}
-          >
-            {save.isPending ? 'Saving…' : 'Save as a new version'}
-          </button>
-          <Link to={`/documents/${paper.id}`} className={`${plain} grid place-items-center`}>
-            Leave without saving
-          </Link>
+      <TwoColumns
+        single={layout === 'one'}
+        left={{
+          name: layout === 'two' ? 'This paper' : 'Writing',
+          body:
+            layout === 'two' ? (
+              <PaperSide
+                session={session}
+                heading={<h2 className="text-2xl font-bold">{paper.title}</h2>}
+              />
+            ) : (
+              writing
+            ),
+        }}
+        right={{
+          name: layout === 'two' ? 'The other paper' : 'Output and trace',
+          body: (
+            <>
+              {layout === 'output' && (
+                <SideViews
+                  views={['output', 'trace', 'trail']}
+                  label="What to show beside the writing"
+                  editor={editor}
+                  page={page}
+                  paperId={paper.id}
+                  title={paper.title}
+                  baseVersion={version}
+                />
+              )}
+              {/* Kept mounted once opened: switching layout never loses what was typed there. */}
+              {everTwo && (
+                <div hidden={layout !== 'two'}>
+                  <SecondPaper besideId={paper.id} />
+                </div>
+              )}
+            </>
+          ),
+        }}
+      />
+      {layout !== 'two' && (
+        <div className="mt-5">
+          <SaveRow session={session} leave />
         </div>
       )}
-      <div className="mt-3">
-        <Said error={save.error} />
-      </div>
     </>
   );
 }
@@ -853,8 +1317,16 @@ function EditPaper({ paper }: { paper: EditorPaper }) {
 /** /documents/:id/write — a paper opened in the office's editor. */
 export function EditorScreen() {
   const { id = '' } = useParams();
-  const paper = useQuery({ queryKey: ['editable', id], queryFn: () => fetchEditable(id) });
-  if (paper.isPending) return <Loading page what="the paper" />;
+  // Never kept once the editor closes: each opening reads the newest version, so a save stands on it.
+  const paper = useQuery({
+    queryKey: ['editable', id],
+    queryFn: () => fetchEditable(id),
+    gcTime: 0,
+    refetchOnWindowFocus: false,
+  });
+  // A copy from before this opening is never written on: wait for the one asked for now.
+  if (paper.isPending || (!paper.isFetchedAfterMount && !paper.isError))
+    return <Loading page what="the paper" />;
   if (paper.isError) {
     if (noSignal(paper.error)) return <NoSignal page onRetry={() => void paper.refetch()} />;
     return (
@@ -876,6 +1348,7 @@ export function NewPaperScreen() {
   const [title, setTitle] = useState('');
   const [mine, setMine] = useState(false);
   const [page, setPage] = useState<PageLayout>(PLAIN_PAGE);
+  const [layout, setLayout] = useLayout(['one', 'output']);
   const write = useMutation({
     mutationFn: () =>
       writeNewPaper({ title: title.trim(), doc: editor.getJSON(), page, private: mine }),
@@ -897,11 +1370,20 @@ export function NewPaperScreen() {
           onChange={(event) => setTitle(event.target.value)}
         />
       </label>
-      <PageSetup page={page} onChange={setPage} />
-      <div className="mt-5">
-        <Toolbar editor={editor} />
-        <Sheet editor={editor} page={page} />
-      </div>
+      <LayoutSwitch layout={layout} allowed={['one', 'output']} onChange={setLayout} />
+      <TwoColumns
+        single={layout === 'one'}
+        left={{
+          name: 'Writing',
+          body: <WordDesk editor={editor} page={page} onPage={setPage} />,
+        }}
+        right={{
+          name: 'Output',
+          body: layout === 'output' && (
+            <OutputView editor={editor} page={page} paperId={null} title={title || 'New paper'} />
+          ),
+        }}
+      />
       <div className="mt-5 flex flex-col gap-3 sm:flex-row sm:items-center">
         <label className="flex min-h-11 items-center gap-2 text-lg">
           <input
