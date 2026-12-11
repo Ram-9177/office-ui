@@ -1,6 +1,6 @@
 import { fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { beforeEach, describe, expect, it } from 'vitest';
-import { api, type EditorPaper } from '../src/api';
+import { api, PLAIN_PAGE, type EditorPaper } from '../src/api';
 import { App } from '../src/App';
 import { session } from '../src/session';
 import { DRAFT_CARD, fakeApi, no, usual, type Answer, type Call } from './support/api';
@@ -26,6 +26,7 @@ const PAPER: EditorPaper = {
       { type: 'paragraph', content: [{ type: 'text', text: 'To the District Fire Officer' }] },
     ],
   },
+  page: PLAIN_PAGE,
   warnings: [],
 };
 const opens = (paper: EditorPaper) => (call: Call) =>
@@ -60,6 +61,7 @@ atEachSize(() => {
         'Bulleted list',
         'Numbered list',
         'Insert a table',
+        'Start a new page',
         'Undo',
         'Redo',
       ]) {
@@ -93,6 +95,63 @@ atEachSize(() => {
       expect(sent.baseVersion).toBe(3);
       expect(sent.note).toBe('Added the date');
       expect(JSON.stringify(sent.doc)).toContain('To the District Fire Officer');
+    });
+
+    it('opens with the paper’s page, shows its top and bottom lines, and saves the page set', async () => {
+      office((call) => {
+        if (call.method === 'PUT' && call.url === `/documents/${CARD.id}/editable`)
+          return { status: 201, data: { version: 4 } };
+        return opens({
+          ...PAPER,
+          page: { ...PLAIN_PAGE, header: 'Confidential', footer: 'St. Mary’s Group' },
+        })(call);
+      });
+      at(`/documents/${CARD.id}/write`);
+      render(<App dev={false} />);
+      await screen.findByRole('textbox', { name: 'The paper' });
+      expect(screen.getByText('Confidential')).toBeTruthy();
+      expect(screen.getByText('St. Mary’s Group')).toBeTruthy();
+      fireEvent.change(screen.getByLabelText('Way up'), { target: { value: 'landscape' } });
+      fireEvent.change(screen.getByLabelText('Margins'), { target: { value: 'narrow' } });
+      fireEvent.click(screen.getByLabelText('Number the pages (Page 1 of 3)'));
+      expect(screen.getByText('St. Mary’s Group · Page 1 of …')).toBeTruthy();
+      fireEvent.click(screen.getByRole('button', { name: 'Save as a new version' }));
+      await waitFor(() => expect(calls.some((c) => c.method === 'PUT')).toBe(true));
+      const sent = calls.find((c) => c.method === 'PUT')?.body as { page: unknown };
+      expect(sent.page).toEqual({
+        size: 'A4',
+        orientation: 'landscape',
+        margins: 'narrow',
+        header: 'Confidential',
+        footer: 'St. Mary’s Group',
+        pageNumbers: true,
+      });
+    });
+
+    it('a new page goes into the paper and is saved as a page break', async () => {
+      office((call) => {
+        if (call.method === 'PUT') return { status: 201, data: { version: 4 } };
+        return opens(PAPER)(call);
+      });
+      at(`/documents/${CARD.id}/write`);
+      render(<App dev={false} />);
+      const sheet = await screen.findByRole('textbox', { name: 'The paper' });
+      fireEvent.click(screen.getByRole('button', { name: 'Start a new page' }));
+      expect(within(sheet).getByRole('separator', { name: 'New page' })).toBeTruthy();
+      fireEvent.click(screen.getByRole('button', { name: 'Save as a new version' }));
+      await waitFor(() => expect(calls.some((c) => c.method === 'PUT')).toBe(true));
+      // The break is followed by a line to write on, so the next letter typed does not replace it.
+      expect(JSON.stringify(calls.find((c) => c.method === 'PUT')?.body)).toContain(
+        '{"type":"pageBreak"},{"type":"paragraph"',
+      );
+    });
+
+    it('a stamped copy shows its page setup but cannot change it', async () => {
+      office(opens({ ...PAPER, canSave: false }));
+      at(`/documents/${CARD.id}/write`);
+      render(<App dev={false} />);
+      await screen.findByRole('textbox', { name: 'The paper' });
+      expect(screen.getByLabelText<HTMLSelectElement>('Paper size').disabled).toBe(true);
     });
 
     it('when someone saved meanwhile, says so in the server’s words and keeps the writing', async () => {
@@ -159,7 +218,11 @@ atEachSize(() => {
         private: boolean;
         doc: { type: string };
       };
-      expect(sent).toMatchObject({ title: 'Letter to the Collector', private: true });
+      expect(sent).toMatchObject({
+        title: 'Letter to the Collector',
+        private: true,
+        page: PLAIN_PAGE,
+      });
       expect(sent.doc.type).toBe('doc');
     });
 

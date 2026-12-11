@@ -1,3 +1,4 @@
+import { Node } from '@tiptap/core';
 import { EditorContent, useEditor, useEditorState, type Editor } from '@tiptap/react';
 import StarterKit from '@tiptap/starter-kit';
 import { TableKit } from '@tiptap/extension-table';
@@ -17,6 +18,7 @@ import {
   Minus,
   Redo2,
   Rows3,
+  SeparatorHorizontal,
   Table2,
   TableCellsMerge,
   TableCellsSplit,
@@ -29,10 +31,12 @@ import { Link, useNavigate, useParams } from 'react-router';
 import {
   fetchEditable,
   noSignal,
+  PLAIN_PAGE,
   saveEditable,
   sentenceOf,
   writeNewPaper,
   type EditorPaper,
+  type PageLayout,
 } from '../api';
 import { Failed, Loading, NoSignal } from '../ui/states';
 import { field, plain, Said, strong } from '../ui/words';
@@ -46,6 +50,42 @@ import { field, plain, Said, strong } from '../ui/words';
  */
 
 const FONT_SIZES = [9, 10, 11, 12, 14, 16, 18, 20, 24, 28] as const;
+
+/** A new page starts here (Batch 33): shown as a dashed line, written as a page break in Word. */
+const PageBreak = Node.create({
+  name: 'pageBreak',
+  group: 'block',
+  atom: true,
+  selectable: true,
+  parseHTML: () => [{ tag: 'div[data-page-break]' }],
+  renderHTML: () => [
+    'div',
+    {
+      'data-page-break': '',
+      class: 'office-page-break',
+      role: 'separator',
+      'aria-label': 'New page',
+    },
+    'New page',
+  ],
+  addCommands() {
+    return {
+      setPageBreak:
+        () =>
+        ({ chain }) =>
+          // The writing goes on in a new line after the break, so typing never replaces it.
+          chain()
+            .insertContent([{ type: this.name }, { type: 'paragraph' }])
+            .run(),
+    };
+  },
+});
+
+declare module '@tiptap/core' {
+  interface Commands<ReturnType> {
+    pageBreak: { setPageBreak: () => ReturnType };
+  }
+}
 
 const EXTENSIONS = [
   StarterKit.configure({
@@ -61,6 +101,7 @@ const EXTENSIONS = [
   FontSize,
   TextAlign.configure({ types: ['heading', 'paragraph'] }),
   TableKit.configure({ table: { resizable: false } }),
+  PageBreak,
 ];
 
 const EMPTY = { type: 'doc', content: [{ type: 'paragraph' }] };
@@ -202,6 +243,9 @@ function Toolbar({ editor }: { editor: Editor }) {
       <Tool name="Line across" onClick={() => run().setHorizontalRule().run()}>
         <Minus className="size-5" aria-hidden="true" />
       </Tool>
+      <Tool name="Start a new page" onClick={() => run().setPageBreak().run()}>
+        <SeparatorHorizontal className="size-5" aria-hidden="true" />
+      </Tool>
       <Gap />
       <Tool
         name="Insert a table"
@@ -264,15 +308,124 @@ function Toolbar({ editor }: { editor: Editor }) {
   );
 }
 
-/** The page the words sit on: white, with Word's margins, so it looks as it will print. */
-function Sheet({ editor }: { editor: Editor }) {
+const MARGIN_PADDING: Record<PageLayout['margins'], string> = {
+  narrow: 'sm:px-8 sm:py-8',
+  normal: 'sm:px-16 sm:py-14',
+  wide: 'sm:px-24 sm:py-20',
+};
+
+/** The page the words sit on: white, as wide and with the margins it will print with. */
+function Sheet({ editor, page }: { editor: Editor; page: PageLayout }) {
+  const wide = page.orientation === 'landscape';
+  const footer = [page.footer, page.pageNumbers ? 'Page 1 of …' : '']
+    .filter((each) => each !== '')
+    .join(' · ');
   return (
     <div className="rounded-b-2xl border border-line bg-paper p-3 sm:p-6">
-      <EditorContent
-        editor={editor}
-        className="office-editor mx-auto max-w-[52rem] rounded-sm bg-sheet px-5 py-8 shadow-sm sm:px-16 sm:py-14"
-      />
+      <div
+        className={`mx-auto rounded-sm bg-sheet px-5 py-6 shadow-sm ${MARGIN_PADDING[page.margins]} ${
+          wide ? 'max-w-[72rem]' : 'max-w-[52rem]'
+        }`}
+      >
+        {page.header !== '' && (
+          <p className="mb-6 border-b border-line pb-2 text-center text-sm text-muted">
+            {page.header}
+          </p>
+        )}
+        <EditorContent editor={editor} className="office-editor" />
+        {footer !== '' && (
+          <p className="mt-6 border-t border-line pt-2 text-center text-sm text-muted">{footer}</p>
+        )}
+      </div>
     </div>
+  );
+}
+
+const PAGE_CHOICES = {
+  size: [
+    ['A4', 'A4'],
+    ['Letter', 'Letter'],
+  ],
+  orientation: [
+    ['portrait', 'Upright'],
+    ['landscape', 'Sideways'],
+  ],
+  margins: [
+    ['narrow', 'Narrow'],
+    ['normal', 'Normal'],
+    ['wide', 'Wide'],
+  ],
+} as const;
+
+/** The page's settings: size, way up, margins, a line at the top and bottom, page numbers. */
+function PageSetup(props: {
+  page: PageLayout;
+  onChange: (page: PageLayout) => void;
+  disabled?: boolean;
+}) {
+  const { page, onChange, disabled = false } = props;
+  const set = <K extends keyof PageLayout>(key: K, value: PageLayout[K]) =>
+    onChange({ ...page, [key]: value });
+  const pick = (key: 'size' | 'orientation' | 'margins', label: string) => (
+    <label className="flex flex-col gap-1 text-base font-semibold">
+      {label}
+      <select
+        className={field}
+        value={page[key]}
+        disabled={disabled}
+        onChange={(event) => set(key, event.target.value as never)}
+      >
+        {PAGE_CHOICES[key].map(([value, words]) => (
+          <option key={value} value={value}>
+            {words}
+          </option>
+        ))}
+      </select>
+    </label>
+  );
+  return (
+    <details className="mt-4 rounded-2xl border border-line bg-card p-4">
+      <summary className="min-h-11 cursor-pointer content-center text-lg font-semibold">
+        Page setup
+      </summary>
+      <fieldset className="mt-3 grid gap-3 sm:grid-cols-3" disabled={disabled}>
+        <legend className="sr-only">Page setup</legend>
+        {pick('size', 'Paper size')}
+        {pick('orientation', 'Way up')}
+        {pick('margins', 'Margins')}
+        <label className="flex flex-col gap-1 text-base font-semibold sm:col-span-3">
+          Line at the top of every page
+          <input
+            className={field}
+            value={page.header}
+            maxLength={200}
+            onChange={(event) => set('header', event.target.value)}
+          />
+        </label>
+        <label className="flex flex-col gap-1 text-base font-semibold sm:col-span-3">
+          Line at the bottom of every page
+          <input
+            className={field}
+            value={page.footer}
+            maxLength={200}
+            onChange={(event) => set('footer', event.target.value)}
+          />
+        </label>
+        <label className="flex min-h-11 items-center gap-2 text-lg sm:col-span-3">
+          <input
+            type="checkbox"
+            className="size-5"
+            checked={page.pageNumbers}
+            onChange={(event) => set('pageNumbers', event.target.checked)}
+          />
+          Number the pages (Page 1 of 3)
+        </label>
+        <p className="text-base text-muted sm:col-span-3">
+          The letterhead is chosen when the paper is sent out, so the same paper can go on any of
+          the office&rsquo;s letterheads.
+        </p>
+      </fieldset>
+    </details>
   );
 }
 
@@ -300,11 +453,13 @@ function EditPaper({ paper }: { paper: EditorPaper }) {
   const navigate = useNavigate();
   const editor = useOfficeEditor(paper.doc, paper.canSave);
   const [note, setNote] = useState('');
+  const [page, setPage] = useState<PageLayout>(paper.page ?? PLAIN_PAGE);
   const save = useMutation({
     mutationFn: () =>
       saveEditable(paper.id, {
         baseVersion: paper.version,
         doc: editor.getJSON(),
+        page,
         ...(note.trim() === '' ? {} : { note: note.trim() }),
       }),
     onSuccess: async () => {
@@ -337,9 +492,10 @@ function EditPaper({ paper }: { paper: EditorPaper }) {
           This is a stamped copy. It is read here, never changed.
         </p>
       )}
+      <PageSetup page={page} onChange={setPage} disabled={!paper.canSave} />
       <div className="mt-5">
         <Toolbar editor={editor} />
-        <Sheet editor={editor} />
+        <Sheet editor={editor} page={page} />
       </div>
       {paper.canSave && (
         <div className="mt-5 flex flex-col gap-3 sm:flex-row sm:items-end">
@@ -397,8 +553,10 @@ export function NewPaperScreen() {
   const editor = useOfficeEditor(EMPTY, true);
   const [title, setTitle] = useState('');
   const [mine, setMine] = useState(false);
+  const [page, setPage] = useState<PageLayout>(PLAIN_PAGE);
   const write = useMutation({
-    mutationFn: () => writeNewPaper({ title: title.trim(), doc: editor.getJSON(), private: mine }),
+    mutationFn: () =>
+      writeNewPaper({ title: title.trim(), doc: editor.getJSON(), page, private: mine }),
     onSuccess: () => void navigate('/inbox'),
   });
   return (
@@ -417,9 +575,10 @@ export function NewPaperScreen() {
           onChange={(event) => setTitle(event.target.value)}
         />
       </label>
+      <PageSetup page={page} onChange={setPage} />
       <div className="mt-5">
         <Toolbar editor={editor} />
-        <Sheet editor={editor} />
+        <Sheet editor={editor} page={page} />
       </div>
       <div className="mt-5 flex flex-col gap-3 sm:flex-row sm:items-center">
         <label className="flex min-h-11 items-center gap-2 text-lg">

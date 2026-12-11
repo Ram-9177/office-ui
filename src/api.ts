@@ -1649,14 +1649,36 @@ export interface EditorPaper {
   version: number;
   canSave: boolean;
   doc: object;
+  /** The page: size, way up, margins, top and bottom lines, page numbers (Batch 33). */
+  page: PageLayout;
   warnings: string[];
 }
+export interface PageLayout {
+  size: 'A4' | 'Letter';
+  orientation: 'portrait' | 'landscape';
+  margins: 'narrow' | 'normal' | 'wide';
+  header: string;
+  footer: string;
+  pageNumbers: boolean;
+}
+export const PLAIN_PAGE: PageLayout = {
+  size: 'A4',
+  orientation: 'portrait',
+  margins: 'normal',
+  header: '',
+  footer: '',
+  pageNumbers: false,
+};
 export const fetchEditable = async (id: string) =>
   (await api.get<EditorPaper>(`/documents/${id}/editable`)).data;
 export const saveEditable = async (
   id: string,
-  sent: { baseVersion: number; doc: object; note?: string },
+  sent: { baseVersion: number; doc: object; page: PageLayout; note?: string },
 ) => (await api.put<{ version: number }>(`/documents/${id}/editable`, sent)).data;
 /** A new paper written in the app: it arrives in the Inbox as a .docx, to be filed like any other. */
-export const writeNewPaper = async (sent: { title: string; doc: object; private: boolean }) =>
-  (await api.post<{ id: string }>('/inbox/written', sent)).data;
+export const writeNewPaper = async (sent: {
+  title: string;
+  doc: object;
+  page: PageLayout;
+  private: boolean;
+}) => (await api.post<{ id: string }>('/inbox/written', sent)).data;
