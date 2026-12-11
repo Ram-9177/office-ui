@@ -225,3 +225,17 @@
 .office-editor .ProseMirror-selectednode {
   outline: 2px solid var(--color-blue);
 }
+
+/* A new page in the office's editor (Batch 33). */
+.office-editor .office-page-break {
+  margin: 1.5rem 0;
+  border-top: 2px dashed var(--color-line);
+  padding-top: 0.25rem;
+  text-align: center;
+  font-size: 0.875rem;
+  color: var(--color-muted);
+  user-select: none;
+}
+.office-editor .office-page-break.ProseMirror-selectednode {
+  outline: 2px solid var(--color-blue);
+}
