@@ -41,6 +41,7 @@ import {
   type PageLayout,
 } from '../api';
 import { Failed, Loading, NoSignal } from '../ui/states';
+import { ChangesSoFar, PrintPreview, type DocNode } from './editorSide';
 import { firstWidth, PICTURE_COUNT, PICTURE_WIDTHS, pictureFromFile } from './picture';
 import { field, plain, Said, strong } from '../ui/words';
 
@@ -751,6 +752,89 @@ function PageSetup(props: {
   );
 }
 
+type Beside = 'none' | 'preview' | 'changes';
+
+/** The paper as it stands, a moment after the person stops typing. */
+function useLiveDoc(editor: Editor): DocNode {
+  const [doc, setDoc] = useState<DocNode>(() => editor.getJSON() as DocNode);
+  useEffect(() => {
+    let wait: ReturnType<typeof setTimeout> | undefined;
+    const changed = () => {
+      clearTimeout(wait);
+      wait = setTimeout(() => setDoc(editor.getJSON() as DocNode), 250);
+    };
+    editor.on('update', changed);
+    return () => {
+      clearTimeout(wait);
+      editor.off('update', changed);
+    };
+  }, [editor]);
+  return doc;
+}
+
+/** Choose what sits beside the writing: nothing, the printed pages, or the changes so far. */
+function BesideChooser(props: { value: Beside; onChange: (to: Beside) => void; changes: boolean }) {
+  const choices: [Beside, string][] = [
+    ['none', 'Writing only'],
+    ['preview', 'Beside it: as it prints'],
+    ...(props.changes ? ([['changes', 'Beside it: the changes']] as [Beside, string][]) : []),
+  ];
+  return (
+    <div role="radiogroup" aria-label="Side by side" className="mt-4 flex flex-wrap gap-2">
+      {choices.map(([key, words]) => (
+        <button
+          key={key}
+          type="button"
+          role="radio"
+          aria-checked={props.value === key}
+          onClick={() => props.onChange(key)}
+          className={`min-h-11 rounded-xl border px-4 text-base font-semibold ${
+            props.value === key
+              ? 'border-blue bg-blue text-white'
+              : 'border-line bg-card hover:bg-hover'
+          }`}
+        >
+          {words}
+        </button>
+      ))}
+    </div>
+  );
+}
+
+/** The writing, and beside it what was chosen: one column on a phone, two from a laptop up. */
+function WithBeside(props: {
+  editor: Editor;
+  page: PageLayout;
+  beside: Beside;
+  opened?: { doc: DocNode; version: number };
+}) {
+  const live = useLiveDoc(props.editor);
+  const two = props.beside !== 'none';
+  return (
+    <div className={`mt-3 grid gap-x-4 ${two ? 'xl:grid-cols-2' : ''}`}>
+      {/* The tools span both columns, so they keep one row on a laptop. */}
+      <div className={two ? 'xl:col-span-2' : ''}>
+        <Toolbar editor={props.editor} />
+      </div>
+      <div className="min-w-0">
+        <Sheet editor={props.editor} page={props.page} />
+      </div>
+      {two && (
+        <aside
+          aria-label={props.beside === 'preview' ? 'As it will print' : 'The changes'}
+          className="mt-4 min-w-0 rounded-2xl border border-line bg-paper p-3 sm:p-5 xl:mt-0 xl:sticky xl:top-4 xl:max-h-[calc(100vh-2rem)] xl:overflow-y-auto"
+        >
+          {props.beside === 'preview' ? (
+            <PrintPreview doc={live} page={props.page} />
+          ) : props.opened !== undefined ? (
+            <ChangesSoFar before={props.opened.doc} after={live} version={props.opened.version} />
+          ) : null}
+        </aside>
+      )}
+    </div>
+  );
+}
+
 function useOfficeEditor(content: object, editable: boolean) {
   return useEditor({
     extensions: EXTENSIONS,
@@ -776,6 +860,7 @@ function EditPaper({ paper }: { paper: EditorPaper }) {
   const editor = useOfficeEditor(paper.doc, paper.canSave);
   const [note, setNote] = useState('');
   const [page, setPage] = useState<PageLayout>(paper.page ?? PLAIN_PAGE);
+  const [beside, setBeside] = useState<Beside>('none');
   const save = useMutation({
     mutationFn: () =>
       saveEditable(paper.id, {
@@ -815,10 +900,13 @@ function EditPaper({ paper }: { paper: EditorPaper }) {
         </p>
       )}
       <PageSetup page={page} onChange={setPage} disabled={!paper.canSave} />
-      <div className="mt-5">
-        <Toolbar editor={editor} />
-        <Sheet editor={editor} page={page} />
-      </div>
+      <BesideChooser value={beside} onChange={setBeside} changes={paper.canSave} />
+      <WithBeside
+        editor={editor}
+        page={page}
+        beside={beside}
+        opened={{ doc: paper.doc as DocNode, version: paper.version }}
+      />
       {paper.canSave && (
         <div className="mt-5 flex flex-col gap-3 sm:flex-row sm:items-end">
           <label className="flex flex-1 flex-col gap-1 text-lg font-semibold">
@@ -876,6 +964,7 @@ export function NewPaperScreen() {
   const [title, setTitle] = useState('');
   const [mine, setMine] = useState(false);
   const [page, setPage] = useState<PageLayout>(PLAIN_PAGE);
+  const [beside, setBeside] = useState<Beside>('none');
   const write = useMutation({
     mutationFn: () =>
       writeNewPaper({ title: title.trim(), doc: editor.getJSON(), page, private: mine }),
@@ -898,10 +987,8 @@ export function NewPaperScreen() {
         />
       </label>
       <PageSetup page={page} onChange={setPage} />
-      <div className="mt-5">
-        <Toolbar editor={editor} />
-        <Sheet editor={editor} page={page} />
-      </div>
+      <BesideChooser value={beside} onChange={setBeside} changes={false} />
+      <WithBeside editor={editor} page={page} beside={beside} />
       <div className="mt-5 flex flex-col gap-3 sm:flex-row sm:items-center">
         <label className="flex min-h-11 items-center gap-2 text-lg">
           <input

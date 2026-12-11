@@ -362,3 +362,50 @@ atEachSize(() => {
     });
   });
 });
+
+/** Batch 35: side by side while writing. */
+atEachSize(() => {
+  describe('side by side', () => {
+    it('beside the writing, the changes from the version opened follow the typing', async () => {
+      office(opens(PAPER));
+      at(`/documents/${CARD.id}/write`);
+      render(<App dev={false} />);
+      await screen.findByRole('textbox', { name: 'The paper' });
+      fireEvent.click(screen.getByRole('radio', { name: 'Beside it: the changes' }));
+      const pane = await screen.findByRole('region', { name: 'Changes from version 3' });
+      expect(within(pane).getByRole('status').textContent).toBe('No changes yet from version 3.');
+      const bar = screen.getByRole('toolbar', { name: 'Writing tools' });
+      fireEvent.click(within(bar).getByRole('button', { name: 'Line across' }));
+      await waitFor(() =>
+        expect(within(pane).getByRole('status').textContent).toBe('1 change from version 3'),
+      );
+      expect(within(pane).getByText('Added:')).toBeTruthy();
+    });
+
+    it('beside the writing, the pages as they print, with the top and bottom lines', async () => {
+      office(
+        opens({ ...PAPER, page: { ...PLAIN_PAGE, header: 'Confidential', pageNumbers: true } }),
+      );
+      at(`/documents/${CARD.id}/write`);
+      render(<App dev={false} />);
+      await screen.findByRole('textbox', { name: 'The paper' });
+      fireEvent.click(screen.getByRole('radio', { name: 'Beside it: as it prints' }));
+      const page = await screen.findByRole('article', { name: 'Page 1 of 1' });
+      expect(within(page).getByText('Fire NOC')).toBeTruthy();
+      expect(within(page).getByText('Confidential')).toBeTruthy();
+      expect(within(page).getByText('Page 1 of 1')).toBeTruthy();
+      fireEvent.click(screen.getByRole('button', { name: 'Start a new page' }));
+      expect(await screen.findByRole('article', { name: 'Page 2 of 2' })).toBeTruthy();
+      fireEvent.click(screen.getByRole('radio', { name: 'Writing only' }));
+      expect(screen.queryByRole('article')).toBeNull();
+    });
+
+    it('a new paper offers the printed pages beside it, and no changes (there is nothing before it)', async () => {
+      at('/write');
+      render(<App dev={false} />);
+      await screen.findByRole('heading', { name: 'Write a new paper' });
+      expect(screen.getByRole('radio', { name: 'Beside it: as it prints' })).toBeTruthy();
+      expect(screen.queryByRole('radio', { name: 'Beside it: the changes' })).toBeNull();
+    });
+  });
+});
