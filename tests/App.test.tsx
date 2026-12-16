@@ -51,9 +51,7 @@ describe('the dev page exists only in development', () => {
     expect(window.location.pathname).toBe('/dev');
     fireEvent.click(await screen.findByRole('button', { name: 'Babu' }));
 
-    expect(
-      await screen.findByRole('heading', { name: /^Good (morning|afternoon|evening)(, \S+)?$/ }),
-    ).toBeTruthy();
+    expect(await screen.findByRole('heading', { name: /^Welcome(, \S+)?$/ })).toBeTruthy();
     expect(calls.find((call) => call.url === '/me')?.pass).toBe('pass-of-babu');
   });
 });
