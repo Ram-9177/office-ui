@@ -1,16 +1,13 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useState } from 'react';
-import { useLocation } from 'react-router';
 import {
   changeMyPassword,
-  confirmAuthenticator,
   fetchLogins,
   fetchMyLogin,
   fetchPeople,
   giveLogin,
   noSignal,
   resetLogin,
-  startAuthenticator,
   switchLogin,
   type GivenLogin,
   type LoginState,
@@ -20,12 +17,6 @@ import { officeTime } from '../time';
 import { Empty, Failed, Loading, NoSignal } from '../ui/states';
 import { Card, field, plain, Said, strong } from '../ui/words';
 import { SecretInput } from '../ui/SecretInput';
-
-const AUTHENTICATOR: Record<LoginState['authenticator'], string> = {
-  on: 'Authenticator app: on',
-  pending: 'Authenticator app: being set up',
-  off: 'Authenticator app: not set up',
-};
 
 /** What became of a login given or reset: mailed, or a password shown once to hand over in person. */
 interface Given {
@@ -205,10 +196,9 @@ function LoginLine(props: {
   onDone: () => void;
 }) {
   const { row } = props;
-  const [alsoAuthenticator, setAlsoAuthenticator] = useState(false);
   const [mail, setMail] = useState(true);
   const reset = useMutation({
-    mutationFn: () => resetLogin(row.id, alsoAuthenticator, mail),
+    mutationFn: () => resetLogin(row.id, mail),
     onSuccess: (done) => props.onGiven(done),
   });
   const flip = useMutation({
@@ -230,8 +220,7 @@ function LoginLine(props: {
         <span className="font-mono">{row.login}</span>
       </p>
       <p className="text-base text-muted">
-        {AUTHENTICATOR[row.authenticator]} · last signed in{' '}
-        {row.lastSignInAt === null ? 'never' : officeTime(row.lastSignInAt)}
+        Last signed in {row.lastSignInAt === null ? 'never' : officeTime(row.lastSignInAt)}
       </p>
       {states.map((each) => (
         <p key={each} className="text-base font-semibold text-red">
@@ -249,15 +238,6 @@ function LoginLine(props: {
               Reset the password
             </summary>
             <div className="flex flex-col gap-3 pb-2">
-              <label className="flex min-h-12 items-center gap-3 text-lg">
-                <input
-                  type="checkbox"
-                  className="size-6"
-                  checked={alsoAuthenticator}
-                  onChange={(event) => setAlsoAuthenticator(event.target.checked)}
-                />
-                Reset the authenticator app too (a lost or new phone)
-              </label>
               <MailBox on={mail} onChange={setMail} />
               <Said error={reset.error} />
               <button
@@ -287,13 +267,9 @@ function LoginLine(props: {
   );
 }
 
-/** Your own sign-in: change your password, and set up an authenticator app. */
+/** Your own sign-in: change your password. (Sri, 11 Dec 2026: no authenticator app.) */
 export function MySignIn() {
-  const client = useQueryClient();
   const mine = useQuery({ queryKey: ['my-login'], queryFn: fetchMyLogin });
-  const again = () => void client.invalidateQueries({ queryKey: ['my-login'] });
-  const needsAuthenticator =
-    new URLSearchParams(useLocation().search).get('needs') === 'authenticator';
 
   if (mine.isPending) return <Loading page what="your sign-in" />;
   if (mine.isError) {
@@ -307,15 +283,6 @@ export function MySignIn() {
   return (
     <>
       <h1 className="text-4xl font-bold">Your sign-in</h1>
-      {login.login !== null && login.authenticator !== 'on' && needsAuthenticator && (
-        <p
-          role="alert"
-          className="mt-3 rounded-xl border-l-4 border-amber bg-amber-tint p-4 text-lg"
-        >
-          Your login can let people into the office, which holds confidential papers. Set up an
-          authenticator app below before you go on.
-        </p>
-      )}
       {login.login === null ? (
         <p className="mt-3 text-lg">
           You have no login of your own yet. Ask the admin of the office to give you one.
@@ -326,9 +293,8 @@ export function MySignIn() {
             Login name <span className="font-mono font-bold text-ink">{login.login}</span> ·
             password set {officeTime(login.passwordSetAt)}
           </p>
-          <div className="mt-6 grid gap-5 xl:grid-cols-2">
+          <div className="mt-6 max-w-2xl">
             <ChangePassword />
-            <Authenticator state={login.authenticator} onDone={again} />
           </div>
         </>
       )}
@@ -388,91 +354,6 @@ function ChangePassword() {
       >
         Change my password
       </button>
-    </Card>
-  );
-}
-
-function Authenticator(props: { state: LoginState['authenticator']; onDone: () => void }) {
-  const [code, setCode] = useState('');
-  const start = useMutation({ mutationFn: startAuthenticator });
-  const confirm = useMutation({
-    mutationFn: () => confirmAuthenticator(code),
-    onSuccess: props.onDone,
-  });
-
-  if (props.state === 'on') {
-    return (
-      <Card title="Authenticator app">
-        <p className="text-lg">
-          On. At every sign-in you type the six-digit code your phone shows. If you lose or change
-          your phone, ask the admin to reset it.
-        </p>
-      </Card>
-    );
-  }
-  const key = start.data?.key;
-  return (
-    <Card title="Authenticator app">
-      <p className="text-lg">
-        Recommended. With it, a stolen password is not enough to sign in as you. Use Google
-        Authenticator or Microsoft Authenticator on your phone.
-      </p>
-      {key === undefined ? (
-        <>
-          <Said error={start.error} />
-          <button
-            type="button"
-            className={strong}
-            disabled={start.isPending}
-            onClick={() => start.mutate()}
-          >
-            Set up the authenticator app
-          </button>
-        </>
-      ) : (
-        <>
-          <p className="text-lg">
-            In the app, scan this code, or choose “Enter a setup key” and type this key. On this
-            phone you can also{' '}
-            <a href={start.data?.uri} className="font-semibold underline">
-              open it in the app
-            </a>
-            .
-          </p>
-          {start.data?.qrSvg !== undefined && (
-            <img
-              src={`data:image/svg+xml;utf8,${encodeURIComponent(start.data.qrSvg)}`}
-              alt="Authenticator QR code"
-              className="size-44 rounded-xl border border-line bg-white p-2"
-            />
-          )}
-          <p
-            className="font-mono text-xl font-bold tracking-wider break-all"
-            aria-label="Setup key"
-          >
-            {key.match(/.{1,4}/g)?.join(' ')}
-          </p>
-          <label className="flex flex-col gap-1 text-lg font-semibold">
-            The six-digit code the app shows now
-            <input
-              className={`${field} font-mono tracking-widest`}
-              inputMode="numeric"
-              autoComplete="one-time-code"
-              value={code}
-              onChange={(event) => setCode(event.target.value)}
-            />
-          </label>
-          <Said error={confirm.error} />
-          <button
-            type="button"
-            className={strong}
-            disabled={code.replace(/\s/g, '').length !== 6 || confirm.isPending}
-            onClick={() => confirm.mutate()}
-          >
-            Turn the authenticator on
-          </button>
-        </>
-      )}
     </Card>
   );
 }

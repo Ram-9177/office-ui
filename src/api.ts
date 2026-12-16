@@ -35,12 +35,6 @@ api.interceptors.response.use(undefined, (error: unknown) => {
   if (isAxiosError(error)) {
     const code = (error.response?.data as Partial<ApiNo> | undefined)?.code;
     if (error.response?.status === 401) session.signOut();
-    // Security, 10 Dec: an admin login with no authenticator is sent to set one up, in the same tab,
-    // without a reload (a reload would end the pass, which lives only in memory).
-    if (code === 'AUTHENTICATOR_NEEDED' && window.location.pathname !== '/me/signin') {
-      window.history.pushState(null, '', '/me/signin?needs=authenticator');
-      window.dispatchEvent(new PopStateEvent('popstate'));
-    }
     if (code === 'ROLE_ENDED' || code === 'ROLE_NOT_YOURS' || code === 'WRONG_ROLE') {
       onRolesChanged();
     }
@@ -436,20 +430,15 @@ export interface SignedIn {
   pass: string;
   expiresAt: string;
 }
-export const signInWith = async (body: { login: string; password: string; code?: string }) =>
+export const signInWith = async (body: { login: string; password: string }) =>
   (await api.post<SignedIn>('/signin', body)).data;
-export const signInFirst = async (body: {
-  login: string;
-  password: string;
-  newPassword: string;
-  code?: string;
-}) => (await api.post<SignedIn>('/signin/first', body)).data;
+export const signInFirst = async (body: { login: string; password: string; newPassword: string }) =>
+  (await api.post<SignedIn>('/signin/first', body)).data;
 export interface LoginState {
   id: string;
   person: { id: string; name: string | null };
   login: string;
   mustChange: boolean;
-  authenticator: 'on' | 'pending' | 'off';
   locked: boolean;
   lockedUntil: string | null;
   off: boolean;
@@ -460,10 +449,6 @@ export const fetchMyLogin = async () =>
   (await api.get<LoginState | { login: null }>('/me/login')).data;
 export const changeMyPassword = async (current: string, next: string) =>
   (await api.post<{ changed: true }>('/me/password', { current, next })).data;
-export const startAuthenticator = async () =>
-  (await api.post<{ key: string; uri: string; qrSvg?: string }>('/me/authenticator')).data;
-export const confirmAuthenticator = async (code: string) =>
-  (await api.post<{ authenticator: 'on' }>('/me/authenticator/confirm', { code })).data;
 export const fetchLogins = async () =>
   (await api.get<Page<LoginState>>('/logins', { params: ALL })).data;
 /** A login given or reset: mailed (no password shown), or the password to hand over, with why it did not go. */
@@ -474,8 +459,8 @@ export type GivenLogin = LoginState & {
 };
 export const giveLogin = async (userId: string, login: string, mail: boolean) =>
   (await api.post<GivenLogin>('/logins', { userId, login, mail })).data;
-export const resetLogin = async (id: string, authenticator: boolean, mail: boolean) =>
-  (await api.post<GivenLogin>(`/logins/${id}/reset`, { authenticator, mail })).data;
+export const resetLogin = async (id: string, mail: boolean) =>
+  (await api.post<GivenLogin>(`/logins/${id}/reset`, { mail })).data;
 // 8 Dec: "Forgot your password?" and the mailed link to choose a new one.
 export const askForReset = async (login: string) =>
   (await api.post<{ said: string }>('/signin/forgot', { login })).data;

@@ -1,5 +1,14 @@
 # Changelog
 
+## Unreleased — 11 December 2026: no authenticator app
+
+Sri's ruling: the office signs in with a login name (or email) and a password only.
+- Sign in: no six-digit code step.
+- Your sign-in: only "Change your password"; the authenticator card is gone, and nobody is sent there
+  to set one up.
+- Logins and People: no "reset the authenticator too", no "New password and authenticator", no
+  authenticator line on a login.
+
 ## 1.4.0 — 11 December 2026
 
 The office's own editor: papers are written and changed in the app, with no Word needed. Every save

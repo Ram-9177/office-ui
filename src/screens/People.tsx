@@ -498,7 +498,7 @@ function LoginPart({ card }: { card: PersonCard }) {
     },
   });
   const reset = useMutation({
-    mutationFn: (authenticator: boolean) => resetLogin(card.login?.id ?? '', authenticator, mail),
+    mutationFn: () => resetLogin(card.login?.id ?? '', mail),
     onSuccess: (made) => {
       setShown(made);
       again();
@@ -547,7 +547,7 @@ function LoginPart({ card }: { card: PersonCard }) {
         <>
           <p className="text-lg">
             <b>{login.login}</b> · {login.off ? 'switched off' : 'on'}
-            {login.locked && ' · resting after wrong tries'} · authenticator {login.authenticator}
+            {login.locked && ' · resting after wrong tries'}
           </p>
           <p className="text-base text-muted">
             Last sign-in: {login.lastSignInAt === null ? 'never' : officeTime(login.lastSignInAt)}
@@ -558,17 +558,9 @@ function LoginPart({ card }: { card: PersonCard }) {
               type="button"
               className={plain}
               disabled={reset.isPending}
-              onClick={() => reset.mutate(false)}
+              onClick={() => reset.mutate()}
             >
               New password
-            </button>
-            <button
-              type="button"
-              className={plain}
-              disabled={reset.isPending}
-              onClick={() => reset.mutate(true)}
-            >
-              New password and authenticator
             </button>
             <button
               type="button"
