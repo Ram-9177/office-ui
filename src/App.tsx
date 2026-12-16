@@ -28,7 +28,8 @@ import { SignIn, SignInForm } from './screens/SignIn';
 import { OldFiles } from './screens/OldFiles';
 import { Logins, MySignIn } from './screens/Logins';
 import { People, PersonScreen } from './screens/People';
-import { session, useSession } from './session';
+import { watchIdle } from './idle';
+import { IDLE_MINUTES, session, useSession } from './session';
 import { Shell } from './shell/Shell';
 import { useRole } from './ui/role';
 import { Empty, Failed, Loading, NoSignal } from './ui/states';
@@ -184,8 +185,34 @@ export function App({
   const [client] = useState(
     () =>
       new QueryClient({
-        defaultOptions: { queries: { retry: false, refetchOnWindowFocus: false } },
+        // A screen's answers are forgotten a minute after the screen is left (13 Dec, Sri: as little
+        // of the office's data in the browser, for as short a time, as the work needs).
+        defaultOptions: {
+          queries: { retry: false, refetchOnWindowFocus: false, gcTime: 60_000 },
+        },
       }),
+  );
+
+  // Signed out, by the person, by a 401 or after 15 minutes without use: everything read is forgotten.
+  // Only at the moment of signing out: a 401 that finds no one signed in must not wipe and ask again.
+  useEffect(() => {
+    let was = session.get().pass;
+    return session.subscribe(() => {
+      const now = session.get().pass;
+      if (was !== null && now === null) client.clear();
+      was = now;
+    });
+  }, [client]);
+
+  // 15 minutes without a tap, a key or a scroll: the server ends the sign-in, and the app forgets.
+  useEffect(
+    () =>
+      watchIdle({
+        minutes: IDLE_MINUTES,
+        signedIn: () => session.get().pass !== null,
+        onIdle: () => void signOutEverywhere().finally(() => session.signOut('idle')),
+      }),
+    [],
   );
 
   // When the API says a role is no longer what the screen thinks, the roles are read again.

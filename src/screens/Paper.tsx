@@ -1009,6 +1009,7 @@ function InsideSheet({
       </ol>
       <p className="relative z-10 mt-6 border-t border-ruled bg-sheet px-4 pt-3 text-base text-pencil">
         Tags show who brought each part in, as which role and when. They stay inside the office.
+        This view shows the words: pictures, signatures and the page layout show under Exact look.
         {editable && (
           <span className="hidden lg:inline">
             {' '}
@@ -1274,12 +1275,19 @@ const initials = (name: string) =>
     .join('')
     .slice(0, 2) || '?';
 
+/** How often an open paper says "I am here". The server forgets a person after 20 seconds. */
+export const HERE_EVERY_MS = 8_000;
+
 /**
- * Live presence (Batch 17, E3): this screen says every 3 seconds, and at once when the person moves to
+ * Live presence (Batch 17, E3): this screen says every 8 seconds, and at once when the person moves to
  * another paragraph, where its person is; the answer is everyone else on the paper. On leaving, it says
  * so, and the person drops off the others' screens.
  */
-function usePresence(paperId: string, paragraph: number | null, mode: 'reading' | 'editing') {
+export function usePresence(
+  paperId: string,
+  paragraph: number | null,
+  mode: 'reading' | 'editing',
+) {
   const [others, setOthers] = useState<HereNow[]>([]);
   const where = useRef({ paragraph, mode });
   where.current = { paragraph, mode };
@@ -1290,9 +1298,18 @@ function usePresence(paperId: string, paragraph: number | null, mode: 'reading' 
   }, [paperId]);
   useEffect(() => {
     tell();
-    const every = setInterval(tell, 3_000);
+    // Only while the tab is in front (16 Dec audit): a paper left open in a background tab asks the
+    // server nothing, and its person drops off the others' screens by itself after 20 seconds.
+    const every = setInterval(() => {
+      if (document.visibilityState !== 'hidden') tell();
+    }, HERE_EVERY_MS);
+    const back = () => {
+      if (document.visibilityState !== 'hidden') tell();
+    };
+    document.addEventListener('visibilitychange', back);
     return () => {
       clearInterval(every);
+      document.removeEventListener('visibilitychange', back);
       sayHere(paperId, null, 'reading', true).catch(() => undefined);
     };
   }, [paperId, tell]);
