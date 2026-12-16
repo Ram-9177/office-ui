@@ -2,6 +2,7 @@ import { fireEvent, render, screen, within } from '@testing-library/react';
 import { beforeEach, describe, expect, it } from 'vitest';
 import { api } from '../src/api';
 import { App } from '../src/App';
+import { LoginShown } from '../src/screens/People';
 import { session } from '../src/session';
 import { fakeApi, usual, type Answer, type Call } from './support/api';
 import { atEachSize } from './support/sizes';
@@ -184,5 +185,32 @@ atEachSize(() => {
       expect(await screen.findByText('Lakshmi')).toBeTruthy();
       expect(screen.queryByRole('button', { name: 'Add a person' })).toBeNull();
     });
+  });
+});
+
+describe('a login shown once (16 Dec audit)', () => {
+  const base = { login: 'padma', mailedTo: null, temporaryPassword: 'M6JW-4RLj-SUfE' };
+
+  it('a mail that did not go is an amber warning, never inside the green of "all done"', () => {
+    render(
+      <LoginShown
+        made={
+          {
+            ...base,
+            mailProblem: 'The mail did not go. Hand the password over in person.',
+          } as never
+        }
+      />,
+    );
+    const box = screen.getByRole('status');
+    expect(box.className).toContain('bg-amber-tint');
+    expect(box.className).not.toContain('bg-green-tint');
+    expect(within(box).getByText(/The mail did not go/)).toBeTruthy();
+    expect(within(box).getByText('M6JW-4RLj-SUfE')).toBeTruthy();
+  });
+
+  it('with no problem the box stays green', () => {
+    render(<LoginShown made={base as never} />);
+    expect(screen.getByRole('status').className).toContain('bg-green-tint');
   });
 });
