@@ -31,16 +31,24 @@ import {
 import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { Link, useNavigate, useParams } from 'react-router';
 import {
+  dropDraft,
+  dropNewDraft,
+  fetchDraft,
   fetchEditable,
+  fetchNewDraft,
+  keepDraft,
+  keepNewDraft,
   noSignal,
   PLAIN_PAGE,
   saveEditable,
   sentenceOf,
   writeNewPaper,
+  type EditorDraft,
   type EditorPaper,
   type PageLayout,
 } from '../api';
 import { Failed, Loading, NoSignal } from '../ui/states';
+import { AutoSaveLine, draftTime, useAutoSave } from './autosave';
 import { ChangesSoFar, PrintPreview, type DocNode } from './editorSide';
 import { firstWidth, PICTURE_COUNT, PICTURE_WIDTHS, pictureFromFile } from './picture';
 import { field, plain, Said, strong } from '../ui/words';
@@ -854,21 +862,62 @@ function useOfficeEditor(content: object, editable: boolean) {
   });
 }
 
-function EditPaper({ paper }: { paper: EditorPaper }) {
+function EditPaper({ paper, draft }: { paper: EditorPaper; draft: EditorDraft | null }) {
   const client = useQueryClient();
   const navigate = useNavigate();
-  const editor = useOfficeEditor(paper.doc, paper.canSave);
+  // A draft written on the version open now comes back by itself; one written on an older version waits
+  // for the person to choose, because someone has saved since.
+  const current = draft !== null && paper.canSave && draft.baseVersion === paper.version;
+  const [waiting, setWaiting] = useState<EditorDraft | null>(
+    draft !== null && paper.canSave && !current ? draft : null,
+  );
+  const [cameBack, setCameBack] = useState<string | null>(current ? draft.savedAt : null);
+  const editor = useOfficeEditor(current ? draft.doc : paper.doc, paper.canSave);
   const [note, setNote] = useState('');
-  const [page, setPage] = useState<PageLayout>(paper.page ?? PLAIN_PAGE);
+  const [page, setPage] = useState<PageLayout>(current ? draft.page : (paper.page ?? PLAIN_PAGE));
   const [beside, setBeside] = useState<Beside>('none');
+  const auto = useAutoSave({
+    editor,
+    enabled: paper.canSave,
+    keep: () => keepDraft(paper.id, { baseVersion: paper.version, doc: editor.getJSON(), page }),
+    watch: [page],
+  });
+  const throwAway = useMutation({
+    mutationFn: async () => {
+      await auto.settle();
+      await dropDraft(paper.id);
+    },
+    onSuccess: () => {
+      editor.commands.setContent(paper.doc, { emitUpdate: false });
+      setPage(paper.page ?? PLAIN_PAGE);
+      setCameBack(null);
+      setWaiting(null);
+      auto.forget();
+      auto.resume();
+    },
+    onError: () => auto.resume(),
+  });
+  const bringBack = (kept: EditorDraft) => {
+    editor.commands.setContent(kept.doc, { emitUpdate: false });
+    setPage(kept.page);
+    setWaiting(null);
+    setCameBack(kept.savedAt);
+    // Kept again at once, now on the version open here.
+    editor.commands.focus('end');
+    void keepDraft(paper.id, { baseVersion: paper.version, doc: kept.doc, page: kept.page });
+  };
   const save = useMutation({
-    mutationFn: () =>
-      saveEditable(paper.id, {
+    mutationFn: async () => {
+      // No draft is kept after the version: the version holds the work.
+      await auto.settle();
+      return saveEditable(paper.id, {
         baseVersion: paper.version,
         doc: editor.getJSON(),
         page,
         ...(note.trim() === '' ? {} : { note: note.trim() }),
-      }),
+      });
+    },
+    onError: () => auto.resume(),
     onSuccess: async () => {
       await client.invalidateQueries({ queryKey: ['document', paper.id] });
       await client.invalidateQueries({ queryKey: ['preview', paper.id] });
@@ -899,6 +948,49 @@ function EditPaper({ paper }: { paper: EditorPaper }) {
           This is a stamped copy. It is read here, never changed.
         </p>
       )}
+      {cameBack !== null && (
+        <div
+          role="status"
+          className="mt-4 flex flex-col gap-3 rounded-xl border-l-4 border-blue bg-card p-4 text-lg sm:flex-row sm:items-center"
+        >
+          <p className="flex-1">
+            Your unsaved work from {draftTime(cameBack)} is back, just as you left it.
+          </p>
+          <button
+            type="button"
+            className={plain}
+            disabled={throwAway.isPending}
+            onClick={() => throwAway.mutate()}
+          >
+            Throw it away
+          </button>
+        </div>
+      )}
+      {waiting !== null && (
+        <div
+          role="status"
+          className="mt-4 flex flex-col gap-3 rounded-xl border-l-4 border-amber bg-amber-tint p-4 text-lg"
+        >
+          <p>
+            You have unsaved work from {draftTime(waiting.savedAt)}, written on version{' '}
+            {waiting.baseVersion}. Someone has saved version {paper.version} since. Bring your work
+            back and look at <b>Beside it: the changes</b> before you save, or throw it away.
+          </p>
+          <div className="flex flex-wrap gap-3">
+            <button type="button" className={strong} onClick={() => bringBack(waiting)}>
+              Bring my work back
+            </button>
+            <button
+              type="button"
+              className={plain}
+              disabled={throwAway.isPending}
+              onClick={() => throwAway.mutate()}
+            >
+              Throw it away
+            </button>
+          </div>
+        </div>
+      )}
       <PageSetup page={page} onChange={setPage} disabled={!paper.canSave} />
       <BesideChooser value={beside} onChange={setBeside} changes={paper.canSave} />
       <WithBeside
@@ -927,12 +1019,13 @@ function EditPaper({ paper }: { paper: EditorPaper }) {
             {save.isPending ? 'Saving…' : 'Save as a new version'}
           </button>
           <Link to={`/documents/${paper.id}`} className={`${plain} grid place-items-center`}>
-            Leave without saving
+            Leave for now
           </Link>
         </div>
       )}
+      {paper.canSave && <AutoSaveLine state={auto.state} />}
       <div className="mt-3">
-        <Said error={save.error} />
+        <Said error={save.error ?? throwAway.error} />
       </div>
     </>
   );
@@ -942,7 +1035,14 @@ function EditPaper({ paper }: { paper: EditorPaper }) {
 export function EditorScreen() {
   const { id = '' } = useParams();
   const paper = useQuery({ queryKey: ['editable', id], queryFn: () => fetchEditable(id) });
-  if (paper.isPending) return <Loading page what="the paper" />;
+  // The person's own draft; if it cannot be read, the paper still opens as it was saved.
+  const draft = useQuery({
+    queryKey: ['draft', id],
+    queryFn: () => fetchDraft(id),
+    gcTime: 0,
+    retry: false,
+  });
+  if (paper.isPending || draft.isPending) return <Loading page what="the paper" />;
   if (paper.isError) {
     if (noSignal(paper.error)) return <NoSignal page onRetry={() => void paper.refetch()} />;
     return (
@@ -954,20 +1054,56 @@ export function EditorScreen() {
       />
     );
   }
-  return <EditPaper paper={paper.data} />;
+  return <EditPaper paper={paper.data} draft={draft.data ?? null} />;
 }
 
 /** /write — a new paper, written in the app. It arrives in the Inbox to be filed. */
 export function NewPaperScreen() {
+  const draft = useQuery({
+    queryKey: ['draft', 'new'],
+    queryFn: fetchNewDraft,
+    gcTime: 0,
+    retry: false,
+  });
+  if (draft.isPending) return <Loading page what="your paper" />;
+  return <NewPaper draft={draft.data ?? null} />;
+}
+
+function NewPaper({ draft }: { draft: EditorDraft | null }) {
   const navigate = useNavigate();
-  const editor = useOfficeEditor(EMPTY, true);
-  const [title, setTitle] = useState('');
+  const editor = useOfficeEditor(draft?.doc ?? EMPTY, true);
+  const [title, setTitle] = useState(draft?.title ?? '');
   const [mine, setMine] = useState(false);
-  const [page, setPage] = useState<PageLayout>(PLAIN_PAGE);
+  const [page, setPage] = useState<PageLayout>(draft?.page ?? PLAIN_PAGE);
   const [beside, setBeside] = useState<Beside>('none');
+  const [cameBack, setCameBack] = useState<string | null>(draft?.savedAt ?? null);
+  const auto = useAutoSave({
+    editor,
+    enabled: true,
+    keep: () => keepNewDraft({ title: title.trim(), doc: editor.getJSON(), page }),
+    watch: [page, title],
+  });
+  const startAfresh = useMutation({
+    mutationFn: async () => {
+      await auto.settle();
+      await dropNewDraft();
+    },
+    onSuccess: () => {
+      editor.commands.setContent(EMPTY, { emitUpdate: false });
+      setTitle('');
+      setPage(PLAIN_PAGE);
+      setCameBack(null);
+      auto.forget();
+      auto.resume();
+    },
+    onError: () => auto.resume(),
+  });
   const write = useMutation({
-    mutationFn: () =>
-      writeNewPaper({ title: title.trim(), doc: editor.getJSON(), page, private: mine }),
+    mutationFn: async () => {
+      await auto.settle();
+      return writeNewPaper({ title: title.trim(), doc: editor.getJSON(), page, private: mine });
+    },
+    onError: () => auto.resume(),
     onSuccess: () => void navigate('/inbox'),
   });
   return (
@@ -977,6 +1113,24 @@ export function NewPaperScreen() {
         Write it here, with no Word needed. It is saved as a Word file and waits in your Inbox to be
         filed.
       </p>
+      {cameBack !== null && (
+        <div
+          role="status"
+          className="mt-4 flex flex-col gap-3 rounded-xl border-l-4 border-blue bg-card p-4 text-lg sm:flex-row sm:items-center"
+        >
+          <p className="flex-1">
+            The paper you were writing at {draftTime(cameBack)} is back, just as you left it.
+          </p>
+          <button
+            type="button"
+            className={plain}
+            disabled={startAfresh.isPending}
+            onClick={() => startAfresh.mutate()}
+          >
+            Start afresh
+          </button>
+        </div>
+      )}
       <label className="mt-5 flex flex-col gap-1 text-lg font-semibold">
         Title of the paper
         <input
@@ -1011,8 +1165,9 @@ export function NewPaperScreen() {
       {title.trim().length < 3 && (
         <p className="mt-2 text-base text-muted">Give the paper a title to save it.</p>
       )}
+      <AutoSaveLine state={auto.state} />
       <div className="mt-3">
-        <Said error={write.error} />
+        <Said error={write.error ?? startAfresh.error} />
       </div>
     </>
   );
