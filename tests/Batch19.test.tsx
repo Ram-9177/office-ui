@@ -262,6 +262,29 @@ atEachSize(() => {
       },
     });
 
+    it('going back to "Another version of this paper" opens on the version before the newest, where the changes are (16 Dec audit)', async () => {
+      office((call) => {
+        if (call.method === 'GET' && call.url === `/documents/${CARD.id}`)
+          return { status: 200, data: CARD };
+        if (call.url === `/documents/${CARD.id}/compare`) return compare();
+        if (call.url === `/documents/${CARD.id}/changes`)
+          return {
+            status: 200,
+            data: {
+              tracked: { supported: false, paragraphs: [], authors: [], totalChanges: 0 },
+              sessions: { page: 1, pageSize: 100, total: 0, rows: [] },
+            },
+          };
+        return undefined;
+      });
+      render(<App dev={false} />);
+      fireEvent.click(await screen.findByRole('button', { name: 'Another paper' }));
+      fireEvent.click(screen.getByRole('button', { name: 'Another version of this paper' }));
+      const left = await screen.findByRole<HTMLSelectElement>('combobox', { name: 'Left' });
+      // Three versions: version 2 against the working file shows what the last save changed.
+      await waitFor(() => expect(left.value).toBe('v2'));
+    });
+
     it('compares with another paper found by search; brings a paragraph in; asks the AI about the two', async () => {
       office((call) => {
         if (call.url === '/search')

@@ -30,14 +30,8 @@ export function TodayScreen({ me }: { me: Me }) {
     event.preventDefault();
     if (asked.trim().length >= 2) void navigate(`/search?ai=${encodeURIComponent(asked.trim())}`);
   };
-  const hour = Number(
-    new Intl.DateTimeFormat('en-GB', {
-      hour: 'numeric',
-      hour12: false,
-      timeZone: 'Asia/Kolkata',
-    }).format(new Date(me.time.now)),
-  );
-  const greeting = hour < 12 ? 'Good morning' : hour < 17 ? 'Good afternoon' : 'Good evening';
+  // The same words at any hour (16 Dec, Sri): the office works at all hours, so nothing here follows the clock.
+  const greeting = 'Welcome';
 
   // How a person is called: the first name, or the title with the name after it ("Dr Iyer").
   const words = (me.person.name ?? '').trim().split(/\s+/);
