@@ -1,3 +1,4 @@
+import { useSession } from '../session';
 import { useMutation, useQuery } from '@tanstack/react-query';
 import { useState } from 'react';
 import { Link, Navigate, useNavigate, useSearchParams } from 'react-router';
@@ -15,6 +16,7 @@ type Step = 'password' | 'change';
  * The pass it gives is kept in memory only: reloading the page signs the person out.
  */
 export function SignInForm({ dev }: { dev: boolean }) {
+  const { ended } = useSession();
   const navigate = useNavigate();
   const [params] = useSearchParams();
   const [step, setStep] = useState<Step>('password');
@@ -69,6 +71,12 @@ export function SignInForm({ dev }: { dev: boolean }) {
           <h1 className="mt-6 text-3xl lg:mt-0 font-bold tracking-tight sm:text-4xl">
             {step === 'change' ? 'Choose your own password' : 'Sign in to the Chairman’s Office'}
           </h1>
+          {ended === 'idle' && (
+            <p role="status" className="mt-4 rounded-xl bg-paper px-4 py-3 text-lg font-semibold">
+              You were signed out after 15 minutes without use, and this page forgot what it showed.
+              Sign in again to go on.
+            </p>
+          )}
           {setup.data?.setUp === false && (
             <p role="status" className="mt-4 rounded-xl bg-paper px-4 py-3 text-lg font-semibold">
               This office is not set up yet. Open the setup link you were given.

@@ -1667,3 +1667,33 @@ export const writeNewPaper = async (sent: {
   page: PageLayout;
   private: boolean;
 }) => (await api.post<{ id: string }>('/inbox/written', sent)).data;
+
+/**
+ * Auto-save (Sri, 16 Dec 2026): a person's own draft of what they are writing, kept on the server a few
+ * seconds after they stop typing. Not a version: only "Save as a new version" makes one.
+ */
+export interface EditorDraft {
+  /** For a paper: the version the draft was written on. */
+  baseVersion?: number;
+  /** For a new paper: its title so far. */
+  title?: string;
+  doc: object;
+  page: PageLayout;
+  savedAt: string;
+}
+export const fetchDraft = async (id: string) =>
+  (await api.get<{ draft: EditorDraft | null }>(`/documents/${id}/draft`)).data.draft;
+export const keepDraft = async (
+  id: string,
+  sent: { baseVersion: number; doc: object; page: PageLayout },
+) => (await api.put<{ savedAt: string }>(`/documents/${id}/draft`, sent)).data;
+export const dropDraft = async (id: string) => {
+  await api.delete(`/documents/${id}/draft`);
+};
+export const fetchNewDraft = async () =>
+  (await api.get<{ draft: EditorDraft | null }>('/drafts/new')).data.draft;
+export const keepNewDraft = async (sent: { title: string; doc: object; page: PageLayout }) =>
+  (await api.put<{ savedAt: string }>('/drafts/new', sent)).data;
+export const dropNewDraft = async () => {
+  await api.delete('/drafts/new');
+};

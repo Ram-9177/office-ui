@@ -837,9 +837,10 @@ export function SideBySide({
   const [source, setSource] = useState<'this' | 'other'>('this');
   const [otherId, setOtherId] = useState<string | null>(null);
   const [q, setQ] = useState('');
-  const [fromRef, setFromRef] = useState(
-    latest >= 2 ? `v${latest - 1}` : (mine.find((s) => s.ref !== newest)?.ref ?? newest),
-  );
+  // The left side to start from: the version before the newest, so the changes show at once.
+  const firstLeft =
+    latest >= 2 ? `v${latest - 1}` : (mine.find((s) => s.ref !== newest)?.ref ?? newest);
+  const [fromRef, setFromRef] = useState(firstLeft);
   const [toRef, setToRef] = useState(newest);
   const [onlyDiff, setOnlyDiff] = useState(false);
   const [question, setQuestion] = useState('');
@@ -907,7 +908,7 @@ export function SideBySide({
               setSource(key);
               if (key === 'this') {
                 setOtherId(null);
-                setFromRef(mine.find((s) => s.ref !== newest)?.ref ?? newest);
+                setFromRef(firstLeft);
               }
             }}
           >

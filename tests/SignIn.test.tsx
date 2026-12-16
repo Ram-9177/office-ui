@@ -123,9 +123,7 @@ atEachSize(() => {
       type('Password', 'monsoon over the godavari');
       fireEvent.click(screen.getByRole('button', { name: 'Sign in' }));
 
-      expect(
-        await screen.findByRole('heading', { name: /^Good (morning|afternoon|evening)(, \S+)?$/ }),
-      ).toBeTruthy();
+      expect(await screen.findByRole('heading', { name: /^Welcome(, \S+)?$/ })).toBeTruthy();
       expect(sent('/signin')[0]?.body).toEqual({
         login: 'babu',
         password: 'monsoon over the godavari',
@@ -163,9 +161,7 @@ atEachSize(() => {
       type('The new password again', 'monsoon over the godavari');
       fireEvent.click(save);
 
-      expect(
-        await screen.findByRole('heading', { name: /^Good (morning|afternoon|evening)(, \S+)?$/ }),
-      ).toBeTruthy();
+      expect(await screen.findByRole('heading', { name: /^Welcome(, \S+)?$/ })).toBeTruthy();
       expect(sent('/signin/first')[0]?.body).toEqual({
         login: 'babu',
         password: 'abcd-efgh-jkmn',

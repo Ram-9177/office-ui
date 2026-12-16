@@ -578,7 +578,7 @@ atEachSize((size) => {
       // A title is part of how a person is called: "Dr Iyer", never "Dr" alone.
       expect(
         await screen.findByRole('heading', {
-          name: /^Good (morning|afternoon|evening), Dr Iyer$/,
+          name: /^Welcome, Dr Iyer$/,
         }),
       ).toBeTruthy();
       expect(await screen.findByText('Reply on the land survey')).toBeTruthy();

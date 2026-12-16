@@ -578,7 +578,7 @@ function LoginPart({ card }: { card: PersonCard }) {
 }
 
 /** A login given or reset: where it was mailed, or the password shown once, with why it did not go. */
-function LoginShown({ made }: { made: GivenLogin }) {
+export function LoginShown({ made }: { made: GivenLogin }) {
   if (made.mailedTo != null) {
     return (
       <p role="status" className="rounded-xl bg-green-tint px-4 py-3 text-lg">
@@ -587,10 +587,14 @@ function LoginShown({ made }: { made: GivenLogin }) {
     );
   }
   return (
-    <div role="status" className="rounded-xl bg-green-tint px-4 py-3 text-lg">
-      {made.mailProblem !== undefined && (
-        <p className="mb-2 font-semibold text-red">{made.mailProblem}</p>
-      )}
+    <div
+      role="status"
+      // The mail did not go: a warning to act on, so amber, never the green of "all done".
+      className={`rounded-xl px-4 py-3 text-lg ${
+        made.mailProblem !== undefined ? 'bg-amber-tint' : 'bg-green-tint'
+      }`}
+    >
+      {made.mailProblem !== undefined && <p className="mb-2 font-semibold">{made.mailProblem}</p>}
       <p>
         Password to start with: <b className="font-mono">{made.temporaryPassword}</b>. Shown only
         this once; give it in person. They choose their own at the first sign-in.
