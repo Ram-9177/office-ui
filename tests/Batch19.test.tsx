@@ -379,6 +379,38 @@ atEachSize(() => {
     });
   });
 
+  describe('a clean copy for outside asks why too (UAT, 20 Dec)', () => {
+    it('makes the copy only once a reason and a note are given, and sends them', async () => {
+      at(`/documents/${FINAL_CARD.id}`);
+      session.signIn('pass-of-babu');
+      office((call) => {
+        if (call.method === 'GET' && call.url === `/documents/${FINAL_CARD.id}`)
+          return { status: 200, data: FINAL_CARD };
+        if (call.url === '/revisions/rev-2/copy') return { status: 201, data: new Blob(['PK']) };
+        return undefined;
+      });
+      render(<App dev={false} />);
+      const opens = await screen.findAllByRole('button', { name: 'Make a clean copy for outside' });
+      fireEvent.click(opens[0]!);
+      expect(calls.some((c) => c.url === '/revisions/rev-2/copy')).toBe(false);
+      const line = opens[0]!.closest('li')!;
+      const makeIt = await within(line).findByRole('button', { name: 'Make the clean copy' });
+      expect(makeIt).toHaveProperty('disabled', true);
+      const reason = within(line).getByLabelText('Reason');
+      await within(reason).findByRole('option', { name: 'To the bank' });
+      fireEvent.change(reason, { target: { value: 'To the bank' } });
+      fireEvent.change(within(line).getByLabelText('A short note: to whom, or for what'), {
+        target: { value: 'SBI Tenali, for the loan file' },
+      });
+      fireEvent.click(makeIt);
+      await waitFor(() =>
+        expect(calls.find((c) => c.url === '/revisions/rev-2/copy')?.body).toEqual({
+          reason: { pick: 'To the bank', note: 'SBI Tenali, for the loan file' },
+        }),
+      );
+    });
+  });
+
   describe('a stamped print asks why', () => {
     it('prints only once a reason and a note are given', async () => {
       at(`/documents/${FINAL_CARD.id}`);

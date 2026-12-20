@@ -925,8 +925,8 @@ export const saveArrival = async (id: string, fallback: string) =>
 export const saveStampedCopy = async (id: string, fallback: string) =>
   save(await api.get<Blob>(`/revisions/${id}/content`, asFile), fallback);
 /** The clean copy for outside the office: the server writes down that it was made. */
-export const makeOutwardCopy = async (id: string, fallback: string) =>
-  save(await api.post<Blob>(`/revisions/${id}/copy`, undefined, asFile), fallback);
+export const makeOutwardCopy = async (id: string, fallback: string, reason: Reason) =>
+  save(await api.post<Blob>(`/revisions/${id}/copy`, { reason }, asFile), fallback);
 
 // Batch 7: paper — print with a code, look up a code, attach a signed scan.
 export interface PrintLookup {

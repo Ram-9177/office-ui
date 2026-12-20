@@ -155,6 +155,8 @@ atEachSize(() => {
       expect(screen.queryByText('How big is the change?')).toBeNull();
       const press = screen.getByRole('button', { name: 'Mark Final' });
       expect((press as HTMLButtonElement).disabled).toBe(true);
+      // UAT, 20 Dec: the grey button says why it waits.
+      expect(screen.getByText('Write what changed, then Mark Final.')).toBeTruthy();
 
       fireEvent.change(screen.getByLabelText('What changed, in one line'), {
         target: { value: 'First final, for the board' },

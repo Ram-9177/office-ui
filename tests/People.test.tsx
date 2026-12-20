@@ -161,6 +161,8 @@ atEachSize(() => {
       expect(await screen.findByRole('heading', { name: 'Lakshmi', level: 1 })).toBeTruthy();
       expect(screen.getByRole('region', { name: 'Login' }).textContent).toContain('lakshmi');
       expect(screen.getByRole('region', { name: 'Roles' }).textContent).toContain('Office staff');
+      // UAT, 20 Dec: a person with no mobile on record showed "undefined" under their name.
+      expect(document.querySelector('main')?.textContent).not.toContain('undefined');
 
       const leave = screen.getByRole('button', { name: 'Mark as left' });
       expect((leave as HTMLButtonElement).disabled).toBe(true);
