@@ -49,6 +49,7 @@ import {
 } from '../api';
 import { Failed, Loading, NoSignal } from '../ui/states';
 import { AutoSaveLine, draftTime, useAutoSave } from './autosave';
+import { usePresence } from './Paper';
 import { ChangesSoFar, PrintPreview, type DocNode } from './editorSide';
 import { firstWidth, PICTURE_COUNT, PICTURE_WIDTHS, pictureFromFile } from './picture';
 import { field, plain, Said, strong } from '../ui/words';
@@ -863,6 +864,9 @@ function useOfficeEditor(content: object, editable: boolean) {
 }
 
 function EditPaper({ paper, draft }: { paper: EditorPaper; draft: EditorDraft | null }) {
+  // The others on the paper see "changing" while this is open, and this screen shows them (UAT, 20 Dec
+  // 2026: someone writing here was invisible to the people reading the paper).
+  const others = usePresence(paper.id, null, 'editing');
   const client = useQueryClient();
   const navigate = useNavigate();
   // A draft written on the version open now comes back by itself; one written on an older version waits
@@ -933,6 +937,22 @@ function EditPaper({ paper, draft }: { paper: EditorPaper; draft: EditorDraft | 
         · version {paper.version}
       </p>
       <h1 className="mt-1 text-3xl font-bold">Write in the app</h1>
+      {others.length > 0 && (
+        <ul aria-label="Here now" className="mt-3 flex flex-wrap gap-2 text-base">
+          {others.map((each, i) => (
+            <li
+              key={`${each.name}-${i}`}
+              className="flex items-center gap-2 rounded-full border-2 border-line bg-card px-3 py-1"
+            >
+              <span className="font-bold">{each.name}</span>
+              {each.role !== null && <span>· {each.role}</span>}
+              <span className="text-muted">
+                · {each.mode === 'editing' ? 'also changing it' : 'reading'}
+              </span>
+            </li>
+          ))}
+        </ul>
+      )}
       {paper.warnings.length > 0 && (
         <ul
           role="status"
