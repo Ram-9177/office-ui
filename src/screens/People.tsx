@@ -397,7 +397,9 @@ export function PersonScreen({ me }: { me: Me }) {
       <h1 className="mt-3 text-4xl font-bold">{card.name}</h1>
       <p className="mt-1 text-lg text-muted">
         {card.email ?? 'No email'}
-        {card.mobile !== null && ` · ${card.mobile}`} · {card.department?.name ?? 'No department'}
+        {/* A person with no mobile on record is sent without one (UAT, 20 Dec 2026: "undefined"). */}
+        {typeof card.mobile === 'string' && card.mobile !== '' && ` · ${card.mobile}`} ·{' '}
+        {card.department?.name ?? 'No department'}
         {card.leftAt !== null && ` · Left ${officeTime(card.leftAt)}`}
       </p>
       <div className="mt-6 grid grid-cols-1 gap-5 lg:grid-cols-2">

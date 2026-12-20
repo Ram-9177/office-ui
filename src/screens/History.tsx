@@ -23,26 +23,104 @@ const ACTS: Record<string, string> = {
   'office.submission.record': 'Recorded where a final went',
 };
 
+/**
+ * History in the words a person reads (UAT, 20 Dec 2026: it showed userId, UTC times, fingerprints and
+ * role codes). Ids and fingerprints are left out, times are India time, roles and rooms have their names.
+ */
+const LABELS: Record<string, string> = {
+  role: 'Role',
+  room: 'Room',
+  title: 'Title',
+  status: 'Status',
+  docType: 'Kind of paper',
+  startsAt: 'Starts',
+  endsAt: 'Ends',
+  pageCount: 'Pages',
+  fileName: 'File name',
+  name: 'File',
+  reason: 'Why it went out',
+  changeNote: 'What changed',
+  onWhoseWord: 'On whose word',
+  refNo: 'Reference number',
+  number: 'Number',
+};
+const ROLES: Record<string, string> = {
+  staff: 'Office staff',
+  records_owner: 'Records owner',
+  admin: 'Admin',
+  chairman: 'Chairman',
+  confidential_reader: 'Confidential room',
+  chairman_mail_reader: "Chairman's mailbox",
+};
+const ROOMS: Record<string, string> = {
+  working: 'Working',
+  records: 'Records',
+  library: 'Library',
+  confidential: 'Confidential',
+};
+const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+const hidden = (key: string, value: unknown) =>
+  key === 'id' ||
+  key.endsWith('Id') ||
+  key === 'fingerprint' ||
+  (typeof value === 'string' && UUID.test(value));
+const labelOf = (key: string) =>
+  LABELS[key] ?? key.replace(/([a-z])([A-Z])/g, '$1 $2').replace(/^./, (c) => c.toUpperCase());
+
 /** One value of a change, short enough to read on a line. */
-const said = (value: unknown): string => {
-  if (value === null || value === undefined) return 'nothing';
-  if (typeof value === 'string') return value.length > 60 ? `${value.slice(0, 57)}…` : value;
-  if (typeof value === 'number' || typeof value === 'boolean') return String(value);
+const said = (key: string, value: unknown): string => {
+  if (value === null || value === undefined) return 'none';
+  if (key === 'role' && typeof value === 'string') return ROLES[value] ?? value;
+  if (key === 'room' && typeof value === 'string') return ROOMS[value] ?? value;
+  if (typeof value === 'string' && /^\d{4}-\d{2}-\d{2}T/.test(value)) return officeTime(value);
+  if (key === 'reason' && typeof value === 'object') {
+    const why = value as { pick?: string; note?: string };
+    return why.note ? `${why.pick ?? ''} (${why.note})` : (why.pick ?? '');
+  }
+  if (key === 'size' && typeof value === 'number')
+    return `${Math.max(1, Math.round(value / 1024))} KB`;
+  if (typeof value === 'string') return value.length > 80 ? `${value.slice(0, 77)}…` : value;
+  if (typeof value === 'number') return String(value);
+  if (typeof value === 'boolean') return value ? 'yes' : 'no';
   return JSON.stringify(value).slice(0, 60);
 };
-function changeWords(change: HistoryRow['change']): string[] {
+
+export function changeWords(change: HistoryRow['change']): string[] {
   const before = (change.before ?? {}) as Record<string, unknown>;
   const after = (change.after ?? {}) as Record<string, unknown>;
-  const lines = Object.keys(after).map((key) =>
-    key in before
-      ? `${key}: ${said(before[key])} → ${said(after[key])}`
-      : `${key}: ${said(after[key])}`,
-  );
-  for (const key of ['changeNote', 'onWhoseWord', 'fileName'] as const) {
-    if (change[key] !== undefined && change[key] !== null)
-      lines.push(`${key}: ${said(change[key])}`);
+  const lines: string[] = [];
+  for (const [key, value] of Object.entries(after)) {
+    if (hidden(key, value)) continue;
+    const was = before[key];
+    if ((value === null || value === undefined) && (was === null || was === undefined)) continue;
+    lines.push(
+      was === null || was === undefined
+        ? `${labelOf(key)}: ${said(key, value)}`
+        : `${labelOf(key)}: ${said(key, was)} → ${said(key, value)}`,
+    );
   }
+  const rest = (from: Record<string, unknown>) => {
+    for (const [key, value] of Object.entries(from)) {
+      if (key === 'before' || key === 'after' || hidden(key, value)) continue;
+      if (value === null || value === undefined) continue;
+      if (typeof value === 'object' && !Array.isArray(value) && key !== 'reason') {
+        rest(value as Record<string, unknown>);
+        continue;
+      }
+      lines.push(`${labelOf(key)}: ${said(key, value)}`);
+    }
+  };
+  rest(change);
   return lines;
+}
+
+/** What was done, in words; a role given and a role ended read apart. */
+export function actWords(act: string, change: HistoryRow['change']): string {
+  if (act === 'office.role.give') {
+    const after = (change.after ?? {}) as Record<string, unknown>;
+    return 'role' in after ? 'Gave a role' : 'Ended a role';
+  }
+  return ACTS[act] ?? act;
 }
 
 /** The record of every act (law 9): who, the role used, when, and what changed. It only grows. */
@@ -71,7 +149,7 @@ export function HistoryScreen() {
           <li key={row.id} className="rounded-2xl border border-line bg-card px-5 py-3">
             <p className="text-lg">
               <span className="font-bold">{row.actor.name ?? 'Someone'}</span>{' '}
-              <span className="text-muted">as {row.role}</span> · {ACTS[row.act] ?? row.act}
+              <span className="text-muted">as {row.role}</span> · {actWords(row.act, row.change)}
               {row.business !== null && (
                 <span className="font-mono font-bold"> · {row.business.code}</span>
               )}

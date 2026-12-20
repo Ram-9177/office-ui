@@ -71,6 +71,38 @@ atEachSize(() => {
       expect(within(bar).getByLabelText('Font size')).toBeTruthy();
     });
 
+    it('tells the others "writing" while it is open, and shows who else is on the paper (UAT, 20 Dec)', async () => {
+      office((call) => {
+        if (call.method === 'POST' && call.url === `/documents/${CARD.id}/here`)
+          return {
+            status: 200,
+            data: {
+              others: [
+                {
+                  name: 'Suresh',
+                  role: 'Office staff',
+                  paragraph: null,
+                  mode: 'reading',
+                  since: '2026-12-20T02:20:00.000Z',
+                },
+              ],
+            },
+          };
+        return opens(PAPER)(call);
+      });
+      at(`/documents/${CARD.id}/write`);
+      render(<App dev={false} />);
+      await screen.findByRole('textbox', { name: 'The paper' });
+      await waitFor(() => {
+        const said = calls.find(
+          (c) => c.method === 'POST' && c.url === `/documents/${CARD.id}/here`,
+        );
+        expect(said?.body).toMatchObject({ mode: 'editing' });
+      });
+      const here = await screen.findByRole('list', { name: 'Here now' });
+      expect(within(here).getByText('Suresh')).toBeTruthy();
+    });
+
     it('saves as a new version on top of the version it opened, with the note', async () => {
       office((call) => {
         if (call.method === 'PUT' && call.url === `/documents/${CARD.id}/editable`)

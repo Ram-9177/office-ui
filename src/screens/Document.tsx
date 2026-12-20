@@ -582,6 +582,10 @@ function MarkFinal(props: { paper: PaperCard; hasFinal: boolean; onDone: () => v
           <Stamp className="size-6" aria-hidden="true" />
           {press.isPending ? 'Stamping…' : 'Mark Final'}
         </button>
+        {/* A greyed-out button says why it waits (UAT, 20 Dec 2026). */}
+        {!press.isPending && changeNote.trim().length < 3 && (
+          <p className="text-base text-muted">Write what changed, then Mark Final.</p>
+        )}
       </form>
     </Card>
   );
@@ -597,12 +601,18 @@ function RevisionLine(props: { me: Me; revision: Revision; title: string; onDone
     mutationFn: () => withdrawRevision(revision.id, reason),
     onSuccess: props.onDone,
   });
-  const copy = useMutation({
-    mutationFn: () => makeOutwardCopy(revision.id, props.title),
-    onSuccess: (name) => setMade(name),
-  });
   const [printReason, setPrintReason] = useState<Reason>(NO_REASON);
-  const [askingWhy, setAskingWhy] = useState(false);
+  // Both ways out ask why and for whom first (Batch 19; UAT, 20 Dec 2026: the clean copy asked nothing).
+  const [goingOut, setGoingOut] = useState<null | 'print' | 'copy'>(null);
+  const askingWhy = goingOut !== null;
+  const copy = useMutation({
+    mutationFn: () => makeOutwardCopy(revision.id, props.title, printReason),
+    onSuccess: (name) => {
+      setMade(name);
+      setGoingOut(null);
+      setPrintReason(NO_REASON);
+    },
+  });
   const print = useMutation({
     mutationFn: async () => {
       const created = await printRevision(revision.id, printReason);
@@ -611,7 +621,7 @@ function RevisionLine(props: { me: Me; revision: Revision; title: string; onDone
     },
     onSuccess: (created) => {
       setPrinted(created);
-      setAskingWhy(false);
+      setGoingOut(null);
       setPrintReason(NO_REASON);
       props.onDone();
     },
@@ -654,8 +664,8 @@ function RevisionLine(props: { me: Me; revision: Revision; title: string; onDone
           <button
             type="button"
             className={`${plain} flex items-center justify-center gap-2`}
-            aria-expanded={askingWhy}
-            onClick={() => setAskingWhy((open) => !open)}
+            aria-expanded={goingOut === 'print'}
+            onClick={() => setGoingOut((open) => (open === 'print' ? null : 'print'))}
           >
             <Printer className="size-5" aria-hidden="true" />
             Print with a code
@@ -665,8 +675,8 @@ function RevisionLine(props: { me: Me; revision: Revision; title: string; onDone
           <button
             type="button"
             className={strong}
-            disabled={copy.isPending}
-            onClick={() => copy.mutate()}
+            aria-expanded={goingOut === 'copy'}
+            onClick={() => setGoingOut((open) => (open === 'copy' ? null : 'copy'))}
           >
             Make a clean copy for outside
           </button>
@@ -678,11 +688,22 @@ function RevisionLine(props: { me: Me; revision: Revision; title: string; onDone
           <button
             type="button"
             className={`${strong} flex items-center justify-center gap-2 self-start`}
-            disabled={!reasonIsGiven(printReason) || print.isPending}
-            onClick={() => print.mutate()}
+            disabled={
+              !reasonIsGiven(printReason) ||
+              (goingOut === 'print' ? print.isPending : copy.isPending)
+            }
+            onClick={() => (goingOut === 'print' ? print.mutate() : copy.mutate())}
           >
-            <Printer className="size-5" aria-hidden="true" />
-            {print.isPending ? 'Preparing print…' : 'Print it'}
+            {goingOut === 'print' ? (
+              <>
+                <Printer className="size-5" aria-hidden="true" />
+                {print.isPending ? 'Preparing print…' : 'Print it'}
+              </>
+            ) : copy.isPending ? (
+              'Making the clean copy…'
+            ) : (
+              'Make the clean copy'
+            )}
           </button>
         </div>
       )}
@@ -739,7 +760,10 @@ function RevisionLine(props: { me: Me; revision: Revision; title: string; onDone
                     <span className="text-base">
                       {officeTime(p.printedAt)} · {p.printedBy.name ?? 'someone'} · {p.pageCount}{' '}
                       page{p.pageCount === 1 ? '' : 's'} · code{' '}
-                      <Link to={`/p/${p.code}`} className="font-mono font-semibold underline">
+                      <Link
+                        to={`/p/${p.code}`}
+                        className="inline-flex min-h-11 items-center font-mono font-semibold underline"
+                      >
                         {p.code}
                       </Link>
                     </span>
