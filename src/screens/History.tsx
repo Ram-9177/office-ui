@@ -141,9 +141,18 @@ export function HistoryScreen() {
         (noSignal(found.error) ? (
           <NoSignal onRetry={() => void found.refetch()} />
         ) : (
-          <Failed title="The history could not be loaded." onRetry={() => void found.refetch()} />
+          <Failed
+            title="The history could not be loaded."
+            onRetry={() => void found.refetch()}
+            error={found.error}
+          />
         ))}
-      {found.data?.rows.length === 0 && <Empty title="Nothing has been done yet." />}
+      {found.data?.rows.length === 0 && (
+        <Empty
+          title="Nothing has been done yet."
+          hint="Each act in the app is written here the moment it is done."
+        />
+      )}
       <ul className="mt-5 flex flex-col gap-3">
         {found.data?.rows.map((row) => (
           <li key={row.id} className="rounded-2xl border border-line bg-card px-5 py-3">

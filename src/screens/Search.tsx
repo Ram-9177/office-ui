@@ -113,6 +113,7 @@ export function SearchScreen({ me }: { me: Me }) {
             title="The search could not be done."
             hint={sentenceOf(found.error)}
             onRetry={() => void found.refetch()}
+            error={found.error}
           />
         ))}
 

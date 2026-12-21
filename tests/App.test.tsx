@@ -59,7 +59,13 @@ describe('the dev page exists only in development', () => {
 atEachSize(() => {
   describe('the menu comes from what the role in use may do, never from its name', () => {
     it('office staff, the records owner and the Chairman have the same lines (Sri, 6 Dec)', async () => {
-      const lines = ['Inbox', 'Businesses', 'Keep the list', 'People and roles', 'History'];
+      const lines = [
+        'Inbox',
+        'Businesses',
+        'Add or close Businesses',
+        'People and roles',
+        'History',
+      ];
       for (const pass of ['pass-of-babu', 'pass-of-anand', 'pass-of-iyer']) {
         session.signIn(pass);
         const shown = render(<App dev={false} />);
@@ -86,7 +92,7 @@ atEachSize(() => {
       expect(await screen.findByRole('link', { name: 'Inbox' })).toBeTruthy();
       for (const name of ['Businesses', 'Register', 'Search'])
         expect(line(name), name).toBeTruthy();
-      for (const name of ['History', 'People and roles', 'Letterheads', 'Keep the list'])
+      for (const name of ['History', 'People and roles', 'Letterheads', 'Add or close Businesses'])
         expect(line(name), name).toBeNull();
     });
 
@@ -94,9 +100,7 @@ atEachSize(() => {
       at('/admin/businesses');
       session.signIn('pass-of-anand');
       const first = render(<App dev={false} />);
-      expect(
-        await screen.findByRole('heading', { name: 'Keep the list of Businesses' }),
-      ).toBeTruthy();
+      expect(await screen.findByRole('heading', { name: 'Add or close Businesses' })).toBeTruthy();
       expect(screen.queryByLabelText('Only the people named may see it')).toBeNull();
       first.unmount();
       session.signIn('pass-of-farah');
@@ -110,7 +114,7 @@ atEachSize(() => {
       session.signIn('pass-of-anand');
       const first = render(<App dev={false} />);
       expect(await screen.findByRole('link', { name: 'History' })).toBeTruthy();
-      for (const name of ['Businesses', 'Inbox', 'Keep the list', 'People and roles']) {
+      for (const name of ['Businesses', 'Inbox', 'Add or close Businesses', 'People and roles']) {
         expect(line(name), name).toBeTruthy();
       }
       first.unmount();
@@ -118,7 +122,7 @@ atEachSize(() => {
       session.signIn('pass-of-farah');
       render(<App dev={false} />);
       expect(await screen.findByRole('link', { name: 'People and roles' })).toBeTruthy();
-      expect(line('Keep the list')).toBeTruthy();
+      expect(line('Add or close Businesses')).toBeTruthy();
       expect(line('Inbox')).toBeNull();
     });
 
@@ -188,7 +192,8 @@ atEachSize(() => {
       ).toBeTruthy();
     });
 
-    it('a refusal of the server is said in its own words', async () => {
+    // 21 Dec: a refusal for the role is not a failure: the screen says so and offers the way home.
+    it('a refusal for the role says the page is not part of it, with the way home', async () => {
       fakeApi(api, (call) =>
         call.url === '/businesses' ? no(403, 'NOT_ALLOWED', 'You are not allowed.') : usual(call),
       );
@@ -196,7 +201,9 @@ atEachSize(() => {
       at('/businesses');
       render(<App dev={false} />);
 
-      expect(await screen.findByText('The Businesses could not be loaded.')).toBeTruthy();
+      expect(await screen.findByText('This page is not part of your role.')).toBeTruthy();
+      expect(screen.getByRole('link', { name: 'Go to Today' })).toBeTruthy();
+      expect(screen.queryByRole('button', { name: 'Try again' })).toBeNull();
     });
 
     it('none open to the person: the screen says who can change that', async () => {

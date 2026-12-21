@@ -1,3 +1,4 @@
+import { Done } from '../ui/states';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useState } from 'react';
 import { useSearchParams } from 'react-router';
@@ -126,9 +127,7 @@ export default function BenchPage() {
           </label>
           <Said error={toInbox.error} />
           {toInbox.isSuccess && (
-            <p role="status" className="text-lg font-semibold text-green">
-              Saved, and the app has looked: {toInbox.data.arrived} new in the Inbox.
-            </p>
+            <Done>Saved, and the app has looked: {toInbox.data.arrived} new in the Inbox.</Done>
           )}
           <button
             type="button"
@@ -164,9 +163,7 @@ export default function BenchPage() {
           </label>
           <Said error={overWorking.error} />
           {overWorking.isSuccess && (
-            <p role="status" className="text-lg font-semibold text-green">
-              Saved, and the app has looked: {overWorking.data.versions} new version.
-            </p>
+            <Done>Saved, and the app has looked: {overWorking.data.versions} new version.</Done>
           )}
           <button
             type="button"

@@ -14,7 +14,7 @@ import {
   type Me,
 } from '../api';
 import { officeTime } from '../time';
-import { Empty, Failed, Loading, NoSignal } from '../ui/states';
+import { Done, Empty, Failed, Loading, NoSignal } from '../ui/states';
 import { Card, field, plain, Said, strong } from '../ui/words';
 import { SecretInput } from '../ui/SecretInput';
 
@@ -106,9 +106,18 @@ export function Logins({ me }: { me: Me }) {
         (noSignal(found.error) ? (
           <NoSignal onRetry={() => void found.refetch()} />
         ) : (
-          <Failed title="The logins could not be loaded." onRetry={() => void found.refetch()} />
+          <Failed
+            title="The logins could not be loaded."
+            onRetry={() => void found.refetch()}
+            error={found.error}
+          />
         ))}
-      {found.data?.rows.length === 0 && <Empty title="Nobody has a login yet." />}
+      {found.data?.rows.length === 0 && (
+        <Empty
+          title="Nobody has a login yet."
+          hint="Open a person in People and roles to give them one."
+        />
+      )}
       <ul
         className="mt-6 divide-y divide-line overflow-hidden rounded-2xl border border-line bg-card shadow-xs"
         aria-label="Logins of the office"
@@ -276,7 +285,12 @@ export function MySignIn() {
     return noSignal(mine.error) ? (
       <NoSignal page onRetry={() => void mine.refetch()} />
     ) : (
-      <Failed page title="Your sign-in could not be loaded." onRetry={() => void mine.refetch()} />
+      <Failed
+        page
+        title="Your sign-in could not be loaded."
+        onRetry={() => void mine.refetch()}
+        error={mine.error}
+      />
     );
   }
   const login = mine.data;
@@ -341,11 +355,7 @@ function ChangePassword() {
         <p className="text-lg font-semibold text-red">The two new passwords are not the same.</p>
       )}
       <Said error={change.error} />
-      {change.isSuccess && (
-        <p role="status" className="text-lg font-semibold text-green">
-          Your password is changed. Use it from your next sign-in.
-        </p>
-      )}
+      {change.isSuccess && <Done>Your password is changed. Use it from your next sign-in.</Done>}
       <button
         type="button"
         className={strong}

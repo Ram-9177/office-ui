@@ -51,6 +51,7 @@ export default function DevPage() {
             title="The made-up people could not be loaded."
             hint='Is office-server running in development, with its key pair? Run "npm run auth:keys", then "npm run dev".'
             onRetry={() => void people.refetch()}
+            error={people.error}
           />
         ))}
       {pick.isError && (

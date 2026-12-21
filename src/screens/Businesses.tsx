@@ -46,6 +46,7 @@ export function BusinessesScreen() {
           <Failed
             title="The Businesses could not be loaded."
             onRetry={() => void found.refetch()}
+            error={found.error}
           />
         ))}
       {found.data?.rows.length === 0 && (
@@ -158,7 +159,14 @@ export function BusinessScreen({ me }: { me: Me }) {
       </label>
 
       {rows.length === 0 && (
-        <Empty title={state === 'open' ? 'No Matter is open here.' : 'No Matter is closed here.'} />
+        <Empty
+          title={state === 'open' ? 'No Matter is open here.' : 'No Matter is closed here.'}
+          hint={
+            state === 'open'
+              ? 'The records owner opens a Matter for each piece of work.'
+              : undefined
+          }
+        />
       )}
       <ul className="mt-3 flex flex-col gap-3">
         {rows.map((matter) => (

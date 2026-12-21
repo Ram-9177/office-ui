@@ -1,5 +1,7 @@
 import { CloudOff, Inbox, LoaderCircle, TriangleAlert } from 'lucide-react';
+import { isAxiosError } from 'axios';
 import { useSyncExternalStore, type ReactNode } from 'react';
+import { Link } from 'react-router';
 
 /**
  * The four states every screen has besides its own: loading, empty, failed and no signal.
@@ -54,9 +56,36 @@ export const Empty = ({ title, hint, page }: Whole & { title: string; hint?: str
   <State page={page} icon={<Inbox className="size-10" />} title={title} hint={hint} />
 );
 
+/** The server said this person's role does not open it (403): not a failure, and no retry helps. */
+const notYours = (error: unknown) => isAxiosError(error) && error.response?.status === 403;
+
 export function Failed(
-  props: Whole & { title?: string; hint?: string; onRetry?: () => void; retryWords?: string },
+  props: Whole & {
+    title?: string;
+    hint?: string;
+    onRetry?: () => void;
+    retryWords?: string;
+    /** What went wrong. A refusal for the role (403) is told as such, with the way home (21 Dec). */
+    error?: unknown;
+  },
 ) {
+  if (notYours(props.error)) {
+    return (
+      <State
+        page={props.page}
+        icon={<TriangleAlert className="size-10" />}
+        title="This page is not part of your role."
+        hint="Nothing is wrong. Go to Today, or ask the admin if your work needs this page."
+      >
+        <Link
+          to="/"
+          className={`${big} inline-flex items-center bg-blue text-white hover:opacity-90`}
+        >
+          Go to Today
+        </Link>
+      </State>
+    );
+  }
   return (
     <State
       page={props.page}
@@ -75,6 +104,19 @@ export function Failed(
         </button>
       )}
     </State>
+  );
+}
+
+/**
+ * A finished act, told the Kitchen's way (21 Dec): a ✓ and plain words, in green, read out by screen
+ * readers. The words carry the meaning; the mark and the colour only help.
+ */
+export function Done({ children, className }: { children: ReactNode; className?: string }) {
+  return (
+    <p role="status" className={`text-lg font-semibold text-green ${className ?? ''}`.trim()}>
+      <span aria-hidden="true">✓ </span>
+      {children}
+    </p>
   );
 }
 
