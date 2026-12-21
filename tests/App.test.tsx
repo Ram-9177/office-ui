@@ -202,7 +202,7 @@ atEachSize(() => {
       render(<App dev={false} />);
 
       expect(await screen.findByText('This page is not part of your role.')).toBeTruthy();
-      expect(screen.getByRole('link', { name: 'Go to Today' })).toBeTruthy();
+      expect(screen.getByRole('link', { name: 'Go to the start page' })).toBeTruthy();
       expect(screen.queryByRole('button', { name: 'Try again' })).toBeNull();
     });
 

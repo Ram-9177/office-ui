@@ -33,7 +33,9 @@ describe('a page that is not for your role', () => {
       screen.getByRole('heading', { name: 'This page is not part of your role.' }),
     ).toBeTruthy();
     expect(screen.getByText(/ask the admin/)).toBeTruthy();
-    expect(screen.getByRole('link', { name: 'Go to Today' }).getAttribute('href')).toBe('/');
+    expect(screen.getByRole('link', { name: 'Go to the start page' }).getAttribute('href')).toBe(
+      '/',
+    );
     expect(screen.queryByRole('button', { name: 'Try again' })).toBeNull();
   });
 

@@ -75,13 +75,13 @@ export function Failed(
         page={props.page}
         icon={<TriangleAlert className="size-10" />}
         title="This page is not part of your role."
-        hint="Nothing is wrong. Go to Today, or ask the admin if your work needs this page."
+        hint="Nothing is wrong. Go to the start page, or ask the admin if your work needs this page."
       >
         <Link
           to="/"
           className={`${big} inline-flex items-center bg-blue text-white hover:opacity-90`}
         >
-          Go to Today
+          Go to the start page
         </Link>
       </State>
     );
