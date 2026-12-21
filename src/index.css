@@ -29,6 +29,8 @@
   --color-blue: #1458d4;
   --color-blue-tint: #eaf1fe;
   --color-edge: #d6dce6;
+  /* The menu's own ground (21 Dec, Sri: the navbar in the office's colour). White on it is 8.3 : 1. */
+  --color-nav: #1246b0;
   /* What you can press, and the Final stamp. */
   --color-accent: #1458d4;
   --color-accent-tint: #eaf1fe;
