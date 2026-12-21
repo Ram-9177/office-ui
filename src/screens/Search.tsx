@@ -394,7 +394,7 @@ function AiSearch({ initial }: { initial: string }) {
               onClick={() => setMode(value)}
               className={`min-h-11 rounded-full border px-4 text-base font-semibold ${
                 mode === value
-                  ? 'border-blue bg-blue text-white'
+                  ? 'border-press-ink bg-press text-press-ink'
                   : 'border-edge bg-card text-ink hover:bg-hover'
               }`}
             >

@@ -799,7 +799,7 @@ function BesideChooser(props: { value: Beside; onChange: (to: Beside) => void; c
           onClick={() => props.onChange(key)}
           className={`min-h-11 rounded-xl border px-4 text-base font-semibold ${
             props.value === key
-              ? 'border-blue bg-blue text-white'
+              ? 'border-press-ink bg-press text-press-ink'
               : 'border-line bg-card hover:bg-hover'
           }`}
         >

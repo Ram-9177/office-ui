@@ -29,8 +29,20 @@
   --color-blue: #1458d4;
   --color-blue-tint: #eaf1fe;
   --color-edge: #d6dce6;
-  /* The menu's own ground (21 Dec, Sri: the navbar in the office's colour). White on it is 8.3 : 1. */
-  --color-nav: #1246b0;
+  /*
+   * The pastels (21 Dec, Sri): soft blue, pink and green carry the look. Blue is the menu's ground and
+   * what you can press; pink marks where you are; green says a thing is done. Words on them stay dark:
+   * ink on the blue 13 : 1, on the pink 12.9 : 1; the deep green on the green 7 : 1.
+   */
+  --color-nav: #dbe7fd;
+  --color-nav-ink: #3a4760;
+  --color-press: #c5d9fc;
+  --color-press-hover: #b3cdfb;
+  --color-press-ink: #0f2a66;
+  --color-pink: #fcdde9;
+  --color-pink-ink: #8a1f4f;
+  --color-mint: #d6f2e1;
+  --color-mint-ink: #0b5a35;
   /* What you can press, and the Final stamp. */
   --color-accent: #1458d4;
   --color-accent-tint: #eaf1fe;

@@ -57,7 +57,7 @@ export function TodayScreen({ me }: { me: Me }) {
               data.fallsDue.filter((each) => each.daysLeft <= 7).length,
             note: `${data.totals?.fallsDue ?? data.fallsDue.length} in the next 30 days`,
             icon: CalendarClock,
-            tone: 'text-amber bg-amber-tint',
+            tone: 'text-pink-ink bg-pink',
           },
           {
             id: 'came-in',
@@ -65,7 +65,7 @@ export function TodayScreen({ me }: { me: Me }) {
             count: data.totals?.cameIn ?? data.cameIn.length,
             note: 'in the last two days',
             icon: ArrowDownLeft,
-            tone: 'text-blue bg-blue-tint',
+            tone: 'text-press-ink bg-nav',
           },
           {
             id: 'went-out',
@@ -73,7 +73,7 @@ export function TodayScreen({ me }: { me: Me }) {
             count: data.totals?.wentOut ?? data.wentOut.length,
             note: 'in the office’s name this week',
             icon: ArrowUpRight,
-            tone: 'text-green bg-green-tint',
+            tone: 'text-mint-ink bg-mint',
           },
           {
             id: 'changed',

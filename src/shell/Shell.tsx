@@ -70,33 +70,29 @@ export function Shell(props: {
   const navLink = ({ isActive }: { isActive: boolean }) =>
     `group relative flex min-h-14 flex-1 flex-col items-center justify-center gap-0.5 text-center text-xs leading-tight font-medium md:min-h-0 md:w-16 md:flex-none md:justify-start md:gap-1 md:rounded-xl md:px-0.5 md:pt-1.5 md:pb-1 md:text-[12px] lg:min-h-11 lg:w-full lg:flex-row lg:justify-start lg:gap-3 lg:px-3 lg:py-0 lg:text-left lg:text-base ${
       isActive
-        ? 'font-semibold text-white lg:bg-white lg:text-nav lg:before:absolute lg:before:inset-y-2 lg:before:-left-3 lg:before:w-[3px] lg:before:rounded-r lg:before:bg-white'
-        : 'text-white/80 hover:text-white lg:hover:bg-white/10'
+        ? 'font-semibold text-ink lg:bg-pink lg:before:absolute lg:before:inset-y-2 lg:before:-left-3 lg:before:w-[3px] lg:before:rounded-r lg:before:bg-pink-ink'
+        : 'text-nav-ink hover:text-ink lg:hover:bg-white/60'
     }`;
   const navIcon = (active: boolean) =>
     `box-content size-5 shrink-0 md:size-[18px] md:rounded-full md:px-3 md:py-1.5 lg:p-0 ${
       active
-        ? 'md:bg-white/20 lg:bg-transparent'
-        : 'md:group-hover:bg-white/10 lg:group-hover:bg-transparent'
+        ? 'bg-pink lg:bg-transparent'
+        : 'md:group-hover:bg-white/60 lg:group-hover:bg-transparent'
     }`;
 
   return (
     <div className="min-h-dvh bg-paper text-ink md:grid md:grid-cols-[80px_minmax(0,1fr)] lg:grid-cols-[248px_minmax(0,1fr)]">
       {/* One menu: a sidebar on a computer, a rail on a tablet, a tab bar on a phone. */}
-      <aside className="md:sticky md:top-0 md:flex md:h-dvh md:flex-col md:items-center md:overflow-y-auto md:bg-nav md:px-2 md:text-white md:py-3 lg:items-stretch lg:px-3 lg:py-4">
+      <aside className="md:sticky md:top-0 md:flex md:h-dvh md:flex-col md:items-center md:overflow-y-auto md:bg-nav md:px-2 md:text-ink md:py-3 lg:items-stretch lg:px-3 lg:py-4">
         <Link
           to="/"
           aria-label="Chairman’s Office home"
           className="mb-3 hidden min-h-11 items-center gap-2.5 md:flex lg:mb-5 lg:px-1"
         >
-          <img
-            src="/one.svg"
-            alt="ONE"
-            className="size-9 shrink-0 rounded-[9px] ring-2 ring-white/60"
-          />
+          <img src="/one.svg" alt="ONE" className="size-9 shrink-0 rounded-[9px]" />
           <span className="hidden leading-tight lg:block">
             <span className="block text-lg font-bold">Chairman’s Office</span>
-            <span className="block text-sm text-white/80">Papers, mail and records</span>
+            <span className="block text-sm text-nav-ink">Papers, mail and records</span>
           </span>
         </Link>
         <nav
@@ -114,7 +110,7 @@ export function Shell(props: {
                 {first !== undefined && (
                   <span
                     aria-hidden="true"
-                    className={`hidden px-3 pb-1 text-sm font-semibold text-white/75 lg:block ${at === 0 ? '' : 'mt-4'}`}
+                    className={`hidden px-3 pb-1 text-sm font-semibold text-nav-ink lg:block ${at === 0 ? '' : 'mt-4'}`}
                   >
                     {first.label}
                   </span>
@@ -122,7 +118,7 @@ export function Shell(props: {
                 {first !== undefined && at > 0 && (
                   <span
                     aria-hidden="true"
-                    className="my-1.5 hidden h-px w-8 bg-white/25 md:block lg:hidden"
+                    className="my-1.5 hidden h-px w-8 bg-[#b9cbec] md:block lg:hidden"
                   />
                 )}
                 <NavLink
@@ -148,7 +144,7 @@ export function Shell(props: {
               type="button"
               aria-expanded={more}
               onClick={() => setMore((was) => !was)}
-              className="order-1 flex min-h-14 flex-1 flex-col items-center justify-center gap-0.5 text-xs font-medium text-white/80 md:hidden"
+              className="order-1 flex min-h-14 flex-1 flex-col items-center justify-center gap-0.5 text-xs font-medium text-nav-ink md:hidden"
             >
               {more ? (
                 <X className="size-5 shrink-0" aria-hidden="true" />
@@ -192,7 +188,7 @@ export function Shell(props: {
             >
               <span
                 aria-hidden="true"
-                className="grid size-8 place-items-center rounded-full bg-blue text-sm font-semibold text-white"
+                className="grid size-8 place-items-center rounded-full bg-pink text-sm font-semibold text-pink-ink"
               >
                 {initials(me.person.name)}
               </span>
@@ -317,7 +313,7 @@ function TopSearch() {
         <button
           type="submit"
           disabled={typed.trim().length < 2}
-          className="flex min-h-11 shrink-0 items-center gap-1.5 bg-blue px-4 text-sm font-semibold text-white hover:bg-[#0f47b0] disabled:cursor-not-allowed disabled:bg-hover disabled:text-muted"
+          className="flex min-h-11 shrink-0 items-center gap-1.5 bg-press px-4 text-sm font-semibold text-press-ink hover:bg-press-hover disabled:cursor-not-allowed disabled:bg-hover disabled:text-muted"
         >
           Find
         </button>

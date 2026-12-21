@@ -79,7 +79,7 @@ export function Failed(
       >
         <Link
           to="/"
-          className={`${big} inline-flex items-center bg-blue text-white hover:opacity-90`}
+          className={`${big} inline-flex items-center border border-press-hover bg-press text-press-ink hover:bg-press-hover`}
         >
           Go to the start page
         </Link>
@@ -98,7 +98,7 @@ export function Failed(
         <button
           type="button"
           onClick={props.onRetry}
-          className={`${big} bg-blue text-white hover:opacity-90`}
+          className={`${big} border border-press-hover bg-press text-press-ink hover:bg-press-hover`}
         >
           {props.retryWords ?? 'Try again'}
         </button>
@@ -113,7 +113,10 @@ export function Failed(
  */
 export function Done({ children, className }: { children: ReactNode; className?: string }) {
   return (
-    <p role="status" className={`text-lg font-semibold text-green ${className ?? ''}`.trim()}>
+    <p
+      role="status"
+      className={`w-fit rounded-lg bg-mint px-3 py-1.5 text-lg font-semibold text-mint-ink ${className ?? ''}`.trim()}
+    >
       <span aria-hidden="true">✓ </span>
       {children}
     </p>
@@ -133,7 +136,7 @@ export function NoSignal({ onRetry, page }: Whole & { onRetry?: () => void }) {
         <button
           type="button"
           onClick={onRetry}
-          className={`${big} bg-blue text-white hover:opacity-90`}
+          className={`${big} border border-press-hover bg-press text-press-ink hover:bg-press-hover`}
         >
           Try again
         </button>
