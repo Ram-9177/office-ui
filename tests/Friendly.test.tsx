@@ -3,6 +3,7 @@ import { AxiosError, AxiosHeaders } from 'axios';
 import { MemoryRouter } from 'react-router';
 import { describe, expect, it } from 'vitest';
 import { MENU } from '../src/menu';
+import { calledBy } from '../src/ui/words';
 import { Done, Failed } from '../src/ui/states';
 
 // 21 Dec (Sri): friendly, the Kitchen's way: plain words, a ✓ when something is done, and a page that
@@ -68,5 +69,17 @@ describe('plain words', () => {
     const labels = MENU.map((each) => each.label);
     expect(labels).toContain('Add or close Businesses');
     expect(labels).not.toContain('Keep the list');
+  });
+});
+
+describe('how Home calls a person', () => {
+  // 21 Dec review: "Welcome, KVK" for the Chairman. Initials are not a first name.
+  it('keeps initials with the name, and a title with the name', () => {
+    expect(calledBy('KVK Rao')).toBe('KVK Rao');
+    expect(calledBy('K. V. K. Rao')).toBe('K. V. K. Rao');
+    expect(calledBy('Dr Iyer')).toBe('Dr Iyer');
+    expect(calledBy('Vinay Kumar')).toBe('Vinay');
+    expect(calledBy('Sriram')).toBe('Sriram');
+    expect(calledBy('')).toBe('');
   });
 });

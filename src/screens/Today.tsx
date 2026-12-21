@@ -14,7 +14,7 @@ import { fetchToday, noSignal, type Me, type Today } from '../api';
 import { officeDay, officeTime } from '../time';
 import { useCan } from '../ui/role';
 import { Failed, Loading, NoSignal } from '../ui/states';
-import { indian, strong } from '../ui/words';
+import { indian, strong, calledBy } from '../ui/words';
 
 /**
  * The morning page (Batch 17), as a dashboard since 6 December: what the Chairman, and anyone who reads the office's papers, needs at
@@ -33,10 +33,8 @@ export function TodayScreen({ me }: { me: Me }) {
   // The same words at any hour (16 Dec, Sri): the office works at all hours, so nothing here follows the clock.
   const greeting = 'Welcome';
 
-  // How a person is called: the first name, or the title with the name after it ("Dr Iyer").
-  const words = (me.person.name ?? '').trim().split(/\s+/);
-  const titled = /^(dr|mr|mrs|ms|prof|sri|smt|shri)\.?$/i.test(words[0] ?? '') && words.length > 1;
-  const firstName = (titled ? words.slice(0, 2).join(' ') : words[0]) ?? '';
+  // How a person is called: the first name, a title or initials kept with it ("Dr Iyer", "KVK Rao").
+  const firstName = calledBy(me.person.name ?? '');
   const data = today.data;
   const tiles: {
     id: string;

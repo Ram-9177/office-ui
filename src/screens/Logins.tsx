@@ -14,7 +14,7 @@ import {
   type Me,
 } from '../api';
 import { officeTime } from '../time';
-import { Done, Empty, Failed, Loading, NoSignal } from '../ui/states';
+import { Done, Empty, Failed, Loading, NoSignal, notYours } from '../ui/states';
 import { Card, field, plain, Said, strong } from '../ui/words';
 import { SecretInput } from '../ui/SecretInput';
 
@@ -81,6 +81,8 @@ export function Logins({ me }: { me: Me }) {
   const again = () => void client.invalidateQueries({ queryKey: ['logins'] });
   const [shown, setShown] = useState<Given | null>(null);
 
+  // Not part of this person's role (21 Dec review): the refusal alone, never the form under it.
+  if (found.isError && notYours(found.error)) return <Failed page error={found.error} />;
   return (
     <>
       <h1 className="text-4xl font-bold">Logins</h1>

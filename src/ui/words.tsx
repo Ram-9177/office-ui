@@ -39,3 +39,16 @@ export function sizeWords(bytes: number): string {
   if (bytes < 1024 * 1024) return `${Math.round(bytes / 1024)} KB`;
   return `${(bytes / (1024 * 1024)).toFixed(1)} MB`;
 }
+
+/**
+ * How Home calls a person: the first name, with a title or initials kept with the name that follows
+ * ("Dr Iyer", "KVK Rao", "K. V. K. Rao"), never a title or initials alone (21 Dec review).
+ */
+export function calledBy(name: string): string {
+  const words = name.trim().split(/\s+/).filter(Boolean);
+  const leading = (word: string) =>
+    /^(dr|mr|mrs|ms|prof|sri|smt|shri)\.?$/i.test(word) || /^([A-Z]\.?){1,4}$/.test(word);
+  let end = 0;
+  while (end < words.length - 1 && leading(words[end]!)) end += 1;
+  return words.slice(0, end + 1).join(' ');
+}

@@ -57,7 +57,7 @@ export const Empty = ({ title, hint, page }: Whole & { title: string; hint?: str
 );
 
 /** The server said this person's role does not open it (403): not a failure, and no retry helps. */
-const notYours = (error: unknown) => isAxiosError(error) && error.response?.status === 403;
+export const notYours = (error: unknown) => isAxiosError(error) && error.response?.status === 403;
 
 export function Failed(
   props: Whole & {
