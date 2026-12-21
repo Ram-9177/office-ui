@@ -54,7 +54,9 @@ export const Empty = ({ title, hint, page }: Whole & { title: string; hint?: str
   <State page={page} icon={<Inbox className="size-10" />} title={title} hint={hint} />
 );
 
-export function Failed(props: Whole & { title?: string; hint?: string; onRetry?: () => void }) {
+export function Failed(
+  props: Whole & { title?: string; hint?: string; onRetry?: () => void; retryWords?: string },
+) {
   return (
     <State
       page={props.page}
@@ -69,7 +71,7 @@ export function Failed(props: Whole & { title?: string; hint?: string; onRetry?:
           onClick={props.onRetry}
           className={`${big} bg-blue text-white hover:opacity-90`}
         >
-          Try again
+          {props.retryWords ?? 'Try again'}
         </button>
       )}
     </State>

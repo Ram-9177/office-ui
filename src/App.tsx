@@ -9,7 +9,8 @@ import { QueryClient, QueryClientProvider, useQuery } from '@tanstack/react-quer
 import { isAxiosError } from 'axios';
 import { FlaskConical } from 'lucide-react';
 import { lazy, Suspense, useEffect, useState, type ReactNode } from 'react';
-import { BrowserRouter, Navigate, Route, Routes } from 'react-router';
+import { BrowserRouter, Navigate, Route, Routes, useLocation } from 'react-router';
+import { ScreenGuard } from './ui/ScreenGuard';
 import { fetchMe, noSignal, sentenceOf, signOutEverywhere, whenRolesChange, type Me } from './api';
 import { MENU, menuFor, type MenuItem } from './menu';
 import { KeepBusinesses, PeopleAndRoles } from './screens/Admin';
@@ -54,6 +55,7 @@ function Signed({ dev, menu }: { dev: boolean; menu: readonly MenuItem[] }) {
   const { pass, visit } = useSession();
   const me = useQuery({ queryKey: ['me', visit], queryFn: fetchMe, enabled: pass !== null });
   const Bench = dev ? BenchPage : null;
+  const place = useLocation().pathname;
 
   if (pass === null) return <SignIn dev={dev} />;
   if (me.isPending) {
@@ -104,43 +106,45 @@ function Signed({ dev, menu }: { dev: boolean; menu: readonly MenuItem[] }) {
       onChangePerson={() => (dev ? session.signOut() : void signOutEverywhere())}
       changeWords={dev ? 'Pick another person' : 'Sign out'}
     >
-      <Routes>
-        <Route index element={<Home me={me.data} menu={menu} />} />
-        <Route path="/businesses" element={<BusinessesScreen />} />
-        <Route path="/businesses/:id" element={<BusinessScreen me={me.data} />} />
-        <Route path="/matters/:id" element={<MatterScreen me={me.data} />} />
-        <Route path="/documents/:id" element={<DocumentScreen me={me.data} />} />
-        <Route path="/documents/:id/write" element={<EditorScreen />} />
-        <Route path="/write" element={<NewPaperScreen />} />
-        <Route path="/p/:code" element={<PrintLookupScreen />} />
-        <Route path="/inbox" element={<InboxScreen me={me.data} />} />
-        <Route path="/mail" element={<MailScreen me={me.data} />} />
-        <Route path="/register" element={<RegisterScreen me={me.data} />} />
-        <Route path="/search" element={<SearchScreen me={me.data} />} />
-        <Route path="/admin/businesses" element={<KeepBusinesses me={me.data} />} />
-        <Route path="/admin/roles" element={<PeopleAndRoles me={me.data} />} />
-        <Route path="/admin/people" element={<People me={me.data} />} />
-        <Route path="/admin/people/:id" element={<PersonScreen me={me.data} />} />
-        <Route path="/history" element={<HistoryScreen />} />
-        <Route path="/old-files" element={<OldFiles />} />
-        <Route path="/letterheads" element={<LetterheadsScreen />} />
-        <Route path="/admin/settings" element={<SettingsScreen />} />
-        <Route path="/admin/logins" element={<Logins me={me.data} />} />
-        <Route path="/ai" element={<AiConnectionsScreen me={me.data} />} />
-        <Route path="/admin/connections" element={<ConnectionsScreen />} />
-        <Route path="/me/signin" element={<MySignIn />} />
-        {__OFFICE_DEV_SERVER__ && Bench !== null && (
-          <Route
-            path="/bench"
-            element={
-              <Suspense fallback={<Loading what="the test bench" />}>
-                <Bench />
-              </Suspense>
-            }
-          />
-        )}
-        <Route path="*" element={<Empty page title="There is nothing at this address." />} />
-      </Routes>
+      <ScreenGuard place={place}>
+        <Routes>
+          <Route index element={<Home me={me.data} menu={menu} />} />
+          <Route path="/businesses" element={<BusinessesScreen />} />
+          <Route path="/businesses/:id" element={<BusinessScreen me={me.data} />} />
+          <Route path="/matters/:id" element={<MatterScreen me={me.data} />} />
+          <Route path="/documents/:id" element={<DocumentScreen me={me.data} />} />
+          <Route path="/documents/:id/write" element={<EditorScreen />} />
+          <Route path="/write" element={<NewPaperScreen />} />
+          <Route path="/p/:code" element={<PrintLookupScreen />} />
+          <Route path="/inbox" element={<InboxScreen me={me.data} />} />
+          <Route path="/mail" element={<MailScreen me={me.data} />} />
+          <Route path="/register" element={<RegisterScreen me={me.data} />} />
+          <Route path="/search" element={<SearchScreen me={me.data} />} />
+          <Route path="/admin/businesses" element={<KeepBusinesses me={me.data} />} />
+          <Route path="/admin/roles" element={<PeopleAndRoles me={me.data} />} />
+          <Route path="/admin/people" element={<People me={me.data} />} />
+          <Route path="/admin/people/:id" element={<PersonScreen me={me.data} />} />
+          <Route path="/history" element={<HistoryScreen />} />
+          <Route path="/old-files" element={<OldFiles />} />
+          <Route path="/letterheads" element={<LetterheadsScreen />} />
+          <Route path="/admin/settings" element={<SettingsScreen />} />
+          <Route path="/admin/logins" element={<Logins me={me.data} />} />
+          <Route path="/ai" element={<AiConnectionsScreen me={me.data} />} />
+          <Route path="/admin/connections" element={<ConnectionsScreen />} />
+          <Route path="/me/signin" element={<MySignIn />} />
+          {__OFFICE_DEV_SERVER__ && Bench !== null && (
+            <Route
+              path="/bench"
+              element={
+                <Suspense fallback={<Loading what="the test bench" />}>
+                  <Bench />
+                </Suspense>
+              }
+            />
+          )}
+          <Route path="*" element={<Empty page title="There is nothing at this address." />} />
+        </Routes>
+      </ScreenGuard>
     </Shell>
   );
 }
