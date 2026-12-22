@@ -159,7 +159,7 @@ export function Shell(props: {
 
       <div className={`${more ? 'pb-52' : 'pb-20'} min-w-0 md:pb-0`}>
         {/* The top bar: one search box, today's date and time, the person. */}
-        <header className="sticky top-0 z-20 flex h-14 items-center gap-3 border-b border-line bg-card/95 px-4 backdrop-blur md:h-16 md:px-6 lg:px-8">
+        <header className="sticky top-0 z-20 flex h-14 items-center gap-3 border-b border-[#c6d6f5] bg-nav px-4 md:h-16 md:px-6 lg:px-8">
           <Link to="/" className="flex min-h-11 min-w-0 items-center gap-2.5 md:hidden">
             <img src="/one.svg" alt="ONE" className="size-8 shrink-0 rounded-[9px]" />
             <span className="truncate text-lg font-bold">Chairman’s Office</span>
@@ -184,7 +184,7 @@ export function Shell(props: {
               aria-expanded={open}
               aria-label="Who is working"
               onClick={() => setOpen((was) => !was)}
-              className="flex min-h-11 items-center gap-2.5 rounded-xl px-1.5 hover:bg-hover md:border md:border-line md:pr-3"
+              className="flex min-h-11 items-center gap-2.5 rounded-xl px-1.5 hover:bg-white/60 md:border md:border-[#c6d6f5] md:bg-card md:pr-3"
             >
               <span
                 aria-hidden="true"
