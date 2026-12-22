@@ -1,4 +1,4 @@
-import { EyeOff, Lock } from 'lucide-react';
+import { EyeOff, Folder, Lock, Tag } from 'lucide-react';
 import type { Paper, Revision } from '../api';
 
 /**
@@ -77,3 +77,63 @@ const ROOM_WORDS: Record<string, string> = {
   legacy: 'Old files',
 };
 export const roomWords = (room: string): string => ROOM_WORDS[room] ?? room;
+
+/**
+ * What a found paper is, as badges you can pick out at a glance (22 Dec, Sri): its Business, its
+ * subfolder (the Matter), its room, its state, then its tags (kind, party, reference). Each badge is a
+ * word; the colour only helps.
+ */
+export function PaperBadges(props: {
+  business: string;
+  matter?: string | undefined;
+  room: string;
+  status?: string | undefined;
+  revision?: string | null | undefined;
+  tags: readonly (string | null | undefined)[];
+}) {
+  const pill = 'inline-flex min-h-7 items-center gap-1 rounded-full px-2.5 text-sm font-semibold';
+  const state =
+    props.status === 'final' && props.revision != null
+      ? { words: `Final · Rev ${props.revision}`, tone: 'bg-mint text-mint-ink' }
+      : props.status === 'draft'
+        ? { words: 'Draft', tone: 'bg-pink text-pink-ink' }
+        : props.status !== undefined
+          ? {
+              words:
+                (
+                  {
+                    record: 'Kept as it came',
+                    reference: 'Reference',
+                    legacy: 'Old file',
+                  } as Record<string, string>
+                )[props.status] ?? props.status,
+              tone: 'bg-paper text-ink border border-line',
+            }
+          : null;
+  const tags = props.tags.filter(
+    (tag): tag is string => typeof tag === 'string' && tag.trim() !== '',
+  );
+  return (
+    <ul aria-label="About this paper" className="flex flex-wrap items-center gap-1.5">
+      <li className={`${pill} bg-nav font-mono text-press-ink`}>{props.business}</li>
+      {props.matter !== undefined && (
+        <li className={`${pill} border border-line bg-card text-ink`}>
+          <Folder aria-hidden="true" className="size-3.5 shrink-0" />
+          {props.matter}
+        </li>
+      )}
+      <li
+        className={`${pill} ${props.room === 'confidential' ? 'bg-red-tint text-red' : 'bg-paper text-ink'}`}
+      >
+        {roomWords(props.room)}
+      </li>
+      {state !== null && <li className={`${pill} ${state.tone}`}>{state.words}</li>}
+      {tags.map((tag) => (
+        <li key={tag} className={`${pill} border border-edge bg-card font-medium text-muted`}>
+          <Tag aria-hidden="true" className="size-3.5 shrink-0" />
+          {tag}
+        </li>
+      ))}
+    </ul>
+  );
+}

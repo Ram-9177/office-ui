@@ -1,7 +1,7 @@
 import { useQuery } from '@tanstack/react-query';
 import { useState } from 'react';
 import { fetchHistory, noSignal, type HistoryRow } from '../api';
-import { officeTime } from '../time';
+import { officeDay, officeTime } from '../time';
 import { Empty, Failed, Loading, NoSignal } from '../ui/states';
 import { plain } from '../ui/words';
 
@@ -21,6 +21,7 @@ const ACTS: Record<string, string> = {
   'office.copy.make': 'Made a clean copy for outside',
   'office.register.add': 'Wrote, added to or struck a line of the register',
   'office.submission.record': 'Recorded where a final went',
+  'office.print.make': 'Printed with a code',
 };
 
 /**
@@ -43,6 +44,26 @@ const LABELS: Record<string, string> = {
   onWhoseWord: 'On whose word',
   refNo: 'Reference number',
   number: 'Number',
+  currentRevision: 'Current revision',
+  mode: 'How it went',
+  went: 'Register number',
+  label: 'Revision',
+  sentOn: 'Sent on',
+  receiver: 'Received by',
+};
+const STATUSES: Record<string, string> = {
+  draft: 'Draft',
+  final: 'Final',
+  record: 'Kept as it came',
+  reference: 'Reference',
+  legacy: 'Old file',
+};
+const MODES: Record<string, string> = {
+  hand: 'By hand',
+  post: 'By post',
+  courier: 'By courier',
+  email: 'By email',
+  portal: 'On a portal',
 };
 const ROLES: Record<string, string> = {
   staff: 'Office staff',
@@ -73,6 +94,11 @@ const said = (key: string, value: unknown): string => {
   if (key === 'role' && typeof value === 'string') return ROLES[value] ?? value;
   if (key === 'room' && typeof value === 'string') return ROOMS[value] ?? value;
   if (typeof value === 'string' && /^\d{4}-\d{2}-\d{2}T/.test(value)) return officeTime(value);
+  if (typeof value === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(value)) return officeDay(value);
+  if (key === 'status' && typeof value === 'string') return STATUSES[value] ?? value;
+  if (key === 'mode' && typeof value === 'string') return MODES[value] ?? value;
+  if (key === 'docType' && typeof value === 'string')
+    return value.replace(/_/g, ' ').replace(/^./, (c) => c.toUpperCase());
   if (key === 'reason' && typeof value === 'object') {
     const why = value as { pick?: string; note?: string };
     return why.note ? `${why.pick ?? ''} (${why.note})` : (why.pick ?? '');
@@ -85,19 +111,25 @@ const said = (key: string, value: unknown): string => {
   return JSON.stringify(value).slice(0, 60);
 };
 
-export function changeWords(change: HistoryRow['change']): string[] {
+/**
+ * Each line of a change as its heading and its words apart (22 Dec, Sri: the heading in bold, the words
+ * plain). A value that did not change is not said.
+ */
+export function changeParts(change: HistoryRow['change']): [string, string][] {
   const before = (change.before ?? {}) as Record<string, unknown>;
   const after = (change.after ?? {}) as Record<string, unknown>;
-  const lines: string[] = [];
+  const lines: [string, string][] = [];
   for (const [key, value] of Object.entries(after)) {
     if (hidden(key, value)) continue;
     const was = before[key];
     if ((value === null || value === undefined) && (was === null || was === undefined)) continue;
-    lines.push(
+    if (was !== null && was !== undefined && said(key, was) === said(key, value)) continue;
+    lines.push([
+      labelOf(key),
       was === null || was === undefined
-        ? `${labelOf(key)}: ${said(key, value)}`
-        : `${labelOf(key)}: ${said(key, was)} → ${said(key, value)}`,
-    );
+        ? said(key, value)
+        : `${said(key, was)} → ${said(key, value)}`,
+    ]);
   }
   const rest = (from: Record<string, unknown>) => {
     for (const [key, value] of Object.entries(from)) {
@@ -107,11 +139,15 @@ export function changeWords(change: HistoryRow['change']): string[] {
         rest(value as Record<string, unknown>);
         continue;
       }
-      lines.push(`${labelOf(key)}: ${said(key, value)}`);
+      lines.push([labelOf(key), said(key, value)]);
     }
   };
   rest(change);
   return lines;
+}
+
+export function changeWords(change: HistoryRow['change']): string[] {
+  return changeParts(change).map(([label, words]) => `${label}: ${words}`);
 }
 
 /** What was done, in words; a role given and a role ended read apart. */
@@ -165,9 +201,9 @@ export function HistoryScreen() {
             </p>
             <p className="text-base text-muted">{officeTime(row.at)}</p>
             <ul className="mt-1 text-base">
-              {changeWords(row.change).map((line) => (
-                <li key={line} className="break-words">
-                  {line}
+              {changeParts(row.change).map(([label, words]) => (
+                <li key={`${label}:${words}`} className="break-words">
+                  <span className="font-semibold">{label}:</span> {words}
                 </li>
               ))}
             </ul>

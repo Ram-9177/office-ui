@@ -1472,6 +1472,12 @@ export interface FoundByAi {
     id: string;
     title: string;
     business: string;
+    /** Its subfolder, tags and state (22 Dec); missing from a server older than that. */
+    matter?: string;
+    docTypeLabel?: string;
+    party?: string | null;
+    refNo?: string | null;
+    status?: string;
     room: string;
     final: string | null;
     summary: string | null;

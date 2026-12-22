@@ -313,8 +313,13 @@ atEachSize(() => {
             id: CARD.id,
             title: 'Hostel block extension',
             business: 'UNI',
-            room: 'working',
-            final: null,
+            matter: 'Hostel block',
+            docTypeLabel: 'Letter',
+            party: 'Trust',
+            refNo: 'TR/44',
+            status: 'final',
+            room: 'records',
+            final: '2',
             summary: 'Approves a 400-girl hostel block.',
             readByAi: true,
           },
@@ -344,6 +349,12 @@ atEachSize(() => {
       expect(within(papers).getByRole('link', { name: /Hostel block extension/ })).toBeTruthy();
       expect(within(papers).getByText('Approves a 400-girl hostel block.')).toBeTruthy();
       expect(within(papers).getByText('[P1]')).toBeTruthy();
+      // 22 Dec (Sri): Business, subfolder, room, state and tags as badges, easy to pick up.
+      expect(
+        within(within(papers).getByRole('list', { name: 'About this paper' }))
+          .getAllByRole('listitem')
+          .map((each) => each.textContent),
+      ).toEqual(['UNI', 'Hostel block', 'Records', 'Final · Rev 2', 'Letter', 'Trust', 'TR/44']);
       const mails = screen.getByRole('region', { name: 'Mails found' });
       expect(within(mails).getByText('Sends the estimate of the hostel block.')).toBeTruthy();
     });

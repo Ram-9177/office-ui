@@ -4,7 +4,7 @@ import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { Link, useSearchParams } from 'react-router';
 import { askOffice, fetchSearch, findWithAi, noSignal, sentenceOf, type Me } from '../api';
 import { officeDay, officeTime } from '../time';
-import { roomWords, StateMark } from '../ui/marks';
+import { PaperBadges } from '../ui/marks';
 import { useCan } from '../ui/role';
 import { Empty, Failed, Loading, NoSignal } from '../ui/states';
 import { field, plain, Said, strong } from '../ui/words';
@@ -145,15 +145,19 @@ export function SearchScreen({ me }: { me: Me }) {
                   >
                     {hit.title}
                   </Link>
-                  <StateMark paper={hit} />
                 </div>
-                <p className="mt-1 text-base text-muted">
-                  <span className="font-mono font-bold text-ink">{hit.business.code}</span> ›{' '}
-                  {hit.matter.title} · {roomWords(hit.room)} · {hit.docTypeLabel} · .{hit.ext}
-                  {hit.party !== null && ` · ${hit.party}`}
-                  {hit.refNo !== null && ` · ${hit.refNo}`}
-                  {' · changed '}
-                  {officeDay(hit.updatedAt.slice(0, 10))}
+                <div className="mt-2">
+                  <PaperBadges
+                    business={hit.business.code}
+                    matter={hit.matter.title}
+                    room={hit.room}
+                    status={hit.status}
+                    revision={hit.currentRevision}
+                    tags={[hit.docTypeLabel, hit.party, hit.refNo]}
+                  />
+                </div>
+                <p className="mt-1 text-sm text-muted">
+                  .{hit.ext} · changed {officeDay(hit.updatedAt.slice(0, 10))}
                 </p>
                 {hit.summary !== undefined && hit.summary !== null && (
                   <p className="mt-2 text-lg">{hit.summary}</p>
@@ -533,18 +537,23 @@ function AiSearch({ initial }: { initial: string }) {
                           key={paper.id}
                           className="rounded-xl border border-line bg-card px-4 py-3"
                         >
-                          <span className="mr-2 font-mono text-base font-bold">{`[${paper.ref}]`}</span>
+                          <span className="mr-2 font-mono text-sm font-bold text-muted">{`[${paper.ref}]`}</span>
                           <Link
                             to={`/documents/${paper.id}`}
                             className="inline-flex min-h-11 items-center text-lg font-semibold underline"
                           >
-                            {paper.business} · {paper.title}
+                            {paper.title}
                           </Link>
-                          <span className="text-base text-muted">
-                            {' '}
-                            · {roomWords(paper.room)}
-                            {paper.final !== null ? ` · Final ${paper.final}` : ''}
-                          </span>
+                          <div className="mt-1">
+                            <PaperBadges
+                              business={paper.business}
+                              matter={paper.matter}
+                              room={paper.room}
+                              status={paper.status ?? (paper.final !== null ? 'final' : undefined)}
+                              revision={paper.final}
+                              tags={[paper.docTypeLabel, paper.party, paper.refNo]}
+                            />
+                          </div>
                           {paper.summary !== null && (
                             <p className="mt-1 text-base">{paper.summary}</p>
                           )}
