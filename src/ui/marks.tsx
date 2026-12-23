@@ -110,9 +110,12 @@ export function PaperBadges(props: {
               tone: 'bg-paper text-ink border border-line',
             }
           : null;
-  const tags = props.tags.filter(
-    (tag): tag is string => typeof tag === 'string' && tag.trim() !== '',
-  );
+  // Each tag once: a party that is also the kind of paper is not shown twice.
+  const tags = [
+    ...new Set(
+      props.tags.filter((tag): tag is string => typeof tag === 'string' && tag.trim() !== ''),
+    ),
+  ];
   return (
     <ul aria-label="About this paper" className="flex flex-wrap items-center gap-1.5">
       <li className={`${pill} bg-nav font-mono text-press-ink`}>{props.business}</li>
