@@ -34,6 +34,7 @@ import {
   type PreviewParagraph,
   type Tag,
 } from '../api';
+import { session } from '../session';
 import { officeTime } from '../time';
 import { Failed, Loading, NoSignal } from '../ui/states';
 import { field, plain, Said, strong } from '../ui/words';
@@ -55,25 +56,22 @@ import { AutoSaveLine, draftTime, useAutoSave } from './autosave';
 
 export type Layout = 'one' | 'output' | 'two';
 
-const LAYOUT_KEY = 'office.editor.layout';
+/**
+ * The layout this person chose last, kept in memory for this visit only: nothing of the office is kept
+ * in the browser (16 Dec), so a reload, or a sign-out, starts again on One page.
+ */
+let lastLayout: Layout = 'one';
+session.subscribe(() => {
+  if (session.get().pass === null) lastLayout = 'one';
+});
 
-/** The layout this person chose last, in this browser. A convenience only: it can come back empty. */
 export function useLayout(allowed: readonly Layout[]): [Layout, (to: Layout) => void] {
-  const [layout, setLayout] = useState<Layout>(() => {
-    try {
-      const kept = window.localStorage.getItem(LAYOUT_KEY) as Layout | null;
-      return kept !== null && allowed.includes(kept) ? kept : 'one';
-    } catch {
-      return 'one';
-    }
-  });
+  const [layout, setLayout] = useState<Layout>(() =>
+    allowed.includes(lastLayout) ? lastLayout : 'one',
+  );
   const choose = (to: Layout) => {
     setLayout(to);
-    try {
-      window.localStorage.setItem(LAYOUT_KEY, to);
-    } catch {
-      // Kept for this visit only.
-    }
+    lastLayout = to;
   };
   return [layout, choose];
 }

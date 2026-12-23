@@ -1,4 +1,4 @@
-import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
+import { act, cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import {
   api,
@@ -323,10 +323,17 @@ atEachSize((size) => {
       expect(puts).toEqual([3, 4]);
     });
 
-    it('the layout chosen is the one it opens with next time', async () => {
+    it('the layout chosen is the one it opens with next time in this visit, and nothing is kept in the browser', async () => {
       office(server());
       await open('Writing and output');
-      expect(window.localStorage.getItem('office.editor.layout')).toBe('output');
+      cleanup();
+      at(`/documents/${CARD.id}/write`);
+      render(<App dev={false} />);
+      await screen.findByRole('textbox', { name: 'The paper' });
+      expect(
+        screen.getByRole('button', { name: 'Writing and output' }).getAttribute('aria-pressed'),
+      ).toBe('true');
+      expect(window.localStorage.length + window.sessionStorage.length).toBe(0);
     });
   });
 
