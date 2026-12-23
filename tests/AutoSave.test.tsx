@@ -42,6 +42,9 @@ const office = (draft: EditorDraft | null, also?: (call: Call) => Answer | undef
 };
 const kept = (url: string) => calls.filter((c) => c.method === 'PUT' && c.url === url);
 const LATER = { timeout: 5_000 };
+/** Batch 36: the ribbon. A tool lives on its tab, as in Word. */
+const tab = (name: 'Home' | 'Insert' | 'Layout' | 'View') =>
+  fireEvent.click(screen.getAllByRole('tab', { name })[0]!);
 
 beforeEach(() => {
   session.signOut();
@@ -58,6 +61,7 @@ describe('auto-save while writing a paper', () => {
     expect(screen.getByText(/kept as your draft a few seconds after you stop/)).toBeTruthy();
     expect(kept(`/documents/${CARD.id}/draft`)).toHaveLength(0);
     const bar = screen.getByRole('toolbar', { name: 'Writing tools' });
+    tab('Insert');
     fireEvent.click(within(bar).getByRole('button', { name: 'Line across' }));
     await waitFor(() => expect(kept(`/documents/${CARD.id}/draft`)).toHaveLength(1), LATER);
     const sent = kept(`/documents/${CARD.id}/draft`)[0]?.body as {
@@ -74,6 +78,7 @@ describe('auto-save while writing a paper', () => {
     at(`/documents/${CARD.id}/write`);
     render(<App dev={false} />);
     await screen.findByRole('textbox', { name: 'The paper' });
+    tab('Layout');
     fireEvent.change(screen.getByLabelText('Way up'), { target: { value: 'landscape' } });
     await waitFor(() => expect(kept(`/documents/${CARD.id}/draft`)).toHaveLength(1), LATER);
     expect(kept(`/documents/${CARD.id}/draft`)[0]?.body).toMatchObject({
@@ -119,6 +124,7 @@ describe('auto-save while writing a paper', () => {
     render(<App dev={false} />);
     await screen.findByRole('textbox', { name: 'The paper' });
     const bar = screen.getByRole('toolbar', { name: 'Writing tools' });
+    tab('Insert');
     fireEvent.click(within(bar).getByRole('button', { name: 'Line across' }));
     fireEvent.click(screen.getByRole('button', { name: 'Save as a new version' }));
     await waitFor(() =>
@@ -138,6 +144,7 @@ describe('auto-save while writing a paper', () => {
     render(<App dev={false} />);
     await screen.findByRole('textbox', { name: 'The paper' });
     const bar = screen.getByRole('toolbar', { name: 'Writing tools' });
+    tab('Insert');
     fireEvent.click(within(bar).getByRole('button', { name: 'Line across' }));
     expect(
       await screen.findByText(
