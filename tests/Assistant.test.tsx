@@ -80,6 +80,8 @@ atEachSize(() => {
       });
       render(<App dev={false} />);
       expect(await screen.findByRole('heading', { level: 1, name: 'Assistant' })).toBeTruthy();
+      // One main, the shell's (23 Dec walk: the screen had a second one).
+      expect(screen.getAllByRole('main')).toHaveLength(1);
       expect(screen.getAllByRole('link', { name: /Assistant/ }).length).toBeGreaterThan(0);
       expect(screen.getByText(/This month/).textContent).toContain('₹2,000');
       fireEvent.click(screen.getByRole('button', { name: 'Translate into Telugu' }));
@@ -214,6 +216,31 @@ atEachSize(() => {
       );
       render(<App dev={false} />);
       expect(await screen.findByText(/Its words are not read yet/)).toBeTruthy();
+    });
+
+    it('keeps working after an answer in a browser whose scrolling answers with a promise (23 Dec walk)', async () => {
+      const before = Object.getOwnPropertyDescriptor(Element.prototype, 'scrollIntoView');
+      Object.defineProperty(Element.prototype, 'scrollIntoView', {
+        configurable: true,
+        value: () => Promise.resolve(),
+      });
+      try {
+        at('/assistant?chat=chat-1');
+        session.signIn('pass-of-babu');
+        office((call) => {
+          if (call.url === '/assistant/usage') return { status: 200, data: USAGE };
+          if (call.url === '/assistant/chats')
+            return { status: 200, data: { page: 1, pageSize: 50, total: 0, rows: [] } };
+          if (call.url === '/assistant/chats/chat-1') return { status: 200, data: CHAT };
+          return undefined;
+        });
+        const { unmount } = render(<App dev={false} />);
+        expect(await screen.findByText('Account 4417')).toBeTruthy();
+        expect(() => unmount()).not.toThrow();
+      } finally {
+        if (before === undefined) Reflect.deleteProperty(Element.prototype, 'scrollIntoView');
+        else Object.defineProperty(Element.prototype, 'scrollIntoView', before);
+      }
     });
 
     it('says so plainly when no AI is connected', async () => {

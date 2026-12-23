@@ -55,6 +55,7 @@ export function AssistantScreen() {
   const client = useQueryClient();
   const usage = useQuery({ queryKey: ['assistant-usage'], queryFn: fetchAssistantUsage });
   const list = useQuery({ queryKey: ['assistant-chats'], queryFn: fetchAssistantChats });
+  const [showList, setShowList] = useState(false);
   const chat = useQuery({
     queryKey: ['assistant-chat', chatId],
     queryFn: () => fetchAssistantChat(chatId ?? ''),
@@ -82,14 +83,16 @@ export function AssistantScreen() {
       />
     );
 
-  const open = (id: string | null) =>
+  const open = (id: string | null) => {
+    setShowList(false);
     setParams(id === null ? {} : { chat: id }, { replace: false });
+  };
   const spent = usage.data.spentPaise;
   const budget = usage.data.budgetPaise;
   const share = budget === 0 ? 100 : Math.min(100, Math.round((spent / budget) * 100));
 
   return (
-    <main className="mx-auto flex max-w-6xl flex-col gap-5 p-4 md:p-6 lg:p-8">
+    <div className="mx-auto flex max-w-6xl flex-col gap-5">
       <header className="flex flex-col gap-2">
         <h1 className="text-3xl font-bold">Assistant</h1>
         <p className="text-lg text-muted">
@@ -135,7 +138,7 @@ export function AssistantScreen() {
               Your chats will be listed here. Only you see them.
             </p>
           ) : (
-            <ul className="flex flex-col gap-1">
+            <ul className={`${showList ? 'flex' : 'hidden'} flex-col gap-1 lg:flex`}>
               {list.data.rows.map((row) => (
                 <li key={row.id}>
                   <button
@@ -189,7 +192,7 @@ export function AssistantScreen() {
           />
         </section>
       </div>
-    </main>
+    </div>
   );
 }
 
@@ -241,7 +244,11 @@ function Conversation({
   const navigate = useNavigate();
   const [copied, setCopied] = useState<string | null>(null);
   const end = useRef<HTMLDivElement>(null);
-  useEffect(() => end.current?.scrollIntoView?.({ block: 'end' }), [messages.length]);
+  // In braces: a browser whose scrolling answers with a promise must not have it taken for a clean-up
+  // (23 Dec walk: the page stopped working after the first answer).
+  useEffect(() => {
+    end.current?.scrollIntoView?.({ block: 'end' });
+  }, [messages.length]);
   return (
     <>
       <div className="flex flex-wrap items-center gap-3">
