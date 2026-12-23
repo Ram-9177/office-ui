@@ -45,7 +45,7 @@ import {
   ZoomOut,
 } from 'lucide-react';
 import { useEffect, useId, useRef, useState, type ReactNode } from 'react';
-import { Link, useNavigate, useParams } from 'react-router';
+import { Link, useLocation, useNavigate, useParams } from 'react-router';
 import {
   dropNewDraft,
   fetchDraft,
@@ -1391,18 +1391,33 @@ export function NewPaperScreen() {
     gcTime: 0,
     retry: false,
   });
+  // Batch 37: "Make this a Word paper" from the Assistant brings its answer here, ready to change.
+  const location = useLocation();
+  const fromAssistant = (location.state as { fromAssistant?: object } | null)?.fromAssistant;
   if (draft.isPending) return <Loading page what="your paper" />;
-  return <NewPaper draft={draft.data ?? null} />;
+  return <NewPaper draft={draft.data ?? null} fromAssistant={fromAssistant ?? null} />;
 }
 
-function NewPaper({ draft }: { draft: EditorDraft | null }) {
+function NewPaper({
+  draft,
+  fromAssistant,
+}: {
+  draft: EditorDraft | null;
+  fromAssistant: object | null;
+}) {
   const navigate = useNavigate();
-  const editor = useOfficeEditor(draft?.doc ?? EMPTY, true);
-  const [title, setTitle] = useState(draft?.title ?? '');
+  const editor = useOfficeEditor(fromAssistant ?? draft?.doc ?? EMPTY, true);
+  const [title, setTitle] = useState(fromAssistant === null ? (draft?.title ?? '') : '');
   const [mine, setMine] = useState(false);
   const [page, setPage] = useState<PageLayout>(draft?.page ?? PLAIN_PAGE);
   const [layout, setLayout] = useLayout(['one', 'output']);
-  const [cameBack, setCameBack] = useState<string | null>(draft?.savedAt ?? null);
+  const [cameBack, setCameBack] = useState<string | null>(
+    fromAssistant === null ? (draft?.savedAt ?? null) : null,
+  );
+  // An unsaved new paper was waiting when the Assistant's answer came: it may be brought back instead.
+  const [waitingPaper, setWaitingPaper] = useState<EditorDraft | null>(
+    fromAssistant === null ? null : draft,
+  );
   const auto = useAutoSave({
     editor,
     enabled: true,
@@ -1463,6 +1478,35 @@ function NewPaper({ draft }: { draft: EditorDraft | null }) {
             onClick={() => startAfresh.mutate()}
           >
             Start afresh
+          </button>
+        </div>
+      )}
+      {fromAssistant !== null && (
+        <p role="status" className="mt-4 rounded-xl border-l-4 border-blue bg-card p-4 text-lg">
+          The Assistant's answer is here, ready to change. Give it a title and save it: it waits in
+          your Inbox to be filed.
+        </p>
+      )}
+      {waitingPaper !== null && (
+        <div
+          role="status"
+          className="mt-4 flex flex-col gap-3 rounded-xl border-l-4 border-amber bg-amber-tint p-4 text-lg sm:flex-row sm:items-center"
+        >
+          <p className="flex-1">
+            You also had an unsaved new paper from {draftTime(waitingPaper.savedAt)}. It is replaced
+            by this answer once you type.
+          </p>
+          <button
+            type="button"
+            className={plain}
+            onClick={() => {
+              editor.commands.setContent(waitingPaper.doc, { emitUpdate: false });
+              setTitle(waitingPaper.title ?? '');
+              setPage(waitingPaper.page);
+              setWaitingPaper(null);
+            }}
+          >
+            Bring that paper back instead
           </button>
         </div>
       )}

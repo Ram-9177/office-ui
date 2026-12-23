@@ -162,6 +162,12 @@ export function SearchScreen({ me }: { me: Me }) {
                 {hit.summary !== undefined && hit.summary !== null && (
                   <p className="mt-2 text-lg">{hit.summary}</p>
                 )}
+                {hit.wordsRead === false && (
+                  <p className="mt-2 text-base text-muted">
+                    Its words are not read yet: found by its name, its tags or OneDrive's own
+                    search.
+                  </p>
+                )}
                 {hit.snippet !== null && (
                   <p className="mt-2 text-lg break-words">… {marked(hit.snippet)} …</p>
                 )}

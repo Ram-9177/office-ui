@@ -54,9 +54,19 @@ beforeEach(() => {
     if (call.method === 'GET' && call.url === '/connections') {
       return { status: 200, data: { microsoft, ai, providers: PROVIDERS } };
     }
+    if (call.method === 'GET' && call.url === '/files/reading')
+      return { status: 200, data: READING };
     return undefined;
   });
 });
+
+/** Batch 37: 300 GB coming in; how far the reading is, and how full the OneDrive is. */
+const READING = {
+  papers: { total: 80_000, read: 20_000, noWords: 400, tooBig: 100, waiting: 59_500 },
+  readLastHour: 1_200,
+  minutesLeft: 2_975,
+  space: { usedBytes: 322_122_547_200, totalBytes: 1_099_511_627_776 },
+};
 
 atEachSize(() => {
   describe('Admin → Connections', () => {
@@ -263,6 +273,24 @@ atEachSize(() => {
         await within(card).findByRole('switch', { name: 'AI inside the app: on' }),
       ).toBeTruthy();
       expect(within(card).getByText('On')).toBeTruthy();
+    });
+  });
+});
+
+atEachSize(() => {
+  describe('reading the files (Batch 37)', () => {
+    it('tells the admin how many files are read, about how long is left, and how full the OneDrive is', async () => {
+      session.signIn('pass-of-farah');
+      at('/admin/connections');
+      render(<App dev={false} />);
+      const card = await screen.findByRole('region', {
+        name: 'Reading the files, so they can be searched',
+      });
+      expect(await within(card).findByText(/20,000/)).toBeTruthy();
+      expect(card.textContent).toContain('of 80,000 files read');
+      expect(card.textContent).toContain('about 2 days');
+      expect(card.textContent).toContain('OneDrive: 300 GB used of 1.0 TB (29%)');
+      expect(card.textContent).toContain('100 are too big to read');
     });
   });
 });

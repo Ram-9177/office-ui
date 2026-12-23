@@ -106,6 +106,7 @@ const STAFF = [
   'office.ai.view',
   'office.ai.connect',
   'office.research.check',
+  'office.assistant.use',
 ];
 const role = (n: number, key: string, label: string, permissions: string[]): MyRole => ({
   assignmentId: `0a500000-0000-4000-8000-00000000000${n}`,

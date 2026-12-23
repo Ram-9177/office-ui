@@ -37,7 +37,10 @@ export const indian = (n: number) => n.toLocaleString('en-IN');
 export function sizeWords(bytes: number): string {
   if (bytes < 1024) return `${bytes} bytes`;
   if (bytes < 1024 * 1024) return `${Math.round(bytes / 1024)} KB`;
-  return `${(bytes / (1024 * 1024)).toFixed(1)} MB`;
+  if (bytes < 1024 ** 3) return `${(bytes / (1024 * 1024)).toFixed(1)} MB`;
+  // A OneDrive's space (Batch 37): 300 GB of 1 TB, not 307,200 MB.
+  if (bytes < 1024 ** 4) return `${Math.round(bytes / 1024 ** 3)} GB`;
+  return `${(bytes / 1024 ** 4).toFixed(1)} TB`;
 }
 
 /**

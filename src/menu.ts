@@ -10,6 +10,7 @@ import {
   PlugZap,
   Mail,
   Search,
+  Sparkles,
   SlidersHorizontal,
   Stamp,
   Sun,
@@ -51,6 +52,15 @@ export const MENU: readonly MenuItem[] = [
     group: 'records',
   },
   { label: 'Search', to: '/search', permission: 'office.search.use', icon: Search, group: 'work' },
+  // Batch 37: full Claude inside the app (Sri: instead of the Claude app).
+  {
+    label: 'Assistant',
+    to: '/assistant',
+    permission: 'office.assistant.use',
+    icon: Sparkles,
+    group: 'work',
+    wholeOffice: true,
+  },
   { label: 'Inbox', to: '/inbox', permission: 'office.inbox.view', icon: Inbox, group: 'work' },
   { label: 'Mail', to: '/mail', permission: 'office.mail.view', icon: Mail, group: 'work' },
   {
