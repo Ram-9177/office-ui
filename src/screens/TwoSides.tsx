@@ -845,8 +845,8 @@ export function DraftNotes({ session }: { session: PaperSession }) {
           <p>
             You have unsaved work from {draftTime(waiting.savedAt)}, written on version{' '}
             {waiting.baseVersion}. Someone has saved version {version} since. Bring your work back
-            and look at <b>Writing and output</b>, then <b>The trace</b>, before you save, or throw
-            it away.
+            and look at <b>Writing and output</b>, then <b>Trace</b>, before you save, or throw it
+            away.
           </p>
           <div className="flex flex-wrap gap-3">
             <button type="button" className={strong} onClick={() => bringBack(waiting)}>
