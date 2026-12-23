@@ -76,6 +76,7 @@ export function AiConnectionsScreen({ me }: { me: Me }) {
             title="AI connections could not be loaded."
             hint={sentenceOf(apps.error)}
             onRetry={() => void apps.refetch()}
+            error={apps.error}
           />
         ))}
 

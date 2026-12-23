@@ -633,5 +633,53 @@ atEachSize((size) => {
         '/documents/d9',
       );
     });
+
+    // 21 Dec (Sri: friendly, the Kitchen's way): one line under the greeting says what waits today.
+    it('says in one line what waits for the person today', async () => {
+      office((call) =>
+        call.url === '/today'
+          ? {
+              status: 200,
+              data: {
+                ...TODAY,
+                totals: { cameIn: 3, changed: 0, wentOut: 2, fallsDue: 4, fallsDueThisWeek: 2 },
+                leftOpen: [
+                  { id: 'd9', title: 'Lease renewal', openedAt: '2026-11-10T09:00:00.000Z' },
+                ],
+              },
+            }
+          : undefined,
+      );
+      at('/');
+      session.signIn('pass-of-babu');
+      render(<App dev={false} />);
+      expect(
+        await screen.findByText(
+          '2 fall due this week · 1 paper you opened waits for a closing note',
+        ),
+      ).toBeTruthy();
+    });
+
+    it('says plainly when nothing waits', async () => {
+      office((call) =>
+        call.url === '/today'
+          ? {
+              status: 200,
+              data: {
+                ...TODAY,
+                fallsDue: [],
+                totals: { cameIn: 0, changed: 0, wentOut: 0, fallsDue: 0, fallsDueThisWeek: 0 },
+                leftOpen: [],
+              },
+            }
+          : undefined,
+      );
+      at('/');
+      session.signIn('pass-of-babu');
+      render(<App dev={false} />);
+      expect(
+        await screen.findByText('✓ Nothing falls due this week, and no paper is left open.'),
+      ).toBeTruthy();
+    });
   });
 });

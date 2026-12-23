@@ -61,7 +61,7 @@ export const MENU: readonly MenuItem[] = [
     group: 'records',
   },
   {
-    label: 'Keep the list',
+    label: 'Add or close Businesses',
     to: '/admin/businesses',
     permission: 'office.business.manage',
     icon: Building2,

@@ -43,25 +43,31 @@ atEachSize(() => {
       fireEvent.click(screen.getByRole('button', { name: 'Search' }));
 
       const papers = await screen.findByRole('list', { name: 'Papers found' });
-      const [first, second] = within(papers).getAllByRole('listitem');
+      // The papers themselves, not the badges listed inside each one.
+      const [first, second] = Array.from(papers.children);
       expect(screen.getByRole('heading', { name: '2 papers' })).toBeTruthy();
       expect(
         within(first as HTMLElement)
           .getByRole('link', { name: 'Hostel Block DPR' })
           .getAttribute('href'),
       ).toBe(`/documents/${PAPER.id}`);
-      expect(within(first as HTMLElement).getByText('Final · Rev 2')).toBeTruthy();
+      // 22 Dec (Sri): the Business, the subfolder, the room, the state and the tags are badges.
+      const badges = within(first as HTMLElement).getByRole('list', { name: 'About this paper' });
       expect(
-        within(first as HTMLElement).getByText(
-          /Hostel Block DPR · Working · DPR · \.docx · State Bank/,
-        ),
-      ).toBeTruthy();
+        within(badges)
+          .getAllByRole('listitem')
+          .map((each) => each.textContent),
+      ).toEqual(['SRU', 'Hostel Block DPR', 'Working', 'Final · Rev 2', 'DPR', 'State Bank']);
       // The word that matched is marked; what the file holds is shown as letters, never run as a page.
       const mark = within(first as HTMLElement).getByText('moratorium');
       expect(mark.tagName).toBe('MARK');
       expect(within(first as HTMLElement).getByText(/<b>not bold<\/b>/)).toBeTruthy();
       expect((first as HTMLElement).querySelector('b')).toBeNull();
-      expect(within(second as HTMLElement).getByText('Draft')).toBeTruthy();
+      expect(
+        within(
+          within(second as HTMLElement).getByRole('list', { name: 'About this paper' }),
+        ).getByText('Draft'),
+      ).toBeTruthy();
       expect(searches().at(-1)?.params).toEqual({ q: 'moratorium', page: 1, pageSize: 20 });
       // The address holds what was looked for, so the page can be shared or come back to.
       expect(window.location.search).toBe('?q=moratorium');

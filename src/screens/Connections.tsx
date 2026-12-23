@@ -37,7 +37,12 @@ export function ConnectionsScreen() {
     return noSignal(now.error) ? (
       <NoSignal page onRetry={() => void now.refetch()} />
     ) : (
-      <Failed page title="The connections could not be read." onRetry={() => void now.refetch()} />
+      <Failed
+        page
+        title="The connections could not be read."
+        onRetry={() => void now.refetch()}
+        error={now.error}
+      />
     );
   }
   return (

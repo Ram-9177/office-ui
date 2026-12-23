@@ -1376,6 +1376,7 @@ export function EditorScreen() {
         title="This paper could not be opened in the editor."
         hint={sentenceOf(paper.error) ?? 'Nothing was changed. Try again in a moment.'}
         onRetry={() => void paper.refetch()}
+        error={paper.error}
       />
     );
   }

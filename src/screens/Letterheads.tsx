@@ -77,6 +77,7 @@ export function LetterheadsScreen() {
           <Failed
             title="The letterheads could not be loaded."
             onRetry={() => void kept.refetch()}
+            error={kept.error}
           />
         )
       ) : kept.data.length === 0 ? (

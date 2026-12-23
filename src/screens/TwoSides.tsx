@@ -89,7 +89,7 @@ const LAYOUT_WORDS: Record<Layout, { words: string; icon: ReactNode }> = {
 
 const pill = (on: boolean) =>
   `inline-flex min-h-11 items-center gap-2 rounded-full border-2 border-pen px-4 text-base font-bold ${
-    on ? 'bg-pen text-sheet' : 'bg-card'
+    on ? 'bg-press text-press-ink' : 'bg-card'
   }`;
 
 export function LayoutSwitch(props: {

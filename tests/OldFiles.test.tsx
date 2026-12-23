@@ -131,7 +131,7 @@ atEachSize(() => {
 
     it('twins: keep one, put the rest aside; a stamped paper is never offered to put aside', async () => {
       render(<App dev={false} />);
-      const twins = await screen.findByRole('region', { name: 'Twins' });
+      const twins = await screen.findByRole('region', { name: 'Duplicate files' });
       const [plain, stamped] = await within(twins).findAllByRole('listitem');
 
       fireEvent.click(

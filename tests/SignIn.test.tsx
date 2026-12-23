@@ -430,5 +430,23 @@ atEachSize(() => {
       expect(await screen.findByRole('link', { name: 'Inbox' })).toBeTruthy();
       expect(screen.queryByRole('link', { name: 'Logins' })).toBeNull();
     });
+
+    // 21 Dec review: typing the address showed the "Give a login" form under a refused list.
+    it('office staff who type the Logins address get the refusal alone, with no form', async () => {
+      office((call) =>
+        call.url.startsWith('/logins')
+          ? { status: 403, data: { error: 'You may not do that.', code: 'FORBIDDEN' } }
+          : undefined,
+      );
+      session.signIn('pass-of-babu');
+      at('/admin/logins');
+      render(<App dev={false} />);
+
+      expect(
+        await screen.findByRole('heading', { name: 'This page is not part of your role.' }),
+      ).toBeTruthy();
+      expect(screen.queryByText('Give a login')).toBeNull();
+      expect(screen.queryByRole('button', { name: /give/i })).toBeNull();
+    });
   });
 });

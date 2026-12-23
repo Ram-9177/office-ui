@@ -24,7 +24,7 @@ import {
 } from '../api';
 import { officeTime } from '../time';
 import { useCan } from '../ui/role';
-import { Empty, Failed, Loading, NoSignal } from '../ui/states';
+import { Done, Empty, Failed, Loading, NoSignal } from '../ui/states';
 import { Card, field, plain, Said, strong } from '../ui/words';
 
 /**
@@ -88,9 +88,15 @@ export function People({ me }: { me: Me }) {
         (noSignal(list.error) ? (
           <NoSignal onRetry={() => void list.refetch()} />
         ) : (
-          <Failed title="The people could not be loaded." onRetry={() => void list.refetch()} />
+          <Failed
+            title="The people could not be loaded."
+            onRetry={() => void list.refetch()}
+            error={list.error}
+          />
         ))}
-      {list.data?.rows.length === 0 && <Empty title="Nobody matches." />}
+      {list.data?.rows.length === 0 && (
+        <Empty title="Nobody matches." hint="Check the spelling, or clear the search box." />
+      )}
       <ul className="mt-4 flex flex-col gap-3">
         {list.data?.rows.map((row) => (
           <li key={row.id}>
@@ -384,7 +390,11 @@ export function PersonScreen({ me }: { me: Me }) {
     return noSignal(person.error) ? (
       <NoSignal onRetry={() => void person.refetch()} />
     ) : (
-      <Failed title="This person could not be loaded." onRetry={() => void person.refetch()} />
+      <Failed
+        title="This person could not be loaded."
+        onRetry={() => void person.refetch()}
+        error={person.error}
+      />
     );
   const card = person.data;
   const manage = can('office.person.manage');
@@ -474,11 +484,7 @@ function Details({ card }: { card: PersonCard }) {
           </select>
         </label>
         <Said error={save.error} />
-        {save.isSuccess && (
-          <p role="status" className="text-lg font-semibold text-green">
-            Saved.
-          </p>
-        )}
+        {save.isSuccess && <Done>Saved.</Done>}
         <button type="submit" className={strong} disabled={save.isPending}>
           Save the details
         </button>

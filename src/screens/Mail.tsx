@@ -230,6 +230,7 @@ export function MailScreen({ me }: { me: Me }) {
               title="The emails could not be loaded."
               hint={sentenceOf(mails.error)}
               onRetry={() => void mails.refetch()}
+              error={mails.error}
             />
           ))}
         {mails.data !== undefined && mails.data.rows.length === 0 && (

@@ -17,7 +17,7 @@ import {
 import { officeTime } from '../time';
 import { Limited } from '../ui/marks';
 import { useCan, useLists } from '../ui/role';
-import { Empty, Failed, Loading, NoSignal } from '../ui/states';
+import { Done, Empty, Failed, Loading, NoSignal } from '../ui/states';
 import { Card, field, plain, Said, strong } from '../ui/words';
 
 /**
@@ -47,7 +47,7 @@ export function KeepBusinesses({ me }: { me: Me }) {
 
   return (
     <>
-      <h1 className="text-4xl font-bold">Keep the list of Businesses</h1>
+      <h1 className="text-4xl font-bold">Add or close Businesses</h1>
       <p className="mt-2 max-w-2xl text-lg text-muted">
         One Business for each letterhead. A department or a one-time project is a Matter, not a
         Business. Close, never delete.
@@ -108,10 +108,10 @@ export function KeepBusinesses({ me }: { me: Me }) {
             )}
             <Said error={create.error} />
             {create.isSuccess && (
-              <p role="status" className="text-lg font-semibold text-green">
+              <Done>
                 Created {create.data.name} ({create.data.code}). Its first Matter, General, is
                 ready.
-              </p>
+              </Done>
             )}
             <button
               type="submit"
@@ -130,7 +130,11 @@ export function KeepBusinesses({ me }: { me: Me }) {
         (noSignal(all.error) ? (
           <NoSignal onRetry={() => void all.refetch()} />
         ) : (
-          <Failed title="The Businesses could not be loaded." onRetry={() => void all.refetch()} />
+          <Failed
+            title="The Businesses could not be loaded."
+            onRetry={() => void all.refetch()}
+            error={all.error}
+          />
         ))}
       <ul className="mt-3 flex flex-col gap-4">
         {all.data?.rows.map((business) => (
@@ -279,9 +283,15 @@ export function PeopleAndRoles({ me }: { me: Me }) {
         (noSignal(roles.error) ? (
           <NoSignal onRetry={() => void roles.refetch()} />
         ) : (
-          <Failed title="The roles could not be loaded." onRetry={() => void roles.refetch()} />
+          <Failed
+            title="The roles could not be loaded."
+            onRetry={() => void roles.refetch()}
+            error={roles.error}
+          />
         ))}
-      {roles.data?.rows.length === 0 && <Empty title="Nobody holds a role yet." />}
+      {roles.data?.rows.length === 0 && (
+        <Empty title="Nobody holds a role yet." hint="Open a person below to give them a role." />
+      )}
       <Said error={end.error} />
       <ul className="mt-3 flex flex-col gap-3">
         {roles.data?.rows.map((row) => (
@@ -400,9 +410,9 @@ function GiveRole({ onDone }: { onDone: () => void }) {
           </label>
           <Said error={give.error} />
           {give.isSuccess && (
-            <p role="status" className="text-lg font-semibold text-green">
+            <Done>
               {give.data.name ?? 'The person'} now holds: {give.data.label}.
-            </p>
+            </Done>
           )}
           <button type="submit" className={strong} disabled={give.isPending || userId === ''}>
             Give the role
