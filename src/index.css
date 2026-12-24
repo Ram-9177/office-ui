@@ -29,6 +29,20 @@
   --color-blue: #1458d4;
   --color-blue-tint: #eaf1fe;
   --color-edge: #d6dce6;
+  /*
+   * The pastels (21 Dec, Sri): soft blue, pink and green carry the look. Blue is the menu's ground and
+   * what you can press; pink marks where you are; green says a thing is done. Words on them stay dark:
+   * ink on the blue 13 : 1, on the pink 12.9 : 1; the deep green on the green 7 : 1.
+   */
+  --color-nav: #dbe7fd;
+  --color-nav-ink: #3a4760;
+  --color-press: #c5d9fc;
+  --color-press-hover: #b3cdfb;
+  --color-press-ink: #0f2a66;
+  --color-pink: #fcdde9;
+  --color-pink-ink: #8a1f4f;
+  --color-mint: #d6f2e1;
+  --color-mint-ink: #0b5a35;
   /* What you can press, and the Final stamp. */
   --color-accent: #1458d4;
   --color-accent-tint: #eaf1fe;
@@ -262,4 +276,14 @@
 }
 .office-editor .office-picture.ProseMirror-selectednode {
   outline: none;
+}
+
+/* Find and replace (Batch 36): every place found, and the one chosen. */
+.office-editor .office-find {
+  background: var(--color-amber-tint);
+  box-shadow: inset 0 -2px 0 var(--color-amber);
+}
+.office-editor .office-find-current {
+  background: var(--color-blue-tint);
+  box-shadow: inset 0 0 0 2px var(--color-blue);
 }

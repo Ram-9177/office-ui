@@ -5,7 +5,7 @@ import { noSignal, sentenceOf } from '../api';
 export const field =
   'min-h-11 rounded-xl border border-edge bg-card px-3.5 text-lg text-ink shadow-xs focus:border-blue';
 export const strong =
-  'min-h-11 rounded-xl bg-blue px-5 text-lg font-semibold text-white shadow-xs hover:bg-[#0f47b0] disabled:cursor-not-allowed disabled:ring-1 disabled:ring-line disabled:ring-inset disabled:bg-paper disabled:text-muted disabled:shadow-none';
+  'min-h-11 rounded-xl border border-press-hover bg-press px-5 text-lg font-semibold text-press-ink shadow-xs hover:bg-press-hover disabled:cursor-not-allowed disabled:ring-1 disabled:ring-line disabled:ring-inset disabled:bg-paper disabled:text-muted disabled:shadow-none';
 /** The stamp: the one button that marks a paper Final. */
 export const stampButton =
   'min-h-11 rounded-xl border border-accent bg-accent px-5 text-lg font-bold text-white hover:bg-card hover:text-accent disabled:cursor-not-allowed disabled:ring-1 disabled:ring-line disabled:ring-inset disabled:bg-paper disabled:text-muted disabled:shadow-none';
@@ -37,5 +37,21 @@ export const indian = (n: number) => n.toLocaleString('en-IN');
 export function sizeWords(bytes: number): string {
   if (bytes < 1024) return `${bytes} bytes`;
   if (bytes < 1024 * 1024) return `${Math.round(bytes / 1024)} KB`;
-  return `${(bytes / (1024 * 1024)).toFixed(1)} MB`;
+  if (bytes < 1024 ** 3) return `${(bytes / (1024 * 1024)).toFixed(1)} MB`;
+  // A OneDrive's space (Batch 37): 300 GB of 1 TB, not 307,200 MB.
+  if (bytes < 1024 ** 4) return `${Math.round(bytes / 1024 ** 3)} GB`;
+  return `${(bytes / 1024 ** 4).toFixed(1)} TB`;
+}
+
+/**
+ * How Home calls a person: the first name, with a title or initials kept with the name that follows
+ * ("Dr Iyer", "KVK Rao", "K. V. K. Rao"), never a title or initials alone (21 Dec review).
+ */
+export function calledBy(name: string): string {
+  const words = name.trim().split(/\s+/).filter(Boolean);
+  const leading = (word: string) =>
+    /^(dr|mr|mrs|ms|prof|sri|smt|shri)\.?$/i.test(word) || /^([A-Z]\.?){1,4}$/.test(word);
+  let end = 0;
+  while (end < words.length - 1 && leading(words[end]!)) end += 1;
+  return words.slice(0, end + 1).join(' ');
 }

@@ -13,7 +13,7 @@ import {
   type OldFile,
   type TwinGroup,
 } from '../api';
-import { Empty, Failed, Loading, NoSignal } from '../ui/states';
+import { Done, Empty, Failed, Loading, NoSignal } from '../ui/states';
 import { Card, field, plain, Said, strong } from '../ui/words';
 
 /**
@@ -83,13 +83,13 @@ function Look({ onDone }: { onDone: () => void }) {
       </label>
       <Said error={look.error} />
       {look.data !== undefined && (
-        <p role="status" className="text-lg font-semibold text-green">
+        <Done>
           Listed {look.data.listed} new file{look.data.listed === 1 ? '' : 's'}; read the words of{' '}
           {look.data.read}
           {look.data.skipped > 0 &&
             `; ${look.data.skipped} left out (already listed, or a program file)`}
           . Scans and PDFs are read a few at a time: look again to read more.
-        </p>
+        </Done>
       )}
       <button
         type="button"
@@ -155,7 +155,11 @@ function Listed({
         (noSignal(found.error) ? (
           <NoSignal onRetry={() => void found.refetch()} />
         ) : (
-          <Failed title="The old files could not be loaded." onRetry={() => void found.refetch()} />
+          <Failed
+            title="The old files could not be loaded."
+            onRetry={() => void found.refetch()}
+            error={found.error}
+          />
         ))}
       {found.data?.rows.length === 0 && (
         <Empty
@@ -327,17 +331,23 @@ function FileMany({ chosen, onDone }: { chosen: Set<string>; onDone: () => void 
 function Twins({ onDone }: { onDone: () => void }) {
   const twins = useQuery({ queryKey: ['twins'], queryFn: fetchTwins });
   return (
-    <section aria-label="Twins" className="mt-10">
-      <h2 className="text-2xl">Twins: the same file kept twice</h2>
+    <section aria-label="Duplicate files" className="mt-10">
+      <h2 className="text-2xl">Duplicate files: the same file kept twice</h2>
       <p className="mt-1 max-w-2xl text-lg text-muted">
         Keep one, and put the others aside. A record or a paper with stamped copies is never put
         aside: keep that one.
       </p>
-      {twins.isPending && <Loading what="the twins" />}
+      {twins.isPending && <Loading what="the duplicate files" />}
       {twins.isError && (
-        <Failed title="The twins could not be loaded." onRetry={() => void twins.refetch()} />
+        <Failed
+          title="The duplicate files could not be loaded."
+          onRetry={() => void twins.refetch()}
+          error={twins.error}
+        />
       )}
-      {twins.data?.rows.length === 0 && <Empty title="No twins. Every file is kept once." />}
+      {twins.data?.rows.length === 0 && (
+        <Empty title="✓ No duplicate files. Every file is kept once." />
+      )}
       <ul className="mt-3 flex flex-col gap-4">
         {twins.data?.rows.map((group) => (
           <TwinCard key={group.fingerprint} group={group} onDone={onDone} />

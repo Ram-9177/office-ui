@@ -13,7 +13,7 @@ import {
 } from '../api';
 import { officeDay, officeToday } from '../time';
 import { useCan, useLists } from '../ui/role';
-import { Empty, Failed, Loading, NoSignal } from '../ui/states';
+import { Done, Empty, Failed, Loading, NoSignal } from '../ui/states';
 import { field, plain, Said, strong } from '../ui/words';
 
 type Direction = 'inward' | 'outward';
@@ -94,11 +94,20 @@ export function RegisterScreen({ me }: { me: Me }) {
         (noSignal(found.error) ? (
           <NoSignal onRetry={() => void found.refetch()} />
         ) : (
-          <Failed title="The register could not be loaded." onRetry={() => void found.refetch()} />
+          <Failed
+            title="The register could not be loaded."
+            onRetry={() => void found.refetch()}
+            error={found.error}
+          />
         ))}
       {found.data?.rows.length === 0 && (
         <Empty
           title={q === '' ? 'No line has been written in this register yet.' : 'No line matches.'}
+          hint={
+            q === ''
+              ? 'A line is written when a paper comes in or goes out.'
+              : 'Try fewer words, or the number alone.'
+          }
         />
       )}
       <ul
@@ -258,11 +267,7 @@ function NewLine(props: { me: Me; direction: Direction; onDone: () => void }) {
         </label>
         <div className="flex flex-col gap-3 md:col-span-2">
           <Said error={add.error} />
-          {written !== null && (
-            <p role="status" className="text-lg font-semibold text-green">
-              Written as {written.number}.
-            </p>
-          )}
+          {written !== null && <Done>Written as {written.number}.</Done>}
           <button type="submit" className={strong} disabled={!ready || add.isPending}>
             Write the line and give it a number
           </button>

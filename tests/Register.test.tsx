@@ -188,7 +188,8 @@ atEachSize(() => {
       session.signIn('pass-of-farah');
       render(<App dev={false} />);
 
-      expect(await screen.findByText('The register could not be loaded.')).toBeTruthy();
+      // 21 Dec: the refusal is told as "not part of your role", with the way home.
+      expect(await screen.findByText('This page is not part of your role.')).toBeTruthy();
       expect(screen.queryByRole('link', { name: 'Register' })).toBeNull();
     });
 

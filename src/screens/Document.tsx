@@ -32,7 +32,7 @@ import {
 import { officeDay, officeTime, officeToday } from '../time';
 import { ResearchCheckMark, RevisionMark, revisionWords, roomWords, StateMark } from '../ui/marks';
 import { useCan, useLists } from '../ui/role';
-import { Failed, Loading, NoSignal } from '../ui/states';
+import { Done, Failed, Loading, NoSignal } from '../ui/states';
 import { Line } from './Register';
 import { PaperDesk } from './Paper';
 import { NO_REASON, ReasonPicker, SideBySide } from './PaperMore';
@@ -283,10 +283,10 @@ function OpenToEdit({ paper, onDone }: { paper: PaperCard; onDone: () => void })
         {open.isPending ? 'Recording edit session…' : 'Open to edit'}
       </button>
       {opened !== null && (
-        <p role="status" className="text-base font-semibold text-green">
+        <Done className="text-base">
           Edit session recorded at {officeTime(opened)}. When you finish, leave a note on what you
           did, at the top of the paper.
-        </p>
+        </Done>
       )}
       <Said error={open.error} />
     </div>
@@ -454,11 +454,7 @@ function NewVersion({ paper, onDone }: { paper: PaperCard; onDone: () => void })
           }}
         />
       </label>
-      {save.isSuccess && (
-        <p role="status" className="text-lg font-semibold text-green">
-          Saved as the next version.
-        </p>
-      )}
+      {save.isSuccess && <Done>Saved as the next version.</Done>}
       <Said error={save.error} />
     </>
   );
@@ -708,17 +704,17 @@ function RevisionLine(props: { me: Me; revision: Revision; title: string; onDone
         </div>
       )}
       {printed !== null && (
-        <p role="status" className="mt-3 text-lg font-semibold text-green">
+        <Done className="mt-3">
           Printed as “{printed.fileName}” ({printed.pageCount} page
           {printed.pageCount === 1 ? '' : 's'}) with code{' '}
           <span className="font-mono">{printed.code}</span>.
-        </p>
+        </Done>
       )}
       <Said error={print.error} />
       {made !== null && (
-        <p role="status" className="mt-3 text-lg font-semibold text-green">
+        <Done className="mt-3">
           Saved as “{made}”. Its name shows no revision, and the copy is written in the history.
-        </p>
+        </Done>
       )}
       <Said error={copy.error} />
       {(prints.length > 0 || scans.length > 0) && (
@@ -930,11 +926,7 @@ function RecordWent(props: { me: Me; revision: Revision; onDone: () => void }) {
         </label>
         <div className="flex flex-col gap-3 md:col-span-2">
           <Said error={record.error} />
-          {written !== null && (
-            <p role="status" className="text-lg font-semibold text-green">
-              Written in the outward register as {written}.
-            </p>
-          )}
+          {written !== null && <Done>Written in the outward register as {written}.</Done>}
           <button
             type="submit"
             className={strong}

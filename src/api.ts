@@ -484,6 +484,11 @@ export interface SearchHit {
   matter: { id: string; title: string };
   /** Where the words were found inside the file. The matching words stand between ⟦ and ⟧. */
   snippet: string | null;
+  /**
+   * False while the server has not read the file's words yet (Batch 37): found by its name, its tags or
+   * Microsoft's own search while old files come in.
+   */
+  wordsRead?: boolean;
   updatedAt: string;
   /** What the paper says, in a few sentences (Batch 17). */
   summary?: string | null;
@@ -1472,6 +1477,12 @@ export interface FoundByAi {
     id: string;
     title: string;
     business: string;
+    /** Its subfolder, tags and state (22 Dec); missing from a server older than that. */
+    matter?: string;
+    docTypeLabel?: string;
+    party?: string | null;
+    refNo?: string | null;
+    status?: string;
     room: string;
     final: string | null;
     summary: string | null;
@@ -1697,3 +1708,124 @@ export const keepNewDraft = async (sent: { title: string; doc: object; page: Pag
 export const dropNewDraft = async () => {
   await api.delete('/drafts/new');
 };
+// Batch 35: the editor's two sides. The output as it will print, the trace, and the history trail.
+/** The page as it will print, made from what is typed and not saved: an address held in this tab only. */
+export async function fetchOutput(
+  paperId: string | null,
+  sent: { doc: object; page: PageLayout; letterheadId: string | null },
+): Promise<string> {
+  const response = await api.post<Blob>(
+    paperId === null ? '/inbox/written/pdf' : `/documents/${paperId}/editable/pdf`,
+    sent,
+    { responseType: 'blob' },
+  );
+  return URL.createObjectURL(new Blob([response.data], { type: 'application/pdf' }));
+}
+export interface LiveTrace {
+  someoneSaved: boolean;
+  newest: { version: number; by: Tag };
+  unsaved: { added: number; changed: number; removed: number };
+  sinceVersion: number | null;
+  openChanges: number;
+  paragraphs: PreviewParagraph[];
+}
+/** What is typed and not saved, word by word, beside who wrote the rest. It saves nothing. */
+export const traceEditable = async (
+  id: string,
+  sent: { baseVersion: number; doc: object; page: PageLayout },
+) => (await api.post<LiveTrace>(`/documents/${id}/editable/trace`, sent)).data;
+export interface TrailStep {
+  kind: 'tagged' | 'none';
+  steps: number;
+  step: { step: number; version: number; by: Tag; note: string | null; summary: string | null };
+  paragraphs: PreviewParagraph[];
+}
+/** One step of the paper's trail: a version, with what it changed. No step: the newest. */
+export const fetchTrail = async (id: string, step?: number) =>
+  (
+    await api.get<TrailStep>(`/documents/${id}/trail`, {
+      params: step === undefined ? {} : { step },
+    })
+  ).data;
+
+/* ---------- The Assistant (Batch 37): each person's own chats with the office's AI ---------- */
+
+/** What was added to a question, as the chat shows it again. */
+export type AssistantAdded =
+  | { kind: 'paper'; id: string; title: string; business: string; matter: string }
+  | { kind: 'file'; id: string; name: string; chars: number; state: 'read' | 'no_words' };
+export interface AssistantMessage {
+  id: string;
+  speaker: 'person' | 'assistant';
+  text: string;
+  added: AssistantAdded[];
+  level: string | null;
+  costPaise: number;
+  at: string;
+}
+export interface AssistantChat {
+  id: string;
+  title: string;
+  messages: AssistantMessage[];
+}
+export interface AssistantUsage {
+  spentPaise: number;
+  budgetPaise: number;
+  minePaise: number;
+  connected: boolean;
+  models: { id: string; label: string; level: string; levelName: string; cost: string }[];
+  usual: string | null;
+}
+export interface AssistantFile {
+  id: string;
+  name: string;
+  kind: string;
+  state: 'read' | 'no_words';
+  chars: number;
+}
+
+export const fetchAssistantChats = async () =>
+  (
+    await api.get<Page<{ id: string; title: string; lastAt: string }>>('/assistant/chats', {
+      params: { page: 1, pageSize: 50 },
+    })
+  ).data;
+export const fetchAssistantChat = async (id: string) =>
+  (await api.get<AssistantChat>(`/assistant/chats/${id}`)).data;
+export const fetchAssistantUsage = async () =>
+  (await api.get<AssistantUsage>('/assistant/usage')).data;
+/** An answer can take a while: a long letter on a careful model. */
+export const askAssistant = async (ask: {
+  chatId?: string;
+  text: string;
+  model?: string;
+  paperIds: string[];
+  fileIds: string[];
+}) =>
+  (
+    await api.post<{ chatId: string; title: string; answer: AssistantMessage }>(
+      '/assistant/ask',
+      ask,
+      {
+        timeout: 170_000,
+      },
+    )
+  ).data;
+export const addAssistantFile = async (file: File) =>
+  (
+    await api.post<AssistantFile>('/assistant/files', file, {
+      ...FILE,
+      params: { name: file.name },
+    })
+  ).data;
+export const putAwayAssistantChat = async (id: string) =>
+  api.post(`/assistant/chats/${id}/put-away`);
+
+/* ---------- Reading the files, and the OneDrive's space (Batch 37), for the admin ---------- */
+export interface FilesReading {
+  papers: { total: number; read: number; noWords: number; tooBig: number; waiting: number };
+  readLastHour: number;
+  minutesLeft: number | null;
+  space: { usedBytes: number; totalBytes: number } | null;
+}
+export const fetchFilesReading = async () => (await api.get<FilesReading>('/files/reading')).data;

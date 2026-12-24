@@ -19,10 +19,12 @@ import {
   type ConnectionKind,
   type Connections,
   type Library,
+  fetchFilesReading,
+  type FilesReading,
 } from '../api';
 import { officeDay, officeTime } from '../time';
 import { Failed, Loading, NoSignal } from '../ui/states';
-import { Card, field, plain, Said, strong } from '../ui/words';
+import { Card, field, indian, plain, Said, sizeWords, strong } from '../ui/words';
 import { SecretInput } from '../ui/SecretInput';
 
 /**
@@ -37,7 +39,12 @@ export function ConnectionsScreen() {
     return noSignal(now.error) ? (
       <NoSignal page onRetry={() => void now.refetch()} />
     ) : (
-      <Failed page title="The connections could not be read." onRetry={() => void now.refetch()} />
+      <Failed
+        page
+        title="The connections could not be read."
+        onRetry={() => void now.refetch()}
+        error={now.error}
+      />
     );
   }
   return (
@@ -48,11 +55,83 @@ export function ConnectionsScreen() {
         four letters. To change it, paste a new one.
       </p>
       <MicrosoftCard connections={now.data} />
+      <ReadingCard />
       <AiCard connections={now.data} />
       {now.data.flow !== undefined && <FlowCard connection={now.data.flow} />}
       <MoreMicrosoftCard />
     </div>
   );
+}
+
+/**
+ * Batch 37 (Sri: 300 GB to bring in): how far the server is in reading the words of the files, about how
+ * long is left, and how full the OneDrive is. The pace is the admin's setting "seconds of each minute".
+ */
+export function ReadingCard() {
+  const reading = useQuery({
+    queryKey: ['files-reading'],
+    queryFn: fetchFilesReading,
+    refetchInterval: 60_000,
+  });
+  return (
+    <Card title="Reading the files, so they can be searched">
+      {reading.isPending && <Loading what="how far the reading is" />}
+      <Said error={reading.error} />
+      {reading.data !== undefined && <ReadingWords reading={reading.data} />}
+    </Card>
+  );
+}
+
+function ReadingWords({ reading }: { reading: FilesReading }) {
+  const { total, read, noWords, tooBig, waiting } = reading.papers;
+  const done = total === 0 ? 100 : Math.round(((total - waiting) / total) * 100);
+  const left =
+    waiting === 0
+      ? 'Every file is read.'
+      : reading.minutesLeft === null
+        ? `${indian(waiting)} files wait. Nothing was read in the last hour: is Microsoft 365 connected?`
+        : `${indian(waiting)} files wait: about ${timeLeft(reading.minutesLeft)} at the pace of the last hour (${indian(reading.readLastHour)} an hour).`;
+  return (
+    <>
+      <p className="text-lg">
+        <b>{indian(read)}</b> of {indian(total)} files read ({done}%). {left}
+      </p>
+      <div
+        role="meter"
+        aria-label="Share of the files read"
+        aria-valuemin={0}
+        aria-valuemax={100}
+        aria-valuenow={done}
+        className="h-2 w-full overflow-hidden rounded-full bg-paper ring-1 ring-line"
+      >
+        <div className="h-full bg-mint-ink" style={{ width: `${done}%` }} />
+      </div>
+      {(noWords > 0 || tooBig > 0) && (
+        <p className="text-base text-muted">
+          {noWords > 0 &&
+            `${indian(noWords)} have no words to read (a photo with no writing, or a kind of file with no reader here). `}
+          {tooBig > 0 &&
+            `${indian(tooBig)} are too big to read (over 25 MB): found by their name and tags only.`}
+        </p>
+      )}
+      <p className="text-lg">
+        {reading.space === null
+          ? 'OneDrive space: not known here (the practice vault has no limit).'
+          : `OneDrive: ${sizeWords(reading.space.usedBytes)} used of ${sizeWords(reading.space.totalBytes)} (${Math.round((reading.space.usedBytes / reading.space.totalBytes) * 100)}%). Every version the app saves counts in it.`}
+      </p>
+      <p className="text-base text-muted">
+        To read faster, raise "seconds of each minute" in Admin → Settings. The server stays quick
+        for people either way.
+      </p>
+    </>
+  );
+}
+
+/** About how long, in words: "40 minutes", "6 hours", "3 days". */
+export function timeLeft(minutes: number): string {
+  if (minutes < 60) return `${Math.max(1, minutes)} minutes`;
+  if (minutes < 48 * 60) return `${Math.round(minutes / 60)} hours`;
+  return `${Math.round(minutes / 1440)} days`;
 }
 
 function useSaved() {
