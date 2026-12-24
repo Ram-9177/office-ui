@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { actWords, changeWords } from '../src/screens/History';
+import { actWords, changeParts, changeWords } from '../src/screens/History';
 
 /**
  * UAT, 20 Dec 2026: History showed raw computer data (userId, UTC times, fingerprints, role codes).
@@ -42,8 +42,8 @@ describe('History in plain words', () => {
     expect(lines).toEqual([
       'Room: Working',
       'Title: Reply to the Collector',
-      'Status: record',
-      'Kind of paper: letter',
+      'Status: Kept as it came',
+      'Kind of paper: Letter',
     ]);
     expect(lines.join(' ')).not.toMatch(/[0-9a-f]{8}-|fingerprint|matterId/i);
   });
@@ -78,5 +78,35 @@ describe('History in plain words', () => {
       'Why it went out: For our records (Office file)',
       'What changed: Corrected the survey number',
     ]);
+  });
+
+  // 22 Dec (Sri): what each line is about stands apart (in bold) from what it says.
+  it('gives each line its heading and its words apart, for the heading in bold', () => {
+    expect(changeParts({ after: { role: 'staff' } })).toEqual([['Role', 'Office staff']]);
+  });
+
+  it('a final sent out: plain words, a plain date, nothing said twice', () => {
+    expect(
+      changeWords({
+        before: { status: 'final', currentRevision: '1' },
+        after: { status: 'final', currentRevision: '2' },
+      }),
+    ).toEqual(['Current revision: 1 → 2']);
+    expect(
+      changeWords({
+        mode: 'hand',
+        went: 'OUT/2026-27/0001',
+        label: '2',
+        sentOn: '2026-12-21',
+        receiver: 'District Collector, Guntur',
+      }),
+    ).toEqual([
+      'How it went: By hand',
+      'Register number: OUT/2026-27/0001',
+      'Revision: 2',
+      'Sent on: 21 Dec 2026',
+      'Received by: District Collector, Guntur',
+    ]);
+    expect(actWords('office.print.make', {})).toBe('Printed with a code');
   });
 });

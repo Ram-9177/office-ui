@@ -208,6 +208,7 @@ export function InboxScreen({ me }: { me: Me }) {
               key={paper.id}
               className="rounded-xl bg-green-tint px-4 py-3 text-lg font-semibold text-green"
             >
+              <span aria-hidden="true">✓ </span>
               Filed as “{paper.title}”.{' '}
               <Link to={`/documents/${paper.id}`} className="underline">
                 Open the paper
@@ -223,9 +224,18 @@ export function InboxScreen({ me }: { me: Me }) {
         (noSignal(waiting.error) ? (
           <NoSignal onRetry={() => void waiting.refetch()} />
         ) : (
-          <Failed title="The Inbox could not be loaded." onRetry={() => void waiting.refetch()} />
+          <Failed
+            title="The Inbox could not be loaded."
+            onRetry={() => void waiting.refetch()}
+            error={waiting.error}
+          />
         ))}
-      {waiting.data?.rows.length === 0 && <Empty title="Nothing is waiting. The Inbox is clear." />}
+      {waiting.data?.rows.length === 0 && (
+        <Empty
+          title="✓ Nothing is waiting. The Inbox is clear."
+          hint="New files, scans and Word saves land here first."
+        />
+      )}
       <ul className="mt-3 flex flex-col gap-4">
         {waiting.data?.rows.map((arrival) => (
           <li key={arrival.id} className="rounded-2xl border border-line bg-card p-5">

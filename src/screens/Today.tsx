@@ -10,11 +10,11 @@ import {
 } from 'lucide-react';
 import { useState, type FormEvent } from 'react';
 import { Link, useNavigate } from 'react-router';
-import { fetchToday, noSignal, type Me } from '../api';
+import { fetchToday, noSignal, type Me, type Today } from '../api';
 import { officeDay, officeTime } from '../time';
 import { useCan } from '../ui/role';
 import { Failed, Loading, NoSignal } from '../ui/states';
-import { indian, strong } from '../ui/words';
+import { indian, strong, calledBy } from '../ui/words';
 
 /**
  * The morning page (Batch 17), as a dashboard since 6 December: what the Chairman, and anyone who reads the office's papers, needs at
@@ -33,10 +33,8 @@ export function TodayScreen({ me }: { me: Me }) {
   // The same words at any hour (16 Dec, Sri): the office works at all hours, so nothing here follows the clock.
   const greeting = 'Welcome';
 
-  // How a person is called: the first name, or the title with the name after it ("Dr Iyer").
-  const words = (me.person.name ?? '').trim().split(/\s+/);
-  const titled = /^(dr|mr|mrs|ms|prof|sri|smt|shri)\.?$/i.test(words[0] ?? '') && words.length > 1;
-  const firstName = (titled ? words.slice(0, 2).join(' ') : words[0]) ?? '';
+  // How a person is called: the first name, a title or initials kept with it ("Dr Iyer", "KVK Rao").
+  const firstName = calledBy(me.person.name ?? '');
   const data = today.data;
   const tiles: {
     id: string;
@@ -57,7 +55,7 @@ export function TodayScreen({ me }: { me: Me }) {
               data.fallsDue.filter((each) => each.daysLeft <= 7).length,
             note: `${data.totals?.fallsDue ?? data.fallsDue.length} in the next 30 days`,
             icon: CalendarClock,
-            tone: 'text-amber bg-amber-tint',
+            tone: 'text-pink-ink bg-pink',
           },
           {
             id: 'came-in',
@@ -65,7 +63,7 @@ export function TodayScreen({ me }: { me: Me }) {
             count: data.totals?.cameIn ?? data.cameIn.length,
             note: 'in the last two days',
             icon: ArrowDownLeft,
-            tone: 'text-blue bg-blue-tint',
+            tone: 'text-press-ink bg-nav',
           },
           {
             id: 'went-out',
@@ -73,7 +71,7 @@ export function TodayScreen({ me }: { me: Me }) {
             count: data.totals?.wentOut ?? data.wentOut.length,
             note: 'in the office’s name this week',
             icon: ArrowUpRight,
-            tone: 'text-green bg-green-tint',
+            tone: 'text-mint-ink bg-mint',
           },
           {
             id: 'changed',
@@ -100,6 +98,7 @@ export function TodayScreen({ me }: { me: Me }) {
             {greeting}
             {firstName.length > 0 && `, ${firstName}`}
           </h1>
+          {data !== undefined && <p className="mt-1 text-lg text-muted">{waitsToday(data)}</p>}
         </div>
         {can('office.inbox.view') && (
           <Link to="/inbox" className={`${strong} inline-flex items-center gap-2`}>
@@ -143,6 +142,7 @@ export function TodayScreen({ me }: { me: Me }) {
             <Failed
               title="Today's page could not be loaded."
               onRetry={() => void today.refetch()}
+              error={today.error}
             />
           )}
         </div>
@@ -341,4 +341,24 @@ function Line({
       <span className="min-w-0">{children}</span>
     </li>
   );
+}
+
+/**
+ * One line under the greeting: what waits for this person today (21 Dec, Sri: friendly, the Kitchen's
+ * way), from the numbers the server sent.
+ */
+function waitsToday(data: Today): string {
+  const due =
+    data.totals?.fallsDueThisWeek ?? data.fallsDue.filter((each) => each.daysLeft <= 7).length;
+  const open = data.leftOpen?.length ?? 0;
+  if (due === 0 && open === 0) return '✓ Nothing falls due this week, and no paper is left open.';
+  const parts: string[] = [];
+  if (due > 0) parts.push(`${due} ${due === 1 ? 'falls' : 'fall'} due this week`);
+  if (open > 0)
+    parts.push(
+      open === 1
+        ? '1 paper you opened waits for a closing note'
+        : `${open} papers you opened wait for a closing note`,
+    );
+  return parts.join(' · ');
 }

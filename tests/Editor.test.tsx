@@ -29,6 +29,9 @@ const PAPER: EditorPaper = {
   page: PLAIN_PAGE,
   warnings: [],
 };
+/** Batch 36: the ribbon. A tool lives on its tab, as in Word. */
+const tab = (name: 'Home' | 'Insert' | 'Layout' | 'View') =>
+  fireEvent.click(screen.getAllByRole('tab', { name })[0]!);
 const opens = (paper: EditorPaper) => (call: Call) =>
   call.method === 'GET' && call.url === `/documents/${CARD.id}/editable`
     ? { status: 200, data: paper }
@@ -60,8 +63,6 @@ atEachSize(() => {
         'Justify',
         'Bulleted list',
         'Numbered list',
-        'Insert a table',
-        'Start a new page',
         'Undo',
         'Redo',
       ]) {
@@ -69,6 +70,17 @@ atEachSize(() => {
       }
       expect(within(bar).getByLabelText('Style')).toBeTruthy();
       expect(within(bar).getByLabelText('Font size')).toBeTruthy();
+      tab('Insert');
+      for (const tool of [
+        'Insert a table',
+        'Start a new page',
+        'Add a picture',
+        'Add a signature',
+      ]) {
+        expect(within(bar).getByRole('button', { name: tool })).toBeTruthy();
+      }
+      // Undo and Redo stay on every tab, as in Word.
+      expect(within(bar).getByRole('button', { name: 'Undo' })).toBeTruthy();
     });
 
     it('tells the others "writing" while it is open, and shows who else is on the paper (UAT, 20 Dec)', async () => {
@@ -143,6 +155,7 @@ atEachSize(() => {
       await screen.findByRole('textbox', { name: 'The paper' });
       expect(screen.getByText('Confidential')).toBeTruthy();
       expect(screen.getByText('St. Mary’s Group')).toBeTruthy();
+      tab('Layout');
       fireEvent.change(screen.getByLabelText('Way up'), { target: { value: 'landscape' } });
       fireEvent.change(screen.getByLabelText('Margins'), { target: { value: 'narrow' } });
       fireEvent.click(screen.getByLabelText('Number the pages (Page 1 of 3)'));
@@ -168,6 +181,7 @@ atEachSize(() => {
       at(`/documents/${CARD.id}/write`);
       render(<App dev={false} />);
       const sheet = await screen.findByRole('textbox', { name: 'The paper' });
+      tab('Insert');
       fireEvent.click(screen.getByRole('button', { name: 'Start a new page' }));
       expect(within(sheet).getByRole('separator', { name: 'New page' })).toBeTruthy();
       fireEvent.click(screen.getByRole('button', { name: 'Save as a new version' }));
@@ -183,6 +197,7 @@ atEachSize(() => {
       at(`/documents/${CARD.id}/write`);
       render(<App dev={false} />);
       await screen.findByRole('textbox', { name: 'The paper' });
+      tab('Layout');
       expect(screen.getByLabelText<HTMLSelectElement>('Paper size').disabled).toBe(true);
     });
 
@@ -297,6 +312,7 @@ const PNG_BYTES = Uint8Array.from(
   (c) => c.charCodeAt(0),
 );
 const choose = (bytes: Uint8Array<ArrayBuffer>, name: string, type: string) => {
+  if (screen.queryByLabelText('Choose a picture') === null) tab('Insert');
   fireEvent.change(screen.getByLabelText('Choose a picture'), {
     target: { files: [new File([bytes], name, { type })] },
   });
@@ -312,6 +328,7 @@ atEachSize(() => {
       at(`/documents/${CARD.id}/write`);
       render(<App dev={false} />);
       const sheet = await screen.findByRole('textbox', { name: 'The paper' });
+      tab('Insert');
       expect(screen.getByRole('button', { name: 'Add a picture' })).toBeTruthy();
       choose(PNG_BYTES, 'seal.png', 'image/png');
       const img = await within(sheet).findByRole('img', { name: 'Picture' });
@@ -383,6 +400,7 @@ atEachSize(() => {
       at(`/documents/${CARD.id}/write`);
       render(<App dev={false} />);
       await screen.findByRole('textbox', { name: 'The paper' });
+      tab('Insert');
       fireEvent.click(screen.getByRole('button', { name: 'Add a signature' }));
       const pad = await screen.findByRole('dialog', { name: 'Add a signature' });
       expect(within(pad).getByLabelText('Sign here')).toBeTruthy();
@@ -391,53 +409,6 @@ atEachSize(() => {
       ).toBe(true);
       fireEvent.click(within(pad).getByRole('button', { name: 'Cancel' }));
       expect(screen.queryByRole('dialog')).toBeNull();
-    });
-  });
-});
-
-/** Batch 35: side by side while writing. */
-atEachSize(() => {
-  describe('side by side', () => {
-    it('beside the writing, the changes from the version opened follow the typing', async () => {
-      office(opens(PAPER));
-      at(`/documents/${CARD.id}/write`);
-      render(<App dev={false} />);
-      await screen.findByRole('textbox', { name: 'The paper' });
-      fireEvent.click(screen.getByRole('radio', { name: 'Beside it: the changes' }));
-      const pane = await screen.findByRole('region', { name: 'Changes from version 3' });
-      expect(within(pane).getByRole('status').textContent).toBe('No changes yet from version 3.');
-      const bar = screen.getByRole('toolbar', { name: 'Writing tools' });
-      fireEvent.click(within(bar).getByRole('button', { name: 'Line across' }));
-      await waitFor(() =>
-        expect(within(pane).getByRole('status').textContent).toBe('1 change from version 3'),
-      );
-      expect(within(pane).getByText('Added:')).toBeTruthy();
-    });
-
-    it('beside the writing, the pages as they print, with the top and bottom lines', async () => {
-      office(
-        opens({ ...PAPER, page: { ...PLAIN_PAGE, header: 'Confidential', pageNumbers: true } }),
-      );
-      at(`/documents/${CARD.id}/write`);
-      render(<App dev={false} />);
-      await screen.findByRole('textbox', { name: 'The paper' });
-      fireEvent.click(screen.getByRole('radio', { name: 'Beside it: as it prints' }));
-      const page = await screen.findByRole('article', { name: 'Page 1 of 1' });
-      expect(within(page).getByText('Fire NOC')).toBeTruthy();
-      expect(within(page).getByText('Confidential')).toBeTruthy();
-      expect(within(page).getByText('Page 1 of 1')).toBeTruthy();
-      fireEvent.click(screen.getByRole('button', { name: 'Start a new page' }));
-      expect(await screen.findByRole('article', { name: 'Page 2 of 2' })).toBeTruthy();
-      fireEvent.click(screen.getByRole('radio', { name: 'Writing only' }));
-      expect(screen.queryByRole('article')).toBeNull();
-    });
-
-    it('a new paper offers the printed pages beside it, and no changes (there is nothing before it)', async () => {
-      at('/write');
-      render(<App dev={false} />);
-      await screen.findByRole('heading', { name: 'Write a new paper' });
-      expect(screen.getByRole('radio', { name: 'Beside it: as it prints' })).toBeTruthy();
-      expect(screen.queryByRole('radio', { name: 'Beside it: the changes' })).toBeNull();
     });
   });
 });

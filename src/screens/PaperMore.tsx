@@ -903,7 +903,7 @@ export function SideBySide({
             key={key}
             type="button"
             aria-pressed={source === key}
-            className={`min-h-11 rounded-full border-2 border-pen px-4 font-bold ${source === key ? 'bg-pen text-sheet' : ''}`}
+            className={`min-h-11 rounded-full border-2 border-pen px-4 font-bold ${source === key ? 'bg-press text-press-ink' : ''}`}
             onClick={() => {
               setSource(key);
               if (key === 'this') {

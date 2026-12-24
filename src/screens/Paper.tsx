@@ -31,7 +31,7 @@ import {
 } from '../api';
 import { LevelPicker, SendOut, VoiceButton, VoiceNotes } from './PaperMore';
 import { officeTime } from '../time';
-import { Failed, Loading } from '../ui/states';
+import { Done, Failed, Loading } from '../ui/states';
 import { Said } from '../ui/words';
 
 /**
@@ -173,7 +173,7 @@ export function PaperDesk({
               aria-pressed={view === key}
               onClick={() => setView(key)}
               className={`min-h-11 rounded-full border-2 border-pen px-4 text-base font-bold ${
-                view === key ? 'bg-pen text-sheet' : 'bg-transparent text-pen hover:bg-sheet'
+                view === key ? 'bg-press text-press-ink' : 'bg-transparent text-pen hover:bg-sheet'
               }`}
             >
               {words}
@@ -195,7 +195,11 @@ export function PaperDesk({
           ) : preview.isPending ? (
             <Loading what="the paper" />
           ) : preview.isError ? (
-            <Failed title="The paper could not be shown." onRetry={() => void preview.refetch()} />
+            <Failed
+              title="The paper could not be shown."
+              onRetry={() => void preview.refetch()}
+              error={preview.error}
+            />
           ) : kind === 'none' || preview.data.paragraphs.length === 0 ? (
             <p className="rounded-xl bg-sheet p-5 text-lg">
               The words of this kind of file are not shown here. Use Exact look, or save a copy to
@@ -628,9 +632,7 @@ function MailForm({
         />
       </label>
       {sentNow ? (
-        <p role="status" className="text-lg font-bold text-green">
-          Sent. Outward register line {send.data?.register}.
-        </p>
+        <Done className="font-bold">Sent. Outward register line {send.data?.register}.</Done>
       ) : send.data?.sent === false ? (
         <p role="alert" className="text-lg font-bold text-red">
           {send.data.error ?? 'The mail was not sent.'} It is kept below as tried.
@@ -1215,7 +1217,11 @@ function FileHistory({ id }: { id: string }) {
       {history.isPending ? (
         <Loading what="the history of this paper" />
       ) : history.isError ? (
-        <Failed title="The history could not be loaded." onRetry={() => void history.refetch()} />
+        <Failed
+          title="The history could not be loaded."
+          onRetry={() => void history.refetch()}
+          error={history.error}
+        />
       ) : history.data.rows.length === 0 ? (
         <p className="mt-2 text-base">Nothing has been done to this paper yet.</p>
       ) : (
